@@ -110,6 +110,11 @@ public class UnsignedInteger implements BitStreamSerializable<UnsignedInteger>, 
   }
 
   @Override
+  public int hashCode() {
+    return Long.hashCode(integralValue);
+  }
+
+  @Override
   public String toString() {
     return String.valueOf(value());
   }

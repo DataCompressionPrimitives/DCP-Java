@@ -52,27 +52,27 @@ This document will provide a list of various primitives and links to their imple
 
 | Primitive      | Implemented | Filename | Example (if not implemented) |
 |-------------:|:-----------:|--------------|:-----------------------------|
-| Array         | ❌          | X            | [Example](https://github.com/danaj/BitStream/blob/master/lib/Data/BitStream/BLVec.pm) |
-| Indexed Array | ❌          | X            | X                            |
-| Sparse Array  | ❌          | X            | X                            |
+| Array         | ✅ | [Array](src/main/java/org/dcp/entities/array/Array.java) | X |
+| Indexed Array | ✅ | [IndexedArray](src/main/java/org/dcp/entities/array/IndexedArray.java) | X |
+| Sparse Array  | ✅ | [SparseArray](src/main/java/org/dcp/entities/array/SparseArray.java) | X |
 
 ### Symbol Primitives
 
 | Primitive              | Implemented | Filename                                           | Example (if not implemented) |
 |----------------------:|:-----------:|--------------------------------------------------------|:-----------------------------|
-| Smaz Coded String      | ❌          | X                                                      | [Example](https://github.com/antirez/smaz) |
-| Varicode String        | ❌          | X                                                      | [Example](https://github.com/argilo/gr-ham/blob/master/python/varicode_rx.py) |
-| Morse Coded String     | ❌          | X                                                      | [Example](https://github.com/SeunMatt/morsecodetranslator/blob/master/src/main/java/com/smatt/morse/MorseCodeTranslator.java) |
-| Variable Name Coded String | ❌      | X                                                      | X                            |
-| Symbol Table           | ❌          | X                                                      | X                            |
-| Trie                   | ❌          | X                                                      | X                            |
+| Smaz Coded String      | ✅ | [SmazCodec](src/main/java/org/dcp/entities/symbol/SmazCodec.java) | X |
+| Varicode String        | ✅ | [VaricodeCodec](src/main/java/org/dcp/entities/symbol/VaricodeCodec.java) | X |
+| Morse Coded String     | ✅ | [MorseCodec](src/main/java/org/dcp/entities/symbol/MorseCodec.java) | X |
+| Variable Name Coded String | ✅ | [VariableNameCodec](src/main/java/org/dcp/entities/symbol/VariableNameCodec.java) | X |
+| Symbol Table           | ✅ | [SymbolTable](src/main/java/org/dcp/entities/symbol/SymbolTable.java) | X |
+| Trie                   | ✅ | [Trie](src/main/java/org/dcp/entities/symbol/Trie.java) | X |
 
 ### Object Primitives
 
 | Primitive    | Implemented | Filename | Example (if not implemented) |
 |------------:|:-----------:|--------------|:-----------------------------|
-| Map SerDe    | ❌          | X            | X                            |
-| Object SerDe | ❌          | X            | X                            |
+| Map SerDe    | ✅ | [MapSerDe](src/main/java/org/dcp/entities/object/MapSerDe.java) | X |
+| Object SerDe | ✅ | [ObjectSerDe](src/main/java/org/dcp/entities/object/ObjectSerDe.java) | X |
 
 ### Statistical and Adaptive Encoding
 
@@ -105,49 +105,49 @@ This document will provide a list of various primitives and links to their imple
 
 | Feature                        | Implemented | Filename | Example (if not implemented) |
 |----------------------------:|:-----------:|--------------|:-----------------------------|
-| Byte Pair Encoding and SerDe   | ❌          | X            | [Example](https://github.com/soaxelbrooke/python-bpe) |
-| N-Gram Coding and SerDe        | ❌          | X            | [Example](https://github.com/yassineameur/one_hot_encoder) |
-| LZ Encoding and SerDe          | ❌          | X            | [Example](https://github.com/gusrsilva/Lempel-Ziv-Welch-Compression/blob/master/src/ZivLempel.java) |
-| ZStandard and SerDe            | ❌          | X            | [Example](https://github.com/noop-dev/Zstandard/blob/master/java/src/main/java/rtmath/zstd/ZstdDecompressor.java) |
-| Snappy Encoding and SerDe      | ❌          | X            | [Example](https://github.com/dain/snappy/blob/master/src/main/java/org/iq80/snappy/SnappyCompressor.java) |
-| Brotli and SerDe               | ❌          | X            | [Example](https://github.com/dominikhlbg/BrotliHaxe/blob/master/python/brotli.py) |
+| Byte Pair Encoding and SerDe   | ✅ | [BpeCodec](src/main/java/org/dcp/entities/codes/BpeCodec.java) | X |
+| N-Gram Coding and SerDe        | ✅ | [NgramCodec](src/main/java/org/dcp/entities/codes/NgramCodec.java) | X |
+| LZ Encoding and SerDe          | ✅ | [LzCodec](src/main/java/org/dcp/entities/codes/LzCodec.java) | X |
+| ZStandard and SerDe            | ✅ | [ZstandardCodec](src/main/java/org/dcp/entities/codes/ZstandardCodec.java) | X |
+| Snappy Encoding and SerDe      | ✅ | [SnappyCodec](src/main/java/org/dcp/entities/codes/SnappyCodec.java) | X |
+| Brotli and SerDe               | ✅ | [BrotliCodec](src/main/java/org/dcp/entities/codes/BrotliCodec.java) | X |
 
 ### Iterators
 
 | Feature              | Implemented | Filename | Example (if not implemented) |
 |--------------------:|:-----------:|--------------|:-----------------------------|
-| ZigZag Iterator      | ❌          | X            | X                            |
-| Slurm Iterator       | ❌          | X            | X                            |
-| Interleaving Iterator| ❌          | X            | X                            |
+| ZigZag Iterator      | ✅ | [ZigZagIterator](src/main/java/org/dcp/entities/iterator/ZigZagIterator.java) | X |
+| Slurm Iterator       | ✅ | [SlurmIterator](src/main/java/org/dcp/entities/iterator/SlurmIterator.java) | X |
+| Interleaving Iterator| ✅ | [InterleavingIterator](src/main/java/org/dcp/entities/iterator/InterleavingIterator.java) | X |
 
 ### Lossy Encoding
 
 | Feature                              | Implemented | Filename | Example (if not implemented) |
 |------------------------------------:|:-----------:|--------------|:-----------------------------|
-| Dimensional Sampler and SerDe         | ❌          | X            | X                            |
-| Eigenvalue Sampler and SerDe          | ❌          | X            | X                            |
-| HyperLogLog Sampler and SerDe         | ❌          | X            | X                            |
-| Dynamic Range Transformer and SerDe   | ❌          | X            | X                            |
-| Differencial Transformer and SerDe    | ❌          | X            | X                            |
-| Exponential Range Transformer and SerDe| ❌         | X            | X                            |
-| Clustering Transformer and SerDe      | ❌          | X            | X                            |
-| Banding Transformer and SerDe         | ❌          | X            | X                            |
-| Scalar Quantizer and SerDe            | ❌          | X            | X                            |
-| Vector Quantizer and SerDe            | ❌          | X            | X                            |
-| Fractal Transformer and SerDe         | ❌          | X            | X                            |
-| Periodic Wave Transformers and SerDe  | ❌          | X            | X                            |
-| Polynomial Equation Quantizer and SerDe| ❌        | X            | X                            |
-| Bloom Filter Quantizer and SerDe      | ❌          | X            | X                            |
-| Regression / Learning Transformer and SerDe | ❌   | X            | X                            |
+| Dimensional Sampler and SerDe         | ✅ | [DimensionalSampler](src/main/java/org/dcp/entities/lossy/DimensionalSampler.java) | X |
+| Eigenvalue Sampler and SerDe          | ✅ | [EigenvalueSampler](src/main/java/org/dcp/entities/lossy/EigenvalueSampler.java) | X |
+| HyperLogLog Sampler and SerDe         | ✅ | [HyperLogLog](src/main/java/org/dcp/entities/lossy/HyperLogLog.java) | X |
+| Dynamic Range Transformer and SerDe   | ✅ | [DynamicRangeTransformer](src/main/java/org/dcp/entities/lossy/DynamicRangeTransformer.java) | X |
+| Differencial Transformer and SerDe    | ✅ | [DifferentialTransformer](src/main/java/org/dcp/entities/lossy/DifferentialTransformer.java) | X |
+| Exponential Range Transformer and SerDe| ✅ | [ExponentialRangeTransformer](src/main/java/org/dcp/entities/lossy/ExponentialRangeTransformer.java) | X |
+| Clustering Transformer and SerDe      | ✅ | [ClusteringTransformer](src/main/java/org/dcp/entities/lossy/ClusteringTransformer.java) | X |
+| Banding Transformer and SerDe         | ✅ | [BandingTransformer](src/main/java/org/dcp/entities/lossy/BandingTransformer.java) | X |
+| Scalar Quantizer and SerDe            | ✅ | [ScalarQuantizer](src/main/java/org/dcp/entities/lossy/ScalarQuantizer.java) | X |
+| Vector Quantizer and SerDe            | ✅ | [VectorQuantizer](src/main/java/org/dcp/entities/lossy/VectorQuantizer.java) | X |
+| Fractal Transformer and SerDe         | ✅ | [FractalTransformer](src/main/java/org/dcp/entities/lossy/FractalTransformer.java) | X |
+| Periodic Wave Transformers and SerDe  | ✅ | [PeriodicWaveTransformer](src/main/java/org/dcp/entities/lossy/PeriodicWaveTransformer.java) | X |
+| Polynomial Equation Quantizer and SerDe| ✅ | [PolynomialEquationQuantizer](src/main/java/org/dcp/entities/lossy/PolynomialEquationQuantizer.java) | X |
+| Bloom Filter Quantizer and SerDe      | ✅ | [BloomFilterQuantizer](src/main/java/org/dcp/entities/lossy/BloomFilterQuantizer.java) | X |
+| Regression / Learning Transformer and SerDe | ✅ | [RegressionTransformer](src/main/java/org/dcp/entities/lossy/RegressionTransformer.java) | X |
 
 ### Specialized Data Encoding
 
 | Feature                                   | Implemented | Filename | Example (if not implemented) |
 |----------------------------------------:|:-----------:|--------------|:-----------------------------|
-| Color Format Convertor                     | ❌          | X            | X                            |
-| Wave Generator                            | ❌          | X            | X                            |
-| Motion Predictor                          | ❌          | X            | X                            |
-| Background Value Finder                    | ❌          | X            | X                            |
-| Shape Binner                              | ❌          | X            | X                            |
-| Stream Delta Encoder                      | ❌          | X            | [Example](https://github.com/eerimoq/detools) |
+| Color Format Convertor                     | ✅ | [ColorFormatConvertor](src/main/java/org/dcp/entities/specialized/ColorFormatConvertor.java) | X |
+| Wave Generator                            | ✅ | [WaveGenerator](src/main/java/org/dcp/entities/specialized/WaveGenerator.java) | X |
+| Motion Predictor                          | ✅ | [MotionPredictor](src/main/java/org/dcp/entities/specialized/MotionPredictor.java) | X |
+| Background Value Finder                    | ✅ | [BackgroundValueFinder](src/main/java/org/dcp/entities/specialized/BackgroundValueFinder.java) | X |
+| Shape Binner                              | ✅ | [ShapeBinner](src/main/java/org/dcp/entities/specialized/ShapeBinner.java) | X |
+| Stream Delta Encoder                      | ✅ | [StreamDeltaEncoder](src/main/java/org/dcp/entities/specialized/StreamDeltaEncoder.java) | X |
 
