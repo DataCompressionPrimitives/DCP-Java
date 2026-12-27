@@ -32,15 +32,8 @@ public abstract class Symbol implements BitStreamSerializable<Symbol> {
     return occurences;
   }
 
-  @Override
-  public final boolean equals(final Object other) {
-    if (this == other) return true;
-    if (other == null || getClass() != other.getClass()) return false;
-    return indexValue == ((Symbol) other).indexValue;
-  }
-
-  @Override
-  public final int hashCode() {
-    return getClass().hashCode() * 31 + indexValue;
+  /** Key identifying this symbol's distinct value within its type. */
+  public int key() {
+    return indexValue;
   }
 }

@@ -31,6 +31,26 @@ dependencies {
     testImplementation group: 'junit', name: 'junit', version: '4.12'
 }
 
+sourceSets {
+    examples {
+        java.srcDirs = ['examples/src/main/java']
+        resources.srcDirs = ['examples/src/main/resources']
+    }
+    test {
+        java.srcDir 'examples/src/test/java'
+        compileClasspath += sourceSets.examples.output
+        runtimeClasspath += sourceSets.examples.output
+    }
+}
+
+configurations {
+    examplesImplementation.extendsFrom implementation
+    examplesRuntimeOnly.extendsFrom runtimeOnly
+}
+
+sourceSets.examples.compileClasspath += sourceSets.main.output
+sourceSets.examples.runtimeClasspath += sourceSets.main.output
+
 // =====================
 // Formatting & License
 // =====================
@@ -44,7 +64,9 @@ final def licenseHeaderLines = rootProject.file('code/License.tmpl').readLines('
 final def licenseHeader =
     '/**\n' + licenseHeaderLines.collect { it.isEmpty() ? ' *' : ' * ' + it }.join('\n') + '\n */\n'
 final def licenseMarker = 'Copyright 2019-Present DataCompressionPrimitives.'
-final def javaSources = fileTree('src') { include '**/*.java' }
+final def javaSources =
+    fileTree('src') { include '**/*.java' } +
+    fileTree('examples/src') { include '**/*.java' }
 
 tasks.register('license') {
     group = 'Verification'
@@ -99,6 +121,10 @@ tasks.withType(JavaCompile).configureEach {
 }
 
 tasks.named('compileJava') {
+    dependsOn 'format'
+}
+
+tasks.named('compileExamplesJava') {
     dependsOn 'format'
 }
 

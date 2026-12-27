@@ -19,6 +19,7 @@ import java.util.Map;
 import java.util.PriorityQueue;
 import java.util.TreeMap;
 import java.util.function.IntFunction;
+import java.util.function.ToIntFunction;
 import org.dcp.entities.bit.Bit;
 import org.dcp.entities.primitives.UnsignedInteger;
 import org.dcp.io.BitInputStream;
@@ -36,12 +37,18 @@ public final class SymbolSequenceCodec<T extends Symbol> {
   private static final int MAXIMUM_CODE_BITS = 62;
 
   private final IntFunction<T> symbolFactory;
+  private final ToIntFunction<T> symbolKey;
 
   public SymbolSequenceCodec(final IntFunction<T> symbolFactory) {
-    if (symbolFactory == null) {
-      throw new IllegalArgumentException("Symbol factory must not be null.");
+    this(symbolFactory, Symbol::key);
+  }
+
+  public SymbolSequenceCodec(final IntFunction<T> symbolFactory, final ToIntFunction<T> symbolKey) {
+    if (symbolFactory == null || symbolKey == null) {
+      throw new IllegalArgumentException("Symbol factory and key must not be null.");
     }
     this.symbolFactory = symbolFactory;
+    this.symbolKey = symbolKey;
   }
 
   private static final class Entry<T extends Symbol> {
@@ -83,7 +90,7 @@ public final class SymbolSequenceCodec<T extends Symbol> {
       if (symbol == null) {
         throw new IllegalArgumentException("Symbol sequence must not contain null.");
       }
-      frequencies.merge(symbol.indexValue(), 1L, Long::sum);
+      frequencies.merge(symbolKey.applyAsInt(symbol), 1L, Long::sum);
       symbolCount++;
     }
     new UnsignedInteger(symbolCount, BITS_IN_AN_INT).writeTo(output);
@@ -148,7 +155,7 @@ public final class SymbolSequenceCodec<T extends Symbol> {
       byIndex.put(entry.index, entry);
     }
     for (final T symbol : symbols) {
-      final Entry<T> entry = byIndex.get(symbol.indexValue());
+      final Entry<T> entry = byIndex.get(symbolKey.applyAsInt(symbol));
       if (entry == null) {
         throw new IllegalArgumentException("Symbol sequence changed during encoding.");
       }
