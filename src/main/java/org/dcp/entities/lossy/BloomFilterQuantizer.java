@@ -15,8 +15,6 @@ import org.dcp.entities.bit.Bit;
 import org.dcp.entities.primitives.UnsignedInteger;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
-import org.dcp.io.impl.ByteArrayBitInputStream;
-import org.dcp.io.impl.ByteArrayBitOutputStream;
 
 /** Bloom filter membership quantizer with serde of its bit table. */
 public class BloomFilterQuantizer {
@@ -63,24 +61,16 @@ public class BloomFilterQuantizer {
     return (int) Long.remainderUnsigned(mixed, bitCount);
   }
 
-  public byte[] encode() {
-    final ByteArrayBitOutputStream output = new ByteArrayBitOutputStream();
-    final BitOutputStream bitOutputStream = output;
+  public void writeTo(final BitOutputStream bitOutputStream) {
     new UnsignedInteger(bitCount, BITS_IN_AN_INT).writeTo(bitOutputStream);
     new UnsignedInteger(hashCount, BITS_IN_AN_INT).writeTo(bitOutputStream);
     for (int bitIndex = 0; bitIndex < bitCount; bitIndex++) {
       final boolean bitValue = (bits[bitIndex >>> 3] & (1 << (bitIndex & 7))) != 0;
       bitOutputStream.writeBit(bitValue ? Bit.TRUE : Bit.FALSE);
     }
-    bitOutputStream.flushBits();
-    return output.toByteArray();
   }
 
-  public static BloomFilterQuantizer decode(final byte[] encoded) {
-    if (encoded == null || encoded.length < 8) {
-      throw new IllegalArgumentException("Invalid Bloom filter encoding.");
-    }
-    final BitInputStream bitInputStream = new ByteArrayBitInputStream(encoded);
+  public static BloomFilterQuantizer readFrom(final BitInputStream bitInputStream) {
     final long bitCountLong = new UnsignedInteger(BITS_IN_AN_INT).readFrom(bitInputStream).value();
     final long hashCountLong = new UnsignedInteger(BITS_IN_AN_INT).readFrom(bitInputStream).value();
     if (bitCountLong <= 0 || bitCountLong > Integer.MAX_VALUE) {
@@ -93,10 +83,6 @@ public class BloomFilterQuantizer {
     }
     final int bitCount = (int) bitCountLong;
     final int hashCount = (int) hashCountLong;
-    final int byteLength = (bitCount + 7) / 8;
-    if (encoded.length != 8 + byteLength) {
-      throw new IllegalArgumentException("Bloom filter bit table length mismatch.");
-    }
     final BloomFilterQuantizer decoded = new BloomFilterQuantizer(bitCount, hashCount);
     for (int bitIndex = 0; bitIndex < bitCount; bitIndex++) {
       if (bitInputStream.readBit().value()) {

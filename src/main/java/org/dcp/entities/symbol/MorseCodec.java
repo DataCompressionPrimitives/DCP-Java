@@ -11,11 +11,9 @@ package org.dcp.entities.symbol;
 import java.util.HashMap;
 import java.util.Map;
 import org.dcp.entities.bit.BitStreamCodec;
-import org.dcp.entities.bit.BitStreamCodecSupport;
 import org.dcp.entities.primitives.UnsignedInteger;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
-import org.dcp.util.BitUtil;
 
 /**
  * Morse codec for uppercase ASCII text.
@@ -103,6 +101,10 @@ public final class MorseCodec implements BitStreamCodec<Integer> {
     }
   }
 
+  private static void writeToken(final BitOutputStream bitOutputStream, final int token) {
+    new UnsignedInteger(token, 2).writeTo(bitOutputStream);
+  }
+
   private static Map<Character, String> buildEncodeTable() {
     final Map<Character, String> table = new HashMap<>();
     final String[] letters = {
@@ -146,17 +148,5 @@ public final class MorseCodec implements BitStreamCodec<Integer> {
       table.put(entry.getValue(), entry.getKey());
     }
     return table;
-  }
-
-  public static byte[] encode(final byte[] input) {
-    return BitStreamCodecSupport.encodeWithLengthHeader(new MorseCodec(), input);
-  }
-
-  private static void writeToken(final BitOutputStream bitOutputStream, final int token) {
-    BitUtil.writeUnsignedLong(bitOutputStream, token, 2);
-  }
-
-  public static byte[] decode(final byte[] encoded) {
-    return BitStreamCodecSupport.decodeWithLengthHeader(new MorseCodec(), encoded);
   }
 }

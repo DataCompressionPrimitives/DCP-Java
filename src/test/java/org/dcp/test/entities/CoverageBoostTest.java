@@ -29,6 +29,7 @@ import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
 import org.dcp.io.impl.MockBitInputStream;
 import org.dcp.io.impl.MockBitOutputStream;
+import org.dcp.test.entities.codes.CodecTestSupport;
 import org.junit.Test;
 
 public class CoverageBoostTest {
@@ -150,11 +151,11 @@ public class CoverageBoostTest {
   public void testRescalingContexts() {
     final byte[] repeated = new byte[20000];
     Arrays.fill(repeated, (byte) 'x');
-    assertArrayEquals(repeated, PpmCodec.decode(PpmCodec.encode(repeated)));
-    assertArrayEquals(repeated, NgramCodec.decode(NgramCodec.encode(repeated)));
+    assertArrayEquals(repeated, CodecTestSupport.roundTrip(new PpmCodec(), repeated));
+    assertArrayEquals(repeated, CodecTestSupport.roundTrip(new NgramCodec(), repeated));
     final byte[] text = "aaaaabbbbcccdde".getBytes(StandardCharsets.UTF_8);
-    assertArrayEquals(text, VariableNameCodec.decode(VariableNameCodec.encode(text)));
-    assertArrayEquals(text, PpmCodec.decode(PpmCodec.encode(text)));
+    assertArrayEquals(text, CodecTestSupport.roundTrip(new VariableNameCodec(), text));
+    assertArrayEquals(text, CodecTestSupport.roundTrip(new PpmCodec(), text));
   }
 
   @Test

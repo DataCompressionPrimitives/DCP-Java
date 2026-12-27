@@ -48,14 +48,6 @@ public final class HuffmanCodec implements BitStreamCodec<Integer> {
     PrefixCodecSupport.decodePayload(bitInputStream, bitOutputStream, hint);
   }
 
-  public static byte[] encode(final byte[] input) {
-    return BitStreamCodecSupport.encodeWithLengthHeader(new HuffmanCodec(), input);
-  }
-
-  public static byte[] decode(final byte[] encoded) {
-    return BitStreamCodecSupport.decodeWithLengthHeader(new HuffmanCodec(), encoded);
-  }
-
   private static PrefixCodecSupport.Node buildTree(final byte[] input) {
     final long[] frequencies = new long[256];
     for (final byte symbol : input) {

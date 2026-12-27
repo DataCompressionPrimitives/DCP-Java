@@ -17,7 +17,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.dcp.entities.bit.BitStreamCodec;
-import org.dcp.entities.bit.BitStreamCodecSupport;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
 import org.dcp.util.BitUtil;
@@ -171,12 +170,4 @@ public final class BpeCodec implements BitStreamCodec<Integer> {
   private static final int MAXIMUM_MERGES =
       Math.min(TUNED_MAXIMUM_MERGES, LARGE_TOKEN_CAPACITY - BASE_TOKEN_COUNT);
   private static final int MAXIMUM_EXPANSION_BYTES = 4 * 1024 * 1024;
-
-  public static byte[] encode(final byte[] input) {
-    return BitStreamCodecSupport.encodeRaw(new BpeCodec(), input);
-  }
-
-  public static byte[] decode(final byte[] encoded) {
-    return BitStreamCodecSupport.decodeRaw(new BpeCodec(), encoded);
-  }
 }

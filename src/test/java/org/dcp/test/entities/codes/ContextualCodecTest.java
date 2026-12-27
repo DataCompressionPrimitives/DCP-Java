@@ -60,64 +60,63 @@ public class ContextualCodecTest {
             StandardCharsets.UTF_8));
 
     for (final byte[] input : moderateInputs()) {
-      final byte[] encoded = BurrowsWheelerCodec.encode(input);
-      assertArrayEquals(input, BurrowsWheelerCodec.decode(encoded));
+      assertArrayEquals(input, CodecTestSupport.roundTrip(new BurrowsWheelerCodec(), input));
     }
     assertArrayEquals(
-        new byte[0], BurrowsWheelerCodec.decode(BurrowsWheelerCodec.encode(new byte[0])));
+        new byte[0], CodecTestSupport.roundTrip(new BurrowsWheelerCodec(), new byte[0]));
   }
 
   @Test
   public void testCabacRoundTripAndCompression() {
     for (final byte[] input : moderateInputs()) {
-      assertArrayEquals(input, CabacCodec.decode(CabacCodec.encode(input)));
+      assertArrayEquals(input, CodecTestSupport.roundTrip(new CabacCodec(), input));
     }
     final byte[] skewed = new byte[10000];
     Arrays.fill(skewed, (byte) 'A');
     for (int index = 0; index < 50; index++) {
       skewed[index * 197] = (byte) ('B' + (index % 3));
     }
-    final byte[] encoded = CabacCodec.encode(skewed);
-    assertArrayEquals(skewed, CabacCodec.decode(encoded));
+    final byte[] encoded = CodecTestSupport.encode(new CabacCodec(), skewed);
+    assertArrayEquals(skewed, CodecTestSupport.decode(new CabacCodec(), encoded, skewed.length));
     assertTrue(encoded.length < skewed.length / 4);
   }
 
   @Test
   public void testAcbRoundTripAndCompression() {
     for (final byte[] input : moderateInputs()) {
-      assertArrayEquals(input, AcbCodec.decode(AcbCodec.encode(input)));
+      assertArrayEquals(input, CodecTestSupport.roundTrip(new AcbCodec(), input));
     }
     final byte[] repeated = new byte[5000];
     Arrays.fill(repeated, (byte) 'x');
-    final byte[] encoded = AcbCodec.encode(repeated);
-    assertArrayEquals(repeated, AcbCodec.decode(encoded));
+    final byte[] encoded = CodecTestSupport.encode(new AcbCodec(), repeated);
+    assertArrayEquals(repeated, CodecTestSupport.decode(new AcbCodec(), encoded, repeated.length));
     assertTrue(encoded.length < repeated.length / 2);
   }
 
   @Test
   public void testDmcRoundTripAndCompression() {
     for (final byte[] input : moderateInputs()) {
-      assertArrayEquals(input, DmcCodec.decode(DmcCodec.encode(input)));
+      assertArrayEquals(input, CodecTestSupport.roundTrip(new DmcCodec(), input));
     }
     final byte[] repeated = new byte[20000];
     Arrays.fill(repeated, (byte) 'z');
-    final byte[] encoded = DmcCodec.encode(repeated);
-    assertArrayEquals(repeated, DmcCodec.decode(encoded));
+    final byte[] encoded = CodecTestSupport.encode(new DmcCodec(), repeated);
+    assertArrayEquals(repeated, CodecTestSupport.decode(new DmcCodec(), encoded, repeated.length));
     assertTrue(encoded.length < repeated.length / 4);
   }
 
   @Test
   public void testPpmRoundTripAndCompression() {
     for (final byte[] input : moderateInputs()) {
-      assertArrayEquals(input, PpmCodec.decode(PpmCodec.encode(input)));
+      assertArrayEquals(input, CodecTestSupport.roundTrip(new PpmCodec(), input));
     }
     final byte[] text =
         ("Data compression primitives: prediction by partial matching. "
                 + "Prediction by partial matching uses contexts. "
                 + "Contexts up to order five with escape method C. ")
             .getBytes(StandardCharsets.UTF_8);
-    final byte[] encoded = PpmCodec.encode(text);
-    assertArrayEquals(text, PpmCodec.decode(encoded));
+    final byte[] encoded = CodecTestSupport.encode(new PpmCodec(), text);
+    assertArrayEquals(text, CodecTestSupport.decode(new PpmCodec(), encoded, text.length));
     assertTrue(encoded.length < text.length);
   }
 
@@ -132,14 +131,14 @@ public class ContextualCodecTest {
     Arrays.fill(inputs[3], (byte) 'q');
     for (final byte[] input : inputs) {
       for (final int depth : new int[] {4, 8}) {
-        final byte[] encoded = CtwCodec.encode(input, depth);
-        assertArrayEquals(input, CtwCodec.decode(encoded));
+        final byte[] encoded = CodecTestSupport.encode(new CtwCodec(depth), input);
+        assertArrayEquals(input, CodecTestSupport.decode(new CtwCodec(), encoded, input.length));
       }
     }
     final byte[] repeated = new byte[2000];
     Arrays.fill(repeated, (byte) 'm');
-    final byte[] encoded = CtwCodec.encode(repeated, 8);
-    assertArrayEquals(repeated, CtwCodec.decode(encoded));
+    final byte[] encoded = CodecTestSupport.encode(new CtwCodec(8), repeated);
+    assertArrayEquals(repeated, CodecTestSupport.decode(new CtwCodec(), encoded, repeated.length));
     assertTrue(encoded.length < repeated.length / 2);
   }
 }

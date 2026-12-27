@@ -47,72 +47,76 @@ public class DictionaryCodecTest {
   @Test
   public void testBpeRoundTripAndCompression() {
     for (final byte[] input : inputs()) {
-      assertArrayEquals(input, BpeCodec.decode(BpeCodec.encode(input)));
+      assertArrayEquals(input, CodecTestSupport.roundTrip(new BpeCodec(), input));
     }
     final byte[] repeated = new byte[4096];
     Arrays.fill(repeated, (byte) 'a');
-    final byte[] encoded = BpeCodec.encode(repeated);
-    assertArrayEquals(repeated, BpeCodec.decode(encoded));
+    final byte[] encoded = CodecTestSupport.encode(new BpeCodec(), repeated);
+    assertArrayEquals(repeated, CodecTestSupport.decode(new BpeCodec(), encoded, repeated.length));
     assertTrue(encoded.length < repeated.length / 4);
   }
 
   @Test
   public void testNgramRoundTripAndCompression() {
     for (final byte[] input : inputs()) {
-      assertArrayEquals(input, NgramCodec.decode(NgramCodec.encode(input)));
+      assertArrayEquals(input, CodecTestSupport.roundTrip(new NgramCodec(), input));
     }
     final byte[] repeated = new byte[5000];
     Arrays.fill(repeated, (byte) 'z');
-    final byte[] encoded = NgramCodec.encode(repeated, 4);
-    assertArrayEquals(repeated, NgramCodec.decode(encoded));
+    final byte[] encoded = CodecTestSupport.encode(new NgramCodec(4), repeated);
+    assertArrayEquals(
+        repeated, CodecTestSupport.decode(new NgramCodec(), encoded, repeated.length));
     assertTrue(encoded.length < repeated.length / 4);
   }
 
   @Test
   public void testLzRoundTripAndCompression() {
     for (final byte[] input : inputs()) {
-      assertArrayEquals(input, LzCodec.decode(LzCodec.encode(input)));
+      assertArrayEquals(input, CodecTestSupport.roundTrip(new LzCodec(), input));
     }
     final byte[] repeated = new byte[10000];
     Arrays.fill(repeated, (byte) 'r');
-    final byte[] encoded = LzCodec.encode(repeated);
-    assertArrayEquals(repeated, LzCodec.decode(encoded));
+    final byte[] encoded = CodecTestSupport.encode(new LzCodec(), repeated);
+    assertArrayEquals(repeated, CodecTestSupport.decode(new LzCodec(), encoded, repeated.length));
     assertTrue(encoded.length < repeated.length / 10);
   }
 
   @Test
   public void testSnappyRoundTripAndCompression() {
     for (final byte[] input : inputs()) {
-      assertArrayEquals(input, SnappyCodec.decode(SnappyCodec.encode(input)));
+      assertArrayEquals(input, CodecTestSupport.roundTrip(new SnappyCodec(), input));
     }
     final byte[] repeated = new byte[10000];
     Arrays.fill(repeated, (byte) 's');
-    final byte[] encoded = SnappyCodec.encode(repeated);
-    assertArrayEquals(repeated, SnappyCodec.decode(encoded));
+    final byte[] encoded = CodecTestSupport.encode(new SnappyCodec(), repeated);
+    assertArrayEquals(
+        repeated, CodecTestSupport.decode(new SnappyCodec(), encoded, repeated.length));
     assertTrue(encoded.length < repeated.length / 10);
   }
 
   @Test
   public void testZstandardRoundTripAndCompression() {
     for (final byte[] input : inputs()) {
-      assertArrayEquals(input, ZstandardCodec.decode(ZstandardCodec.encode(input)));
+      assertArrayEquals(input, CodecTestSupport.roundTrip(new ZstandardCodec(), input));
     }
     final byte[] repeated = new byte[20000];
     Arrays.fill(repeated, (byte) 'w');
-    final byte[] encoded = ZstandardCodec.encode(repeated);
-    assertArrayEquals(repeated, ZstandardCodec.decode(encoded));
+    final byte[] encoded = CodecTestSupport.encode(new ZstandardCodec(), repeated);
+    assertArrayEquals(
+        repeated, CodecTestSupport.decode(new ZstandardCodec(), encoded, repeated.length));
     assertTrue(encoded.length < repeated.length / 100);
   }
 
   @Test
   public void testBrotliRoundTripAndCompression() {
     for (final byte[] input : inputs()) {
-      assertArrayEquals(input, BrotliCodec.decode(BrotliCodec.encode(input)));
+      assertArrayEquals(input, CodecTestSupport.roundTrip(new BrotliCodec(), input));
     }
     final byte[] repeated = new byte[10000];
     Arrays.fill(repeated, (byte) 'b');
-    final byte[] encoded = BrotliCodec.encode(repeated);
-    assertArrayEquals(repeated, BrotliCodec.decode(encoded));
+    final byte[] encoded = CodecTestSupport.encode(new BrotliCodec(), repeated);
+    assertArrayEquals(
+        repeated, CodecTestSupport.decode(new BrotliCodec(), encoded, repeated.length));
     assertTrue(encoded.length < repeated.length / 10);
   }
 }

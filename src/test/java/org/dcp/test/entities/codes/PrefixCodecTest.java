@@ -25,21 +25,20 @@ public class PrefixCodecTest {
 
   @Test
   public void testEmptyInput() {
-    for (final byte[] encoded :
-        new byte[][] {HuffmanCodec.encode(new byte[0]), ShannonFanoCodec.encode(new byte[0])}) {
-      assertArrayEquals(new byte[0], HuffmanCodec.decode(encoded));
-      assertArrayEquals(new byte[0], ShannonFanoCodec.decode(encoded));
-    }
+    assertArrayEquals(new byte[0], CodecTestSupport.roundTrip(new HuffmanCodec(), new byte[0]));
+    assertArrayEquals(new byte[0], CodecTestSupport.roundTrip(new ShannonFanoCodec(), new byte[0]));
   }
 
   @Test
   public void testSingleSymbol() {
     final byte[] input = new byte[1000];
     Arrays.fill(input, (byte) 'A');
-    final byte[] huffmanEncoded = HuffmanCodec.encode(input);
-    final byte[] shannonEncoded = ShannonFanoCodec.encode(input);
-    assertArrayEquals(input, HuffmanCodec.decode(huffmanEncoded));
-    assertArrayEquals(input, ShannonFanoCodec.decode(shannonEncoded));
+    final byte[] huffmanEncoded = CodecTestSupport.encode(new HuffmanCodec(), input);
+    final byte[] shannonEncoded = CodecTestSupport.encode(new ShannonFanoCodec(), input);
+    assertArrayEquals(
+        input, CodecTestSupport.decode(new HuffmanCodec(), huffmanEncoded, input.length));
+    assertArrayEquals(
+        input, CodecTestSupport.decode(new ShannonFanoCodec(), shannonEncoded, input.length));
     assertTrue(huffmanEncoded.length < input.length);
     assertTrue(shannonEncoded.length < input.length);
   }
@@ -51,10 +50,12 @@ public class PrefixCodecTest {
             "Data compression primitives make large data systems practical. "
                 + "Data compression primitives are reusable and readable. "
                 + "aaaaaaaaaaaaaaaabbbbbbbbccccddeefg");
-    final byte[] huffmanEncoded = HuffmanCodec.encode(input);
-    final byte[] shannonEncoded = ShannonFanoCodec.encode(input);
-    assertArrayEquals(input, HuffmanCodec.decode(huffmanEncoded));
-    assertArrayEquals(input, ShannonFanoCodec.decode(shannonEncoded));
+    final byte[] huffmanEncoded = CodecTestSupport.encode(new HuffmanCodec(), input);
+    final byte[] shannonEncoded = CodecTestSupport.encode(new ShannonFanoCodec(), input);
+    assertArrayEquals(
+        input, CodecTestSupport.decode(new HuffmanCodec(), huffmanEncoded, input.length));
+    assertArrayEquals(
+        input, CodecTestSupport.decode(new ShannonFanoCodec(), shannonEncoded, input.length));
     assertTrue(huffmanEncoded.length < input.length);
     assertTrue(shannonEncoded.length < input.length);
   }
@@ -65,8 +66,8 @@ public class PrefixCodecTest {
     for (int index = 0; index < input.length; index++) {
       input[index] = (byte) (index % 256);
     }
-    assertArrayEquals(input, HuffmanCodec.decode(HuffmanCodec.encode(input)));
-    assertArrayEquals(input, ShannonFanoCodec.decode(ShannonFanoCodec.encode(input)));
+    assertArrayEquals(input, CodecTestSupport.roundTrip(new HuffmanCodec(), input));
+    assertArrayEquals(input, CodecTestSupport.roundTrip(new ShannonFanoCodec(), input));
   }
 
   @Test
@@ -76,10 +77,12 @@ public class PrefixCodecTest {
     for (int index = 0; index < 50; index++) {
       input[index * 97] = (byte) (index % 5 + 1);
     }
-    final byte[] huffmanEncoded = HuffmanCodec.encode(input);
-    final byte[] shannonEncoded = ShannonFanoCodec.encode(input);
-    assertArrayEquals(input, HuffmanCodec.decode(huffmanEncoded));
-    assertArrayEquals(input, ShannonFanoCodec.decode(shannonEncoded));
+    final byte[] huffmanEncoded = CodecTestSupport.encode(new HuffmanCodec(), input);
+    final byte[] shannonEncoded = CodecTestSupport.encode(new ShannonFanoCodec(), input);
+    assertArrayEquals(
+        input, CodecTestSupport.decode(new HuffmanCodec(), huffmanEncoded, input.length));
+    assertArrayEquals(
+        input, CodecTestSupport.decode(new ShannonFanoCodec(), shannonEncoded, input.length));
     assertTrue(huffmanEncoded.length < input.length / 4);
     assertTrue(shannonEncoded.length < input.length / 4);
   }

@@ -47,8 +47,8 @@ public class RangeAnsCodecTest {
   @Test
   public void testRangeRoundTrip() {
     for (final byte[] input : testInputs()) {
-      final byte[] encoded = RangeCodec.encode(input);
-      assertArrayEquals(input, RangeCodec.decode(encoded));
+      final byte[] encoded = CodecTestSupport.encode(new RangeCodec(), input);
+      assertArrayEquals(input, CodecTestSupport.decode(new RangeCodec(), encoded, input.length));
     }
   }
 
@@ -59,20 +59,20 @@ public class RangeAnsCodecTest {
     for (int index = 0; index < 600; index++) {
       input[index * 149] = (byte) ('B' + (index % 4));
     }
-    final byte[] encoded = RangeCodec.encode(input);
-    assertArrayEquals(input, RangeCodec.decode(encoded));
+    final byte[] encoded = CodecTestSupport.encode(new RangeCodec(), input);
+    assertArrayEquals(input, CodecTestSupport.decode(new RangeCodec(), encoded, input.length));
     assertTrue(encoded.length < input.length / 10);
 
     final byte[] longRun = new byte[70000];
     Arrays.fill(longRun, (byte) 7);
-    assertArrayEquals(longRun, RangeCodec.decode(RangeCodec.encode(longRun)));
+    assertArrayEquals(longRun, CodecTestSupport.roundTrip(new RangeCodec(), longRun));
   }
 
   @Test
   public void testAnsRoundTrip() {
     for (final byte[] input : testInputs()) {
-      final byte[] encoded = AnsCodec.encode(input);
-      assertArrayEquals(input, AnsCodec.decode(encoded));
+      final byte[] encoded = CodecTestSupport.encode(new AnsCodec(), input);
+      assertArrayEquals(input, CodecTestSupport.decode(new AnsCodec(), encoded, input.length));
     }
   }
 
@@ -83,8 +83,8 @@ public class RangeAnsCodecTest {
     for (int index = 0; index < 600; index++) {
       input[index * 149] = (byte) ('B' + (index % 4));
     }
-    final byte[] encoded = AnsCodec.encode(input);
-    assertArrayEquals(input, AnsCodec.decode(encoded));
+    final byte[] encoded = CodecTestSupport.encode(new AnsCodec(), input);
+    assertArrayEquals(input, CodecTestSupport.decode(new AnsCodec(), encoded, input.length));
     assertTrue(encoded.length < input.length / 10);
   }
 
@@ -92,8 +92,8 @@ public class RangeAnsCodecTest {
   public void testAnsSingleSymbol() {
     final byte[] input = new byte[5000];
     Arrays.fill(input, (byte) 0); // present symbol is 0
-    final byte[] encoded = AnsCodec.encode(input);
-    assertArrayEquals(input, AnsCodec.decode(encoded));
+    final byte[] encoded = CodecTestSupport.encode(new AnsCodec(), input);
+    assertArrayEquals(input, CodecTestSupport.decode(new AnsCodec(), encoded, input.length));
     assertTrue(encoded.length < 20);
   }
 }

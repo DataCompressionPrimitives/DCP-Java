@@ -9,15 +9,15 @@
 package org.dcp.entities.lossy;
 
 import org.dcp.io.BitInputStream;
-import org.dcp.io.impl.ByteArrayBitInputStream;
-import org.dcp.io.impl.ByteArrayBitOutputStream;
+import org.dcp.io.BitOutputStream;
 
 /** Quantizes values into fixed-width bands and reconstructs band midpoints. */
 public final class BandingTransformer {
 
   private BandingTransformer() {}
 
-  public static byte[] encode(final double[] values, final double bandWidth) {
+  public static void writeTo(
+      final BitOutputStream out, final double[] values, final double bandWidth) {
     if (values == null) throw new IllegalArgumentException("Values must not be null.");
     if (!(bandWidth > 0.0) || Double.isInfinite(bandWidth)) {
       throw new IllegalArgumentException("Band width must be positive and finite.");
@@ -29,7 +29,6 @@ public final class BandingTransformer {
         origin = Math.min(origin, value);
       }
     }
-    final ByteArrayBitOutputStream out = new ByteArrayBitOutputStream();
     LossyCodecSupport.writeInt(out, values.length);
     LossyCodecSupport.writeDouble(out, origin);
     LossyCodecSupport.writeDouble(out, bandWidth);
@@ -37,11 +36,10 @@ public final class BandingTransformer {
       final long band = Math.round((value - origin) / bandWidth);
       LossyCodecSupport.writeInt(out, (int) band);
     }
-    return out.toByteArray();
+    return;
   }
 
-  public static double[] decode(final byte[] encoded) {
-    final BitInputStream in = new ByteArrayBitInputStream(encoded);
+  public static double[] readFrom(final BitInputStream in) {
     final int count = LossyCodecSupport.readInt(in);
     final double origin = LossyCodecSupport.readDouble(in);
     final double bandWidth = LossyCodecSupport.readDouble(in);

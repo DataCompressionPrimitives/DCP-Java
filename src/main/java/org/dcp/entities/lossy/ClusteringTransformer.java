@@ -9,15 +9,18 @@
 package org.dcp.entities.lossy;
 
 import org.dcp.io.BitInputStream;
-import org.dcp.io.impl.ByteArrayBitInputStream;
-import org.dcp.io.impl.ByteArrayBitOutputStream;
+import org.dcp.io.BitOutputStream;
 
 /** One-dimensional k-means clustering transformer storing centroids and cluster assignments. */
 public final class ClusteringTransformer {
 
   private ClusteringTransformer() {}
 
-  public static byte[] encode(final double[] values, final int clusterCount, final int iterations) {
+  public static void writeTo(
+      final BitOutputStream out,
+      final double[] values,
+      final int clusterCount,
+      final int iterations) {
     if (values == null) throw new IllegalArgumentException("Values must not be null.");
     if (clusterCount < 1 || clusterCount > 256) {
       throw new IllegalArgumentException(
@@ -65,7 +68,6 @@ public final class ClusteringTransformer {
     }
     final int bitsPerCluster =
         actualClusters <= 1 ? 1 : 32 - Integer.numberOfLeadingZeros(actualClusters - 1);
-    final ByteArrayBitOutputStream out = new ByteArrayBitOutputStream();
     LossyCodecSupport.writeInt(out, values.length);
     LossyCodecSupport.writeInt(out, actualClusters);
     LossyCodecSupport.writeInt(out, bitsPerCluster);
@@ -75,7 +77,7 @@ public final class ClusteringTransformer {
     for (int index = 0; index < values.length; index++) {
       LossyCodecSupport.writeUnsigned(out, assignments[index], bitsPerCluster);
     }
-    return out.toByteArray();
+    return;
   }
 
   private static int nearest(final double[] centroids, final double value) {
@@ -91,8 +93,7 @@ public final class ClusteringTransformer {
     return bestIndex;
   }
 
-  public static double[] decode(final byte[] encoded) {
-    final BitInputStream in = new ByteArrayBitInputStream(encoded);
+  public static double[] readFrom(final BitInputStream in) {
     final int count = LossyCodecSupport.readInt(in);
     final int clusterCount = LossyCodecSupport.readInt(in);
     final int bitsPerCluster = LossyCodecSupport.readInt(in);

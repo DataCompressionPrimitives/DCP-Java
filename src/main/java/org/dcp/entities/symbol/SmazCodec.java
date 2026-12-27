@@ -73,6 +73,56 @@ public final class SmazCodec implements BitStreamCodec<Integer> {
     }
   }
 
+  private static void encodeRecords(final BitOutputStream bitOutputStream, final byte[] input) {
+    int position = 0;
+    while (position < input.length) {
+      int bestCode = -1;
+      int bestLength = 0;
+      for (int code = 0; code < DICTIONARY.length; code++) {
+        final byte[] entry = DICTIONARY[code];
+        if (entry.length > bestLength && matches(input, position, entry)) {
+          bestCode = code;
+          bestLength = entry.length;
+        }
+      }
+      if (bestCode >= 0) {
+        new UnsignedInteger(bestCode, BITS_IN_A_BYTE).writeTo(bitOutputStream);
+        position += bestLength;
+      } else {
+        final int runStart = position;
+        int runLength = 0;
+        while (position < input.length && runLength < MAXIMUM_LITERAL_RUN) {
+          boolean dictionaryHit = false;
+          for (final byte[] entry : DICTIONARY) {
+            if (matches(input, position, entry)) {
+              dictionaryHit = true;
+              break;
+            }
+          }
+          if (dictionaryHit) break;
+          position++;
+          runLength++;
+        }
+        if (runLength == 0) {
+          runLength = 1;
+          position++;
+        }
+        new UnsignedInteger(LITERAL_ESCAPE, BITS_IN_A_BYTE).writeTo(bitOutputStream);
+        new UnsignedInteger(runLength, BITS_IN_A_BYTE).writeTo(bitOutputStream);
+        BitStreamCodecSupport.writeBytes(
+            bitOutputStream, java.util.Arrays.copyOfRange(input, runStart, runStart + runLength));
+      }
+    }
+  }
+
+  private static boolean matches(final byte[] input, final int position, final byte[] entry) {
+    if (position + entry.length > input.length) return false;
+    for (int index = 0; index < entry.length; index++) {
+      if (input[position + index] != entry[index]) return false;
+    }
+    return true;
+  }
+
   private static final int LITERAL_ESCAPE = 254;
   private static final int MAXIMUM_LITERAL_RUN = 255;
 
@@ -147,63 +197,5 @@ public final class SmazCodec implements BitStreamCodec<Integer> {
       result.add(entry.getBytes(StandardCharsets.UTF_8));
     }
     return result.toArray(new byte[0][]);
-  }
-
-  public static byte[] encode(final byte[] input) {
-    return BitStreamCodecSupport.encodeWithLengthHeader(new SmazCodec(), input);
-  }
-
-  private static void encodeRecords(final BitOutputStream bitOutputStream, final byte[] input) {
-    int position = 0;
-    while (position < input.length) {
-      int bestCode = -1;
-      int bestLength = 0;
-      for (int code = 0; code < DICTIONARY.length; code++) {
-        final byte[] entry = DICTIONARY[code];
-        if (entry.length > bestLength && matches(input, position, entry)) {
-          bestCode = code;
-          bestLength = entry.length;
-        }
-      }
-      if (bestCode >= 0) {
-        new UnsignedInteger(bestCode, BITS_IN_A_BYTE).writeTo(bitOutputStream);
-        position += bestLength;
-      } else {
-        final int runStart = position;
-        int runLength = 0;
-        while (position < input.length && runLength < MAXIMUM_LITERAL_RUN) {
-          boolean dictionaryHit = false;
-          for (final byte[] entry : DICTIONARY) {
-            if (matches(input, position, entry)) {
-              dictionaryHit = true;
-              break;
-            }
-          }
-          if (dictionaryHit) break;
-          position++;
-          runLength++;
-        }
-        if (runLength == 0) {
-          runLength = 1;
-          position++;
-        }
-        new UnsignedInteger(LITERAL_ESCAPE, BITS_IN_A_BYTE).writeTo(bitOutputStream);
-        new UnsignedInteger(runLength, BITS_IN_A_BYTE).writeTo(bitOutputStream);
-        BitStreamCodecSupport.writeBytes(
-            bitOutputStream, java.util.Arrays.copyOfRange(input, runStart, runStart + runLength));
-      }
-    }
-  }
-
-  private static boolean matches(final byte[] input, final int position, final byte[] entry) {
-    if (position + entry.length > input.length) return false;
-    for (int index = 0; index < entry.length; index++) {
-      if (input[position + index] != entry[index]) return false;
-    }
-    return true;
-  }
-
-  public static byte[] decode(final byte[] encoded) {
-    return BitStreamCodecSupport.decodeWithLengthHeader(new SmazCodec(), encoded);
   }
 }

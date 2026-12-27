@@ -10,8 +10,7 @@ package org.dcp.entities.lossy;
 
 import java.util.Arrays;
 import org.dcp.io.BitInputStream;
-import org.dcp.io.impl.ByteArrayBitInputStream;
-import org.dcp.io.impl.ByteArrayBitOutputStream;
+import org.dcp.io.BitOutputStream;
 
 /** Projects points onto a selected subset of dimensions and serializes the sampled matrix. */
 public final class DimensionalSampler {
@@ -37,9 +36,9 @@ public final class DimensionalSampler {
     return result;
   }
 
-  public static byte[] encode(final double[][] points, final int[] dimensions) {
+  public static void writeTo(
+      final BitOutputStream out, final double[][] points, final int[] dimensions) {
     final double[][] sampled = sample(points, dimensions);
-    final ByteArrayBitOutputStream out = new ByteArrayBitOutputStream();
     LossyCodecSupport.writeInt(out, sampled.length);
     LossyCodecSupport.writeInt(out, dimensions.length);
     for (final int dimension : dimensions) {
@@ -50,11 +49,10 @@ public final class DimensionalSampler {
         LossyCodecSupport.writeDouble(out, value);
       }
     }
-    return out.toByteArray();
+    return;
   }
 
-  public static double[][] decode(final byte[] encoded) {
-    final BitInputStream in = new ByteArrayBitInputStream(encoded);
+  public static double[][] readFrom(final BitInputStream in) {
     final int rows = LossyCodecSupport.readInt(in);
     final int columns = LossyCodecSupport.readInt(in);
     if (rows < 0 || columns < 0) {
@@ -72,8 +70,7 @@ public final class DimensionalSampler {
     return result;
   }
 
-  public static int[] decodeDimensions(final byte[] encoded) {
-    final BitInputStream in = new ByteArrayBitInputStream(encoded);
+  public static int[] readDimensions(final BitInputStream in) {
     LossyCodecSupport.readInt(in);
     final int columns = LossyCodecSupport.readInt(in);
     final int[] dimensions = new int[columns];

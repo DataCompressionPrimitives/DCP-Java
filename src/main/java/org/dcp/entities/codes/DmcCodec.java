@@ -11,7 +11,6 @@ package org.dcp.entities.codes;
 import java.util.ArrayList;
 import java.util.List;
 import org.dcp.entities.bit.BitStreamCodec;
-import org.dcp.entities.bit.BitStreamCodecSupport;
 import org.dcp.entities.primitives.UnsignedInteger;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
@@ -152,13 +151,5 @@ public final class DmcCodec implements BitStreamCodec<Integer> {
       }
       lastBit = bit;
     }
-  }
-
-  public static byte[] encode(final byte[] input) {
-    return BitStreamCodecSupport.encodeWithLengthHeader(new DmcCodec(), input);
-  }
-
-  public static byte[] decode(final byte[] encoded) {
-    return BitStreamCodecSupport.decodeWithLengthHeader(new DmcCodec(), encoded);
   }
 }

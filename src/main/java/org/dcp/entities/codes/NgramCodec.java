@@ -14,7 +14,6 @@ import static org.dcp.entities.Constants.SYMBOL_COUNT;
 
 import java.util.HashMap;
 import org.dcp.entities.bit.BitStreamCodec;
-import org.dcp.entities.bit.BitStreamCodecSupport;
 import org.dcp.entities.primitives.UnsignedInteger;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
@@ -156,17 +155,5 @@ public final class NgramCodec implements BitStreamCodec<Integer> {
       history = ((history << BITS_IN_A_BYTE) | symbol) & historyMask;
       if (historyLength < MAXIMUM_ORDER) historyLength++;
     }
-  }
-
-  public static byte[] encode(final byte[] input) {
-    return encode(input, DEFAULT_ORDER);
-  }
-
-  public static byte[] encode(final byte[] input, final int order) {
-    return BitStreamCodecSupport.encodeWithLengthHeader(new NgramCodec(order), input);
-  }
-
-  public static byte[] decode(final byte[] encoded) {
-    return BitStreamCodecSupport.decodeWithLengthHeader(new NgramCodec(), encoded);
   }
 }

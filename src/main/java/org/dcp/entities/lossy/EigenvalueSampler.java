@@ -9,8 +9,7 @@
 package org.dcp.entities.lossy;
 
 import org.dcp.io.BitInputStream;
-import org.dcp.io.impl.ByteArrayBitInputStream;
-import org.dcp.io.impl.ByteArrayBitOutputStream;
+import org.dcp.io.BitOutputStream;
 
 /** Eigenvalue (PCA-style) sampler using iterative power iteration and deflation. */
 public final class EigenvalueSampler {
@@ -19,18 +18,107 @@ public final class EigenvalueSampler {
 
   private EigenvalueSampler() {}
 
-  public static double[][] sample(final double[][] data, final int components) {
-    return decode(encode(data, components));
+  private static final class Projection {
+    final int rows;
+    final int dimension;
+    final int components;
+    final double[] mean;
+    final double[][] basis;
+    final double[][] projections;
+
+    Projection(
+        final int rows,
+        final int dimension,
+        final int components,
+        final double[] mean,
+        final double[][] basis,
+        final double[][] projections) {
+      this.rows = rows;
+      this.dimension = dimension;
+      this.components = components;
+      this.mean = mean;
+      this.basis = basis;
+      this.projections = projections;
+    }
   }
 
-  public static byte[] encode(final double[][] data, final int components) {
+  public static double[][] sample(final double[][] data, final int components) {
+    final Projection projection = computeProjection(data, components);
+    return reconstruct(
+        projection.rows,
+        projection.dimension,
+        projection.components,
+        projection.mean,
+        projection.basis,
+        projection.projections);
+  }
+
+  public static void writeTo(
+      final BitOutputStream out, final double[][] data, final int components) {
+    final Projection projection = computeProjection(data, components);
+    LossyCodecSupport.writeInt(out, projection.rows);
+    LossyCodecSupport.writeInt(out, projection.dimension);
+    LossyCodecSupport.writeInt(out, projection.components);
+    if (projection.rows == 0 && projection.dimension == 0) return;
+    LossyCodecSupport.writeDoubles(out, projection.mean);
+    for (final double[] vector : projection.basis) LossyCodecSupport.writeDoubles(out, vector);
+    for (final double[] values : projection.projections) {
+      LossyCodecSupport.writeDoubles(out, values);
+    }
+  }
+
+  public static double[][] readFrom(final BitInputStream in) {
+    final int rows = LossyCodecSupport.readInt(in);
+    final int dimension = LossyCodecSupport.readInt(in);
+    final int components = LossyCodecSupport.readInt(in);
+    if (rows == 0 && dimension == 0) {
+      return new double[0][];
+    }
+    if (rows < 0 || dimension < 1 || components < 0 || components > dimension) {
+      throw new IllegalArgumentException("Invalid eigenvalue sampler header.");
+    }
+    final double[] mean = LossyCodecSupport.readDoubles(in);
+    if (mean.length != dimension) throw new IllegalArgumentException("Invalid mean dimension.");
+    final double[][] basis = new double[components][dimension];
+    for (int component = 0; component < components; component++) {
+      basis[component] = LossyCodecSupport.readDoubles(in);
+      if (basis[component].length != dimension) {
+        throw new IllegalArgumentException("Invalid basis vector dimension.");
+      }
+    }
+    final double[][] projections = new double[rows][];
+    for (int row = 0; row < rows; row++) {
+      projections[row] = LossyCodecSupport.readDoubles(in);
+      if (projections[row].length != components) {
+        throw new IllegalArgumentException("Invalid projection dimension.");
+      }
+    }
+    return reconstruct(rows, dimension, components, mean, basis, projections);
+  }
+
+  private static double[][] reconstruct(
+      final int rows,
+      final int dimension,
+      final int components,
+      final double[] mean,
+      final double[][] basis,
+      final double[][] projections) {
+    final double[][] result = new double[rows][dimension];
+    for (int row = 0; row < rows; row++) {
+      System.arraycopy(mean, 0, result[row], 0, dimension);
+      for (int component = 0; component < components; component++) {
+        for (int dim = 0; dim < dimension; dim++) {
+          result[row][dim] += projections[row][component] * basis[component][dim];
+        }
+      }
+    }
+    return result;
+  }
+
+  private static Projection computeProjection(final double[][] data, final int components) {
     if (data == null) throw new IllegalArgumentException("Data must not be null.");
     if (data.length == 0) {
-      final ByteArrayBitOutputStream out = new ByteArrayBitOutputStream();
-      LossyCodecSupport.writeInt(out, 0);
-      LossyCodecSupport.writeInt(out, 0);
-      LossyCodecSupport.writeInt(out, 0);
-      return out.toByteArray();
+      return new Projection(0, 0, 0, new double[0], new double[0][0], new double[0][0]);
     }
     final int dimension = data[0].length;
     if (dimension == 0) throw new IllegalArgumentException("Dimension must be positive.");
@@ -90,50 +178,7 @@ public final class EigenvalueSampler {
         projections[row][component] = projection;
       }
     }
-    final ByteArrayBitOutputStream out = new ByteArrayBitOutputStream();
-    LossyCodecSupport.writeInt(out, rows);
-    LossyCodecSupport.writeInt(out, dimension);
-    LossyCodecSupport.writeInt(out, components);
-    LossyCodecSupport.writeDoubles(out, mean);
-    for (final double[] vector : basis) LossyCodecSupport.writeDoubles(out, vector);
-    for (final double[] projection : projections) LossyCodecSupport.writeDoubles(out, projection);
-    return out.toByteArray();
-  }
-
-  public static double[][] decode(final byte[] encoded) {
-    final BitInputStream in = new ByteArrayBitInputStream(encoded);
-    final int rows = LossyCodecSupport.readInt(in);
-    final int dimension = LossyCodecSupport.readInt(in);
-    final int components = LossyCodecSupport.readInt(in);
-    if (rows == 0 && dimension == 0) {
-      return new double[0][];
-    }
-    if (rows < 0 || dimension < 1 || components < 0 || components > dimension) {
-      throw new IllegalArgumentException("Invalid eigenvalue sampler header.");
-    }
-    final double[] mean = LossyCodecSupport.readDoubles(in);
-    if (mean.length != dimension) throw new IllegalArgumentException("Invalid mean dimension.");
-    final double[][] basis = new double[components][dimension];
-    for (int component = 0; component < components; component++) {
-      basis[component] = LossyCodecSupport.readDoubles(in);
-      if (basis[component].length != dimension) {
-        throw new IllegalArgumentException("Invalid basis vector dimension.");
-      }
-    }
-    final double[][] result = new double[rows][dimension];
-    for (int row = 0; row < rows; row++) {
-      final double[] projection = LossyCodecSupport.readDoubles(in);
-      if (projection.length != components) {
-        throw new IllegalArgumentException("Invalid projection dimension.");
-      }
-      System.arraycopy(mean, 0, result[row], 0, dimension);
-      for (int component = 0; component < components; component++) {
-        for (int dim = 0; dim < dimension; dim++) {
-          result[row][dim] += projection[component] * basis[component][dim];
-        }
-      }
-    }
-    return result;
+    return new Projection(rows, dimension, components, mean, basis, projections);
   }
 
   private static double[] multiply(final double[][] matrix, final double[] vector) {

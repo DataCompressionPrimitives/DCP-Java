@@ -14,7 +14,6 @@ import static org.dcp.entities.Constants.SYMBOL_COUNT;
 
 import java.util.HashMap;
 import org.dcp.entities.bit.BitStreamCodec;
-import org.dcp.entities.bit.BitStreamCodecSupport;
 import org.dcp.entities.primitives.UnsignedInteger;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
@@ -160,14 +159,6 @@ public final class PpmCodec implements BitStreamCodec<Integer> {
       history = ((history << BITS_IN_A_BYTE) | symbol) & HISTORY_MASK;
       if (historyLength < MAXIMUM_ORDER) historyLength++;
     }
-  }
-
-  public static byte[] encode(final byte[] input) {
-    return BitStreamCodecSupport.encodeWithLengthHeader(new PpmCodec(), input);
-  }
-
-  public static byte[] decode(final byte[] encoded) {
-    return BitStreamCodecSupport.decodeWithLengthHeader(new PpmCodec(), encoded);
   }
 
   private static void updateContexts(

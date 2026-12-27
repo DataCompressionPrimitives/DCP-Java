@@ -11,7 +11,6 @@ package org.dcp.entities.codes;
 import java.util.ArrayList;
 import java.util.List;
 import org.dcp.entities.bit.BitStreamCodec;
-import org.dcp.entities.bit.BitStreamCodecSupport;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
 
@@ -144,14 +143,6 @@ public final class AnsCodec implements BitStreamCodec<Integer> {
   private static final int SCALE_BITS = 12;
   private static final int TOTAL_FREQUENCY = 1 << SCALE_BITS;
   private static final long RANS_L = 1L << 23;
-
-  public static byte[] encode(final byte[] input) {
-    return BitStreamCodecSupport.encodeWithLengthHeader(new AnsCodec(), input);
-  }
-
-  public static byte[] decode(final byte[] encoded) {
-    return BitStreamCodecSupport.decodeWithLengthHeader(new AnsCodec(), encoded);
-  }
 
   private static int[] normalizeFrequencies(final long[] counts, final int totalCount) {
     final int[] frequencies = new int[256];

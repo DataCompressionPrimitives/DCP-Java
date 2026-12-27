@@ -9,15 +9,14 @@
 package org.dcp.entities.lossy;
 
 import org.dcp.io.BitInputStream;
-import org.dcp.io.impl.ByteArrayBitInputStream;
-import org.dcp.io.impl.ByteArrayBitOutputStream;
+import org.dcp.io.BitOutputStream;
 
 /** Linear regression transformer fitting y = intercept + slope * x and reconstructing the line. */
 public final class RegressionTransformer {
 
   private RegressionTransformer() {}
 
-  public static byte[] encode(final double[] values) {
+  public static void writeTo(final BitOutputStream out, final double[] values) {
     if (values == null) throw new IllegalArgumentException("Values must not be null.");
     final int count = values.length;
     final double meanX = (count - 1) / 2.0;
@@ -33,15 +32,13 @@ public final class RegressionTransformer {
     }
     final double slope = varianceX == 0.0 ? 0.0 : covariance / varianceX;
     final double intercept = meanY - slope * meanX;
-    final ByteArrayBitOutputStream out = new ByteArrayBitOutputStream();
     LossyCodecSupport.writeInt(out, count);
     LossyCodecSupport.writeDouble(out, intercept);
     LossyCodecSupport.writeDouble(out, slope);
-    return out.toByteArray();
+    return;
   }
 
-  public static double[] decode(final byte[] encoded) {
-    final BitInputStream in = new ByteArrayBitInputStream(encoded);
+  public static double[] readFrom(final BitInputStream in) {
     final int count = LossyCodecSupport.readInt(in);
     final double intercept = LossyCodecSupport.readDouble(in);
     final double slope = LossyCodecSupport.readDouble(in);

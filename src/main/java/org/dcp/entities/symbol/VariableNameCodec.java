@@ -130,14 +130,6 @@ public final class VariableNameCodec implements BitStreamCodec<Integer> {
     }
   }
 
-  public static byte[] encode(final byte[] input) {
-    return BitStreamCodecSupport.encodeWithLengthHeader(new VariableNameCodec(), input);
-  }
-
-  public static byte[] decode(final byte[] encoded) {
-    return BitStreamCodecSupport.decodeWithLengthHeader(new VariableNameCodec(), encoded);
-  }
-
   private static boolean isNameCharacter(final byte value) {
     final int character = value & 0xFF;
     return (character >= 'a' && character <= 'z')

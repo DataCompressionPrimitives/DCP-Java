@@ -12,7 +12,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import org.dcp.entities.bit.Bit;
 import org.dcp.entities.bit.BitStreamCodec;
-import org.dcp.entities.bit.BitStreamCodecSupport;
 import org.dcp.entities.primitives.UnaryInteger;
 import org.dcp.entities.primitives.UnsignedInteger;
 import org.dcp.io.BitInputStream;
@@ -110,14 +109,6 @@ public final class AcbCodec implements BitStreamCodec<Integer> {
       history = ((history << 8) | symbol) & CONTEXT_MASK;
       historyLength++;
     }
-  }
-
-  public static byte[] encode(final byte[] input) {
-    return BitStreamCodecSupport.encodeWithLengthHeader(new AcbCodec(), input);
-  }
-
-  public static byte[] decode(final byte[] encoded) {
-    return BitStreamCodecSupport.decodeWithLengthHeader(new AcbCodec(), encoded);
   }
 
   private static final int CONTEXT_ORDER = 4;

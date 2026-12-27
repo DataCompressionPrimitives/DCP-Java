@@ -50,14 +50,6 @@ public final class ShannonFanoCodec implements BitStreamCodec<Integer> {
     PrefixCodecSupport.decodePayload(bitInputStream, bitOutputStream, hint);
   }
 
-  public static byte[] encode(final byte[] input) {
-    return BitStreamCodecSupport.encodeWithLengthHeader(new ShannonFanoCodec(), input);
-  }
-
-  public static byte[] decode(final byte[] encoded) {
-    return BitStreamCodecSupport.decodeWithLengthHeader(new ShannonFanoCodec(), encoded);
-  }
-
   private static final class SymbolFrequency {
     final int symbol;
     final long frequency;

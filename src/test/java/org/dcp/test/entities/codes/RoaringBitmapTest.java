@@ -14,9 +14,22 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import org.dcp.entities.codes.RoaringBitmap;
+import org.dcp.io.impl.ByteArrayBitInputStream;
+import org.dcp.io.impl.ByteArrayBitOutputStream;
 import org.junit.Test;
 
 public class RoaringBitmapTest {
+
+  private static byte[] encode(final RoaringBitmap bitmap) {
+    final ByteArrayBitOutputStream out = new ByteArrayBitOutputStream();
+    bitmap.writeTo(out);
+    out.flushBits();
+    return out.toByteArray();
+  }
+
+  private static RoaringBitmap decode(final byte[] encoded) {
+    return new RoaringBitmap().readFrom(new ByteArrayBitInputStream(encoded));
+  }
 
   @Test
   public void testBasicOperations() {
@@ -50,8 +63,8 @@ public class RoaringBitmapTest {
     }
     assertEquals(5000, bitmap.cardinality());
     assertTrue(bitmap.contains(4999));
-    final byte[] encodedBitmap = bitmap.encode();
-    final RoaringBitmap decodedBitmap = RoaringBitmap.decode(encodedBitmap);
+    final byte[] encodedBitmap = encode(bitmap);
+    final RoaringBitmap decodedBitmap = decode(encodedBitmap);
     assertEquals(bitmap, decodedBitmap);
     assertEquals(5000, decodedBitmap.cardinality());
 
@@ -70,7 +83,7 @@ public class RoaringBitmapTest {
           4990, 4991, 4992, 4993, 4994, 4995, 4996, 4997, 4998, 4999
         },
         bitmap.toArray());
-    assertEquals(bitmap, RoaringBitmap.decode(bitmap.encode()));
+    assertEquals(bitmap, decode(encode(bitmap)));
   }
 
   @Test
@@ -82,8 +95,8 @@ public class RoaringBitmapTest {
     for (final int value : values) {
       bitmap.add(value);
     }
-    final byte[] encoded = bitmap.encode();
-    final RoaringBitmap decoded = RoaringBitmap.decode(encoded);
+    final byte[] encoded = encode(bitmap);
+    final RoaringBitmap decoded = decode(encoded);
     assertEquals(bitmap, decoded);
     assertEquals(bitmap.cardinality(), decoded.cardinality());
     assertArrayEquals(bitmap.toArray(), decoded.toArray());

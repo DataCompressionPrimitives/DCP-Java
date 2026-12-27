@@ -13,7 +13,6 @@ import java.util.List;
 import java.util.PriorityQueue;
 import org.dcp.entities.bit.Bit;
 import org.dcp.entities.bit.BitStreamCodec;
-import org.dcp.entities.bit.BitStreamCodecSupport;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
 import org.dcp.util.BitUtil;
@@ -222,18 +221,6 @@ public final class TunstallCodec implements BitStreamCodec<Integer> {
     boolean isLeaf() {
       return children == null;
     }
-  }
-
-  public static byte[] encode(final byte[] input) {
-    return encode(input, 8);
-  }
-
-  public static byte[] encode(final byte[] input, final int codeBits) {
-    return BitStreamCodecSupport.encodeWithLengthHeader(new TunstallCodec(codeBits), input);
-  }
-
-  public static byte[] decode(final byte[] encoded) {
-    return BitStreamCodecSupport.decodeWithLengthHeader(new TunstallCodec(), encoded);
   }
 
   private static void replaceChild(final Node node, final Node oldChild, final Node newChild) {

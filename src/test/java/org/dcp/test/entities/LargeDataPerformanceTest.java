@@ -35,6 +35,7 @@ import org.dcp.entities.codes.SnappyCodec;
 import org.dcp.entities.codes.TunstallCodec;
 import org.dcp.entities.codes.ZstandardCodec;
 import org.dcp.entities.specialized.StreamDeltaEncoder;
+import org.dcp.test.entities.codes.CodecTestSupport;
 import org.junit.Test;
 
 public class LargeDataPerformanceTest {
@@ -77,7 +78,7 @@ public class LargeDataPerformanceTest {
       final long maxMillis) {
     final long start = System.nanoTime();
     final byte[] encoded = encoder.apply(input, 0);
-    final byte[] decoded = decoder.apply(encoded, 0);
+    final byte[] decoded = decoder.apply(encoded, input.length);
     final long elapsedMillis = (System.nanoTime() - start) / 1_000_000L;
     assertArrayEquals(name, input, decoded);
     assertTrue(
@@ -94,126 +95,126 @@ public class LargeDataPerformanceTest {
     checkRoundTrip(
         "RLE",
         runData,
-        (data, hint) -> RunLengthCodec.encode(data),
-        (data, hint) -> RunLengthCodec.decode(data),
+        (data, hint) -> CodecTestSupport.encode(new RunLengthCodec(), data),
+        (data, hint) -> CodecTestSupport.decode(new RunLengthCodec(), data, hint),
         10000);
     checkRoundTrip(
         "MTF",
         text,
-        (data, hint) -> MoveToFrontCodec.encode(data),
-        (data, hint) -> MoveToFrontCodec.decode(data),
+        (data, hint) -> CodecTestSupport.encode(new MoveToFrontCodec(), data),
+        (data, hint) -> CodecTestSupport.decode(new MoveToFrontCodec(), data, hint),
         15000);
     checkRoundTrip(
         "StreamDelta",
         binary,
-        (data, hint) -> StreamDeltaEncoder.encode(data),
-        (data, hint) -> StreamDeltaEncoder.decode(data),
+        (data, hint) -> CodecTestSupport.encode(new StreamDeltaEncoder(), data),
+        (data, hint) -> CodecTestSupport.decode(new StreamDeltaEncoder(), data, hint),
         5000);
     checkRoundTrip(
         "LZ",
         text,
-        (data, hint) -> LzCodec.encode(data),
-        (data, hint) -> LzCodec.decode(data),
+        (data, hint) -> CodecTestSupport.encode(new LzCodec(), data),
+        (data, hint) -> CodecTestSupport.decode(new LzCodec(), data, hint),
         10000);
     checkRoundTrip(
         "Brotli",
         text,
-        (data, hint) -> BrotliCodec.encode(data),
-        (data, hint) -> BrotliCodec.decode(data),
+        (data, hint) -> CodecTestSupport.encode(new BrotliCodec(), data),
+        (data, hint) -> CodecTestSupport.decode(new BrotliCodec(), data, hint),
         10000);
     checkRoundTrip(
         "Snappy",
         text,
-        (data, hint) -> SnappyCodec.encode(data),
-        (data, hint) -> SnappyCodec.decode(data),
+        (data, hint) -> CodecTestSupport.encode(new SnappyCodec(), data),
+        (data, hint) -> CodecTestSupport.decode(new SnappyCodec(), data, hint),
         10000);
     checkRoundTrip(
         "Zstandard",
         text,
-        (data, hint) -> ZstandardCodec.encode(data),
-        (data, hint) -> ZstandardCodec.decode(data),
+        (data, hint) -> CodecTestSupport.encode(new ZstandardCodec(), data),
+        (data, hint) -> CodecTestSupport.decode(new ZstandardCodec(), data, hint),
         5000);
     checkRoundTrip(
         "Huffman",
         text,
-        (data, hint) -> HuffmanCodec.encode(data),
-        (data, hint) -> HuffmanCodec.decode(data),
+        (data, hint) -> CodecTestSupport.encode(new HuffmanCodec(), data),
+        (data, hint) -> CodecTestSupport.decode(new HuffmanCodec(), data, hint),
         15000);
     checkRoundTrip(
         "ShannonFano",
         text,
-        (data, hint) -> ShannonFanoCodec.encode(data),
-        (data, hint) -> ShannonFanoCodec.decode(data),
+        (data, hint) -> CodecTestSupport.encode(new ShannonFanoCodec(), data),
+        (data, hint) -> CodecTestSupport.decode(new ShannonFanoCodec(), data, hint),
         15000);
     checkRoundTrip(
         "Ans",
         text,
-        (data, hint) -> AnsCodec.encode(data),
-        (data, hint) -> AnsCodec.decode(data),
+        (data, hint) -> CodecTestSupport.encode(new AnsCodec(), data),
+        (data, hint) -> CodecTestSupport.decode(new AnsCodec(), data, hint),
         15000);
 
     final byte[] medium = repetitiveText(128 * 1024);
     checkRoundTrip(
         "Arithmetic",
         medium,
-        (data, hint) -> ArithmeticCodec.encode(data),
-        (data, hint) -> ArithmeticCodec.decode(data),
+        (data, hint) -> CodecTestSupport.encode(new ArithmeticCodec(), data),
+        (data, hint) -> CodecTestSupport.decode(new ArithmeticCodec(), data, hint),
         30000);
     checkRoundTrip(
         "Range",
         medium,
-        (data, hint) -> RangeCodec.encode(data),
-        (data, hint) -> RangeCodec.decode(data),
+        (data, hint) -> CodecTestSupport.encode(new RangeCodec(), data),
+        (data, hint) -> CodecTestSupport.decode(new RangeCodec(), data, hint),
         30000);
     checkRoundTrip(
         "CABAC",
         medium,
-        (data, hint) -> CabacCodec.encode(data),
-        (data, hint) -> CabacCodec.decode(data),
+        (data, hint) -> CodecTestSupport.encode(new CabacCodec(), data),
+        (data, hint) -> CodecTestSupport.decode(new CabacCodec(), data, hint),
         15000);
     checkRoundTrip(
         "DMC",
         medium,
-        (data, hint) -> DmcCodec.encode(data),
-        (data, hint) -> DmcCodec.decode(data),
+        (data, hint) -> CodecTestSupport.encode(new DmcCodec(), data),
+        (data, hint) -> CodecTestSupport.decode(new DmcCodec(), data, hint),
         15000);
     checkRoundTrip(
         "ACB",
         medium,
-        (data, hint) -> AcbCodec.encode(data),
-        (data, hint) -> AcbCodec.decode(data),
+        (data, hint) -> CodecTestSupport.encode(new AcbCodec(), data),
+        (data, hint) -> CodecTestSupport.decode(new AcbCodec(), data, hint),
         15000);
     checkRoundTrip(
         "BWT",
         medium,
-        (data, hint) -> BurrowsWheelerCodec.encode(data),
-        (data, hint) -> BurrowsWheelerCodec.decode(data),
+        (data, hint) -> CodecTestSupport.encode(new BurrowsWheelerCodec(), data),
+        (data, hint) -> CodecTestSupport.decode(new BurrowsWheelerCodec(), data, hint),
         10000);
 
     final byte[] small = repetitiveText(32 * 1024);
     checkRoundTrip(
         "Tunstall",
         small,
-        (data, hint) -> TunstallCodec.encode(data),
-        (data, hint) -> TunstallCodec.decode(data),
+        (data, hint) -> CodecTestSupport.encode(new TunstallCodec(), data),
+        (data, hint) -> CodecTestSupport.decode(new TunstallCodec(), data, hint),
         10000);
     checkRoundTrip(
         "BPE",
         repetitiveText(16 * 1024),
-        (data, hint) -> BpeCodec.encode(data),
-        (data, hint) -> BpeCodec.decode(data),
+        (data, hint) -> CodecTestSupport.encode(new BpeCodec(), data),
+        (data, hint) -> CodecTestSupport.decode(new BpeCodec(), data, hint),
         15000);
     checkRoundTrip(
         "Ngram",
         small,
-        (data, hint) -> NgramCodec.encode(data),
-        (data, hint) -> NgramCodec.decode(data),
+        (data, hint) -> CodecTestSupport.encode(new NgramCodec(), data),
+        (data, hint) -> CodecTestSupport.decode(new NgramCodec(), data, hint),
         15000);
     checkRoundTrip(
         "PPM",
         repetitiveText(16 * 1024),
-        (data, hint) -> PpmCodec.encode(data),
-        (data, hint) -> PpmCodec.decode(data),
+        (data, hint) -> CodecTestSupport.encode(new PpmCodec(), data),
+        (data, hint) -> CodecTestSupport.decode(new PpmCodec(), data, hint),
         15000);
   }
 
@@ -223,12 +224,21 @@ public class LargeDataPerformanceTest {
     final Runtime runtime = Runtime.getRuntime();
     long baselineUsed = 0;
     for (int iteration = 0; iteration < 8; iteration++) {
-      byte[] encoded = SnappyCodec.encode(data);
-      assertArrayEquals("Snappy GC iteration " + iteration, data, SnappyCodec.decode(encoded));
-      encoded = LzCodec.encode(data);
-      assertArrayEquals("LZ GC iteration " + iteration, data, LzCodec.decode(encoded));
-      encoded = ZstandardCodec.encode(data);
-      assertArrayEquals("Zstd GC iteration " + iteration, data, ZstandardCodec.decode(encoded));
+      byte[] encoded = CodecTestSupport.encode(new SnappyCodec(), data);
+      assertArrayEquals(
+          "Snappy GC iteration " + iteration,
+          data,
+          CodecTestSupport.decode(new SnappyCodec(), encoded, data.length));
+      encoded = CodecTestSupport.encode(new LzCodec(), data);
+      assertArrayEquals(
+          "LZ GC iteration " + iteration,
+          data,
+          CodecTestSupport.decode(new LzCodec(), encoded, data.length));
+      encoded = CodecTestSupport.encode(new ZstandardCodec(), data);
+      assertArrayEquals(
+          "Zstd GC iteration " + iteration,
+          data,
+          CodecTestSupport.decode(new ZstandardCodec(), encoded, data.length));
       encoded = null;
       System.gc();
       Thread.sleep(5);
@@ -255,30 +265,30 @@ public class LargeDataPerformanceTest {
 
       final java.util.List<BiFunction<byte[], Integer, byte[]>> encoders =
           java.util.Arrays.asList(
-              (data, hint) -> HuffmanCodec.encode(data),
-              (data, hint) -> ArithmeticCodec.encode(data),
-              (data, hint) -> AnsCodec.encode(data),
-              (data, hint) -> RangeCodec.encode(data),
-              (data, hint) -> LzCodec.encode(data),
-              (data, hint) -> SnappyCodec.encode(data),
-              (data, hint) -> ZstandardCodec.encode(data),
-              (data, hint) -> BrotliCodec.encode(data));
+              (data, hint) -> CodecTestSupport.encode(new HuffmanCodec(), data),
+              (data, hint) -> CodecTestSupport.encode(new ArithmeticCodec(), data),
+              (data, hint) -> CodecTestSupport.encode(new AnsCodec(), data),
+              (data, hint) -> CodecTestSupport.encode(new RangeCodec(), data),
+              (data, hint) -> CodecTestSupport.encode(new LzCodec(), data),
+              (data, hint) -> CodecTestSupport.encode(new SnappyCodec(), data),
+              (data, hint) -> CodecTestSupport.encode(new ZstandardCodec(), data),
+              (data, hint) -> CodecTestSupport.encode(new BrotliCodec(), data));
       final java.util.List<BiFunction<byte[], Integer, byte[]>> decoders =
           java.util.Arrays.asList(
-              (data, hint) -> HuffmanCodec.decode(data),
-              (data, hint) -> ArithmeticCodec.decode(data),
-              (data, hint) -> AnsCodec.decode(data),
-              (data, hint) -> RangeCodec.decode(data),
-              (data, hint) -> LzCodec.decode(data),
-              (data, hint) -> SnappyCodec.decode(data),
-              (data, hint) -> ZstandardCodec.decode(data),
-              (data, hint) -> BrotliCodec.decode(data));
+              (data, hint) -> CodecTestSupport.decode(new HuffmanCodec(), data, hint),
+              (data, hint) -> CodecTestSupport.decode(new ArithmeticCodec(), data, hint),
+              (data, hint) -> CodecTestSupport.decode(new AnsCodec(), data, hint),
+              (data, hint) -> CodecTestSupport.decode(new RangeCodec(), data, hint),
+              (data, hint) -> CodecTestSupport.decode(new LzCodec(), data, hint),
+              (data, hint) -> CodecTestSupport.decode(new SnappyCodec(), data, hint),
+              (data, hint) -> CodecTestSupport.decode(new ZstandardCodec(), data, hint),
+              (data, hint) -> CodecTestSupport.decode(new BrotliCodec(), data, hint));
       int compressedCount = 0;
       for (int codec = 0; codec < encoders.size(); codec++) {
         final byte[] encoded = encoders.get(codec).apply(fromDisk, 0);
         Files.write(compressed, encoded);
         final byte[] readBack = Files.readAllBytes(compressed);
-        assertArrayEquals(fromDisk, decoders.get(codec).apply(readBack, 0));
+        assertArrayEquals(fromDisk, decoders.get(codec).apply(readBack, fromDisk.length));
         if (encoded.length < fromDisk.length) compressedCount++;
       }
       assertTrue("Expected most codecs to compress the file", compressedCount >= 6);

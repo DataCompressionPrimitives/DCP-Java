@@ -12,7 +12,6 @@ import org.dcp.entities.bit.BitStreamCodec;
 import org.dcp.entities.primitives.UnsignedInteger;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
-import org.dcp.io.impl.ByteArrayBitOutputStream;
 
 /**
  * Run-length encoding codec for byte arrays.
@@ -86,48 +85,5 @@ public final class RunLengthCodec implements BitStreamCodec<Integer> {
       }
       produced += runLength;
     }
-  }
-
-  public static byte[] encode(final byte[] input) {
-    if (input == null) {
-      throw new IllegalArgumentException("Input must not be null.");
-    }
-    final ByteArrayBitOutputStream output = new ByteArrayBitOutputStream();
-    int index = 0;
-    while (index < input.length) {
-      final byte symbol = input[index];
-      int runLength = 1;
-      while (index + runLength < input.length
-          && input[index + runLength] == symbol
-          && runLength < MAXIMUM_RUN_LENGTH) {
-        runLength++;
-      }
-      output.writeByte(symbol & 0xFF);
-      new UnsignedInteger(runLength, 16).writeTo(output);
-      index += runLength;
-    }
-    return output.toByteArray();
-  }
-
-  public static byte[] decode(final byte[] encoded) {
-    if (encoded == null) {
-      throw new IllegalArgumentException("Encoded data must not be null.");
-    }
-    if ((encoded.length % 3) != 0) {
-      throw new IllegalArgumentException(
-          String.format("Encoded RLE length must be a multiple of 3. Length: %d", encoded.length));
-    }
-    final ByteArrayBitOutputStream output = new ByteArrayBitOutputStream();
-    for (int index = 0; index < encoded.length; index += 3) {
-      final byte symbol = encoded[index];
-      final int runLength = ((encoded[index + 1] & 0xFF) << 8) | (encoded[index + 2] & 0xFF);
-      if (runLength == 0) {
-        throw new IllegalArgumentException("Run length zero is invalid.");
-      }
-      for (int count = 0; count < runLength; count++) {
-        output.writeByte(symbol & 0xFF);
-      }
-    }
-    return output.toByteArray();
   }
 }

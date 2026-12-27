@@ -23,6 +23,8 @@ import org.dcp.entities.object.MapSerDe;
 import org.dcp.entities.object.ObjectSerDe;
 import org.dcp.entities.primitives.UnsignedInteger;
 import org.dcp.io.BitOutputStream;
+import org.dcp.io.impl.ByteArrayBitInputStream;
+import org.dcp.io.impl.ByteArrayBitOutputStream;
 import org.dcp.io.impl.MockBitInputStream;
 import org.dcp.io.impl.MockBitOutputStream;
 import org.junit.Test;
@@ -31,6 +33,17 @@ public class ArrayObjectTest {
 
   private static UnsignedInteger u(final long value, final int bits) {
     return new UnsignedInteger(value, bits);
+  }
+
+  private static byte[] encodeObject(final Object value) {
+    final ByteArrayBitOutputStream out = new ByteArrayBitOutputStream();
+    ObjectSerDe.writeTo(out, value);
+    out.flushBits();
+    return out.toByteArray();
+  }
+
+  private static Object decodeObject(final byte[] encoded) {
+    return ObjectSerDe.readFrom(new ByteArrayBitInputStream(encoded));
   }
 
   @Test
@@ -128,7 +141,7 @@ public class ArrayObjectTest {
       new byte[] {1, 2, 3, (byte) 255}
     };
     for (final Object value : values) {
-      final Object decoded = ObjectSerDe.decode(ObjectSerDe.encode(value));
+      final Object decoded = decodeObject(encodeObject(value));
       if (value instanceof byte[]) {
         assertArrayEquals((byte[]) value, (byte[]) decoded);
       } else {
@@ -136,19 +149,19 @@ public class ArrayObjectTest {
       }
     }
     try {
-      ObjectSerDe.encode(new Object());
+      encodeObject(new Object());
       fail("Should reject unsupported object type");
     } catch (IllegalArgumentException expected) {
       // Good
     }
     try {
-      ObjectSerDe.decode(new byte[] {99});
+      decodeObject(new byte[] {99});
       fail("Should reject unknown tag");
     } catch (IllegalArgumentException expected) {
       // Good
     }
     try {
-      ObjectSerDe.decode(new byte[] {5, 10, 0, 0, 0, 1});
+      decodeObject(new byte[] {5, 10, 0, 0, 0, 1});
       fail("Should reject truncated string");
     } catch (IllegalArgumentException expected) {
       // Good

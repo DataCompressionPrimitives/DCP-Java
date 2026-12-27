@@ -11,7 +11,6 @@ package org.dcp.entities.codes;
 import static org.dcp.entities.Constants.BITS_IN_A_BYTE;
 
 import org.dcp.entities.bit.BitStreamCodec;
-import org.dcp.entities.bit.BitStreamCodecSupport;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
 
@@ -185,14 +184,6 @@ public final class ZstandardCodec implements BitStreamCodec<Integer> {
           String.format(
               "Zstandard length hint mismatch. Expected: %d Actual: %d", hint, decodedBytes));
     }
-  }
-
-  public static byte[] encode(final byte[] input) {
-    return BitStreamCodecSupport.encodeRaw(new ZstandardCodec(), input);
-  }
-
-  public static byte[] decode(final byte[] encoded) {
-    return BitStreamCodecSupport.decodeRaw(new ZstandardCodec(), encoded);
   }
 
   private static final int MAGIC0 = 0x28;

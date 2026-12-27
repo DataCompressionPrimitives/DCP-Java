@@ -18,11 +18,10 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import org.dcp.entities.bit.BitStreamSerializable;
 import org.dcp.entities.primitives.BigUnsignedInteger;
 import org.dcp.entities.primitives.UnsignedInteger;
 import org.dcp.io.BitInputStream;
-import org.dcp.io.impl.ByteArrayBitInputStream;
-import org.dcp.io.impl.ByteArrayBitOutputStream;
 
 /**
  * Simple Roaring Bitmap over unsigned 32-bit integers.
@@ -31,7 +30,7 @@ import org.dcp.io.impl.ByteArrayBitOutputStream;
  * sorted arrays and high-cardinality containers use 1024-word bitmaps. Includes a self-contained
  * binary serialization format.
  */
-public class RoaringBitmap implements Iterable<Integer> {
+public class RoaringBitmap implements Iterable<Integer>, BitStreamSerializable<RoaringBitmap> {
 
   private static final int ARRAY_CONTAINER_THRESHOLD = 4096;
 
@@ -148,8 +147,8 @@ public class RoaringBitmap implements Iterable<Integer> {
     }
   }
 
-  public byte[] encode() {
-    final ByteArrayBitOutputStream bitOutputStream = new ByteArrayBitOutputStream();
+  @Override
+  public void writeTo(final org.dcp.io.BitOutputStream bitOutputStream) {
     new UnsignedInteger(containers.size(), BITS_IN_AN_INT).writeTo(bitOutputStream);
     for (final Map.Entry<Integer, Container> entry : containers.entrySet()) {
       final Container container = entry.getValue();
@@ -170,7 +169,6 @@ public class RoaringBitmap implements Iterable<Integer> {
         }
       }
     }
-    return bitOutputStream.toByteArray();
   }
 
   private static BigInteger unsignedBigInteger(final long word) {
@@ -178,14 +176,8 @@ public class RoaringBitmap implements Iterable<Integer> {
     return word < 0 ? value.add(BigInteger.ONE.shiftLeft(64)) : value;
   }
 
-  public static RoaringBitmap decode(final byte[] encoded) {
-    if (encoded == null) {
-      throw new IllegalArgumentException("Encoded data must not be null.");
-    }
-    if (encoded.length < 4) {
-      throw new IllegalArgumentException("Encoded data is too short.");
-    }
-    final BitInputStream bitInputStream = new ByteArrayBitInputStream(encoded);
+  @Override
+  public RoaringBitmap readFrom(final BitInputStream bitInputStream) {
     try {
       final long containerCount =
           new UnsignedInteger(BITS_IN_AN_INT).readFrom(bitInputStream).value();

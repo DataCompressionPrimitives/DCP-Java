@@ -130,14 +130,6 @@ public final class LzCodec implements BitStreamCodec<Integer> {
     }
   }
 
-  public static byte[] encode(final byte[] input) {
-    return BitStreamCodecSupport.encodeWithLengthHeader(new LzCodec(), input);
-  }
-
-  public static byte[] decode(final byte[] encoded) {
-    return BitStreamCodecSupport.decodeWithLengthHeader(new LzCodec(), encoded);
-  }
-
   private static int keyAt(final byte[] input, final int position) {
     int key = 0;
     for (int index = 0; index < KEY_BYTES; index++) {

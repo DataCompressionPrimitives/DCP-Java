@@ -10,7 +10,6 @@ package org.dcp.entities.codes;
 
 import org.dcp.entities.bit.Bit;
 import org.dcp.entities.bit.BitStreamCodec;
-import org.dcp.entities.bit.BitStreamCodecSupport;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
 
@@ -234,13 +233,5 @@ public final class CabacCodec implements BitStreamCodec<Integer> {
         code = ((code << 1) | bitInputStream.readBit().intValue()) & MASK;
       }
     }
-  }
-
-  public static byte[] encode(final byte[] input) {
-    return BitStreamCodecSupport.encodeWithLengthHeader(new CabacCodec(), input);
-  }
-
-  public static byte[] decode(final byte[] encoded) {
-    return BitStreamCodecSupport.decodeWithLengthHeader(new CabacCodec(), encoded);
   }
 }

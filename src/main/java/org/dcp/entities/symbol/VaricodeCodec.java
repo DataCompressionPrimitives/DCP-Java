@@ -9,7 +9,6 @@
 package org.dcp.entities.symbol;
 
 import org.dcp.entities.bit.BitStreamCodec;
-import org.dcp.entities.bit.BitStreamCodecSupport;
 import org.dcp.entities.primitives.EliasGammaInteger;
 import org.dcp.entities.primitives.UnsignedInteger;
 import org.dcp.io.BitInputStream;
@@ -56,13 +55,5 @@ public final class VaricodeCodec implements BitStreamCodec<Integer> {
       }
       new UnsignedInteger(value, 8).writeTo(bitOutputStream);
     }
-  }
-
-  public static byte[] encode(final byte[] input) {
-    return BitStreamCodecSupport.encodeWithLengthHeader(new VaricodeCodec(), input);
-  }
-
-  public static byte[] decode(final byte[] encoded) {
-    return BitStreamCodecSupport.decodeWithLengthHeader(new VaricodeCodec(), encoded);
   }
 }

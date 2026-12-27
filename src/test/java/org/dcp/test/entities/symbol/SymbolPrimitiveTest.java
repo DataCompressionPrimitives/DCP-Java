@@ -24,6 +24,7 @@ import org.dcp.entities.symbol.VaricodeCodec;
 import org.dcp.io.BitOutputStream;
 import org.dcp.io.impl.MockBitInputStream;
 import org.dcp.io.impl.MockBitOutputStream;
+import org.dcp.test.entities.codes.CodecTestSupport;
 import org.junit.Test;
 
 public class SymbolPrimitiveTest {
@@ -33,15 +34,15 @@ public class SymbolPrimitiveTest {
     final byte[] text =
         "the data compression primitive string is common and shared. the data string."
             .getBytes(StandardCharsets.UTF_8);
-    final byte[] encoded = SmazCodec.encode(text);
-    assertArrayEquals(text, SmazCodec.decode(encoded));
+    final byte[] encoded = CodecTestSupport.encode(new SmazCodec(), text);
+    assertArrayEquals(text, CodecTestSupport.decode(new SmazCodec(), encoded, text.length));
     assertTrue(encoded.length < text.length);
-    assertArrayEquals(new byte[0], SmazCodec.decode(SmazCodec.encode(new byte[0])));
+    assertArrayEquals(new byte[0], CodecTestSupport.roundTrip(new SmazCodec(), new byte[0]));
     final byte[] allBytes = new byte[256];
     for (int index = 0; index < 256; index++) allBytes[index] = (byte) index;
-    assertArrayEquals(allBytes, SmazCodec.decode(SmazCodec.encode(allBytes)));
+    assertArrayEquals(allBytes, CodecTestSupport.roundTrip(new SmazCodec(), allBytes));
     try {
-      SmazCodec.decode(new byte[] {(byte) 254});
+      CodecTestSupport.decode(new SmazCodec(), new byte[] {(byte) 254}, 1);
       fail("Should reject truncated literal");
     } catch (IllegalArgumentException expected) {
       // Good
@@ -55,7 +56,7 @@ public class SymbolPrimitiveTest {
     };
     for (int index = 0; index < 256; index++) inputs[2][index] = (byte) index;
     for (final byte[] input : inputs) {
-      assertArrayEquals(input, VaricodeCodec.decode(VaricodeCodec.encode(input)));
+      assertArrayEquals(input, CodecTestSupport.roundTrip(new VaricodeCodec(), input));
     }
   }
 
@@ -67,10 +68,10 @@ public class SymbolPrimitiveTest {
       new byte[0]
     };
     for (final byte[] message : messages) {
-      assertArrayEquals(message, MorseCodec.decode(MorseCodec.encode(message)));
+      assertArrayEquals(message, CodecTestSupport.roundTrip(new MorseCodec(), message));
     }
     try {
-      MorseCodec.encode("hello".getBytes(StandardCharsets.US_ASCII));
+      CodecTestSupport.encode(new MorseCodec(), "hello".getBytes(StandardCharsets.US_ASCII));
       fail("Should reject lowercase characters");
     } catch (IllegalArgumentException expected) {
       // Good
@@ -82,12 +83,14 @@ public class SymbolPrimitiveTest {
     final byte[] input =
         "longVariableName + longVariableName * longVariableName = result; result++;"
             .getBytes(StandardCharsets.UTF_8);
-    final byte[] encoded = VariableNameCodec.encode(input);
-    assertArrayEquals(input, VariableNameCodec.decode(encoded));
+    final byte[] encoded = CodecTestSupport.encode(new VariableNameCodec(), input);
+    assertArrayEquals(
+        input, CodecTestSupport.decode(new VariableNameCodec(), encoded, input.length));
     assertTrue(encoded.length < input.length);
-    assertArrayEquals(new byte[0], VariableNameCodec.decode(VariableNameCodec.encode(new byte[0])));
+    assertArrayEquals(
+        new byte[0], CodecTestSupport.roundTrip(new VariableNameCodec(), new byte[0]));
     try {
-      VariableNameCodec.decode(new byte[] {9});
+      CodecTestSupport.decode(new VariableNameCodec(), new byte[] {9}, 1);
       fail("Should reject unknown record");
     } catch (IllegalArgumentException expected) {
       // Good

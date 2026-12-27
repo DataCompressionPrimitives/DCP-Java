@@ -12,8 +12,8 @@ import static org.dcp.entities.Constants.BITS_IN_A_SHORT;
 
 import org.dcp.entities.bit.BitStreamCodecSupport;
 import org.dcp.entities.primitives.UnsignedInteger;
-import org.dcp.io.impl.ByteArrayBitInputStream;
-import org.dcp.io.impl.ByteArrayBitOutputStream;
+import org.dcp.io.BitInputStream;
+import org.dcp.io.BitOutputStream;
 
 /** HyperLogLog cardinality estimator with register SerDe. */
 public class HyperLogLog {
@@ -67,25 +67,15 @@ public class HyperLogLog {
     return estimate;
   }
 
-  public byte[] encode() {
-    final ByteArrayBitOutputStream output = new ByteArrayBitOutputStream();
+  public void writeTo(final BitOutputStream output) {
     new UnsignedInteger(precision, BITS_IN_A_SHORT).writeTo(output);
     BitStreamCodecSupport.writeBytes(output, registers);
-    return output.toByteArray();
   }
 
-  public static HyperLogLog decode(final byte[] encoded) {
-    if (encoded == null || encoded.length < 2) {
-      throw new IllegalArgumentException("Invalid HyperLogLog encoding.");
-    }
-    final ByteArrayBitInputStream input = new ByteArrayBitInputStream(encoded);
+  public static HyperLogLog readFrom(final BitInputStream input) {
     final int precision = (int) new UnsignedInteger(BITS_IN_A_SHORT).readFrom(input).value();
     final HyperLogLog decoded = new HyperLogLog(precision);
-    if (encoded.length != 2 + decoded.registers.length) {
-      throw new IllegalArgumentException("HyperLogLog register length mismatch.");
-    }
-    final byte[] readRegisters = BitStreamCodecSupport.readBytes(input, decoded.registers.length);
-    System.arraycopy(readRegisters, 0, decoded.registers, 0, readRegisters.length);
+    input.readBytes(decoded.registers, 0, decoded.registers.length);
     return decoded;
   }
 

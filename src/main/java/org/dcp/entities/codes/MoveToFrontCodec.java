@@ -60,36 +60,6 @@ public final class MoveToFrontCodec implements BitStreamCodec<Integer> {
     }
   }
 
-  public static byte[] encode(final byte[] input) {
-    if (input == null) {
-      throw new IllegalArgumentException("Input must not be null.");
-    }
-    final int[] list = initialList();
-    final byte[] output = new byte[input.length];
-    for (int index = 0; index < input.length; index++) {
-      final int symbol = input[index] & 0xFF;
-      final int position = findPosition(list, symbol);
-      output[index] = (byte) position;
-      moveToFront(list, position);
-    }
-    return output;
-  }
-
-  public static byte[] decode(final byte[] encoded) {
-    if (encoded == null) {
-      throw new IllegalArgumentException("Encoded data must not be null.");
-    }
-    final int[] list = initialList();
-    final byte[] output = new byte[encoded.length];
-    for (int index = 0; index < encoded.length; index++) {
-      final int position = encoded[index] & 0xFF;
-      final int symbol = list[position];
-      output[index] = (byte) symbol;
-      moveToFront(list, position);
-    }
-    return output;
-  }
-
   private static int[] initialList() {
     final int[] list = new int[256];
     for (int index = 0; index < 256; index++) {

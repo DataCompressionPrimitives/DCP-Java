@@ -22,15 +22,15 @@ public class TunstallArithmeticTest {
 
   @Test
   public void testTunstallEmpty() {
-    assertArrayEquals(new byte[0], TunstallCodec.decode(TunstallCodec.encode(new byte[0])));
+    assertArrayEquals(new byte[0], CodecTestSupport.roundTrip(new TunstallCodec(), new byte[0]));
   }
 
   @Test
   public void testTunstallSingleSymbol() {
     final byte[] input = new byte[2000];
     Arrays.fill(input, (byte) 'A');
-    final byte[] encoded = TunstallCodec.encode(input, 8);
-    assertArrayEquals(input, TunstallCodec.decode(encoded));
+    final byte[] encoded = CodecTestSupport.encode(new TunstallCodec(8), input);
+    assertArrayEquals(input, CodecTestSupport.decode(new TunstallCodec(), encoded, input.length));
     assertTrue(encoded.length < input.length);
   }
 
@@ -40,8 +40,8 @@ public class TunstallArithmeticTest {
         "Data compression primitives: Tunstall coding builds a phrase dictionary. "
             .getBytes(StandardCharsets.UTF_8);
     for (final int codeBits : new int[] {8, 9, 10}) {
-      final byte[] encoded = TunstallCodec.encode(input, codeBits);
-      assertArrayEquals(input, TunstallCodec.decode(encoded));
+      final byte[] encoded = CodecTestSupport.encode(new TunstallCodec(codeBits), input);
+      assertArrayEquals(input, CodecTestSupport.decode(new TunstallCodec(), encoded, input.length));
     }
   }
 
@@ -51,20 +51,20 @@ public class TunstallArithmeticTest {
     for (int index = 0; index < input.length; index++) {
       input[index] = (byte) (index % 256);
     }
-    final byte[] encoded = TunstallCodec.encode(input, 8);
-    assertArrayEquals(input, TunstallCodec.decode(encoded));
+    final byte[] encoded = CodecTestSupport.encode(new TunstallCodec(8), input);
+    assertArrayEquals(input, CodecTestSupport.decode(new TunstallCodec(), encoded, input.length));
   }
 
   @Test
   public void testTunstallInvalid() {
     try {
-      TunstallCodec.encode(new byte[] {0, 1, 2, 3}, 1);
+      CodecTestSupport.encode(new TunstallCodec(1), new byte[] {0, 1, 2, 3});
       fail("Should reject alphabet larger than code capacity");
     } catch (IllegalArgumentException expected) {
       // Good
     }
     try {
-      TunstallCodec.decode(new byte[] {1});
+      CodecTestSupport.decode(new TunstallCodec(), new byte[] {1}, 1);
       fail("Should reject short encoded data");
     } catch (IllegalArgumentException expected) {
       // Good
@@ -73,7 +73,7 @@ public class TunstallArithmeticTest {
 
   @Test
   public void testArithmeticEmpty() {
-    assertArrayEquals(new byte[0], ArithmeticCodec.decode(ArithmeticCodec.encode(new byte[0])));
+    assertArrayEquals(new byte[0], CodecTestSupport.roundTrip(new ArithmeticCodec(), new byte[0]));
   }
 
   @Test
@@ -93,8 +93,9 @@ public class TunstallArithmeticTest {
       inputs[4][index] = (byte) ((index * 31 + 7) & 0xFF);
     }
     for (final byte[] input : inputs) {
-      final byte[] encoded = ArithmeticCodec.encode(input);
-      assertArrayEquals(input, ArithmeticCodec.decode(encoded));
+      final byte[] encoded = CodecTestSupport.encode(new ArithmeticCodec(), input);
+      assertArrayEquals(
+          input, CodecTestSupport.decode(new ArithmeticCodec(), encoded, input.length));
     }
   }
 
@@ -105,12 +106,12 @@ public class TunstallArithmeticTest {
     for (int index = 0; index < 500; index++) {
       input[index * 199] = (byte) ('B' + (index % 3));
     }
-    final byte[] encoded = ArithmeticCodec.encode(input);
-    assertArrayEquals(input, ArithmeticCodec.decode(encoded));
+    final byte[] encoded = CodecTestSupport.encode(new ArithmeticCodec(), input);
+    assertArrayEquals(input, CodecTestSupport.decode(new ArithmeticCodec(), encoded, input.length));
     assertTrue(encoded.length < input.length / 10);
 
     final byte[] longRun = new byte[70000];
     Arrays.fill(longRun, (byte) 0);
-    assertArrayEquals(longRun, ArithmeticCodec.decode(ArithmeticCodec.encode(longRun)));
+    assertArrayEquals(longRun, CodecTestSupport.roundTrip(new ArithmeticCodec(), longRun));
   }
 }

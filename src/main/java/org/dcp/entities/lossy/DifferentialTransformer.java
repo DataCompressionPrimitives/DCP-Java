@@ -9,8 +9,7 @@
 package org.dcp.entities.lossy;
 
 import org.dcp.io.BitInputStream;
-import org.dcp.io.impl.ByteArrayBitInputStream;
-import org.dcp.io.impl.ByteArrayBitOutputStream;
+import org.dcp.io.BitOutputStream;
 
 /** Differential transformer: stores successive differences and reconstructs by integration. */
 public final class DifferentialTransformer {
@@ -39,15 +38,13 @@ public final class DifferentialTransformer {
     return values;
   }
 
-  public static byte[] encode(final double[] values) {
+  public static void writeTo(final BitOutputStream out, final double[] values) {
     final double[] deltas = transform(values);
-    final ByteArrayBitOutputStream out = new ByteArrayBitOutputStream();
     LossyCodecSupport.writeDoubles(out, deltas);
-    return out.toByteArray();
+    return;
   }
 
-  public static double[] decode(final byte[] encoded) {
-    final BitInputStream in = new ByteArrayBitInputStream(encoded);
+  public static double[] readFrom(final BitInputStream in) {
     return inverse(LossyCodecSupport.readDoubles(in));
   }
 }

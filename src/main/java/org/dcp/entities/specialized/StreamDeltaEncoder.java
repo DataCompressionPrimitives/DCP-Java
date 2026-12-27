@@ -8,31 +8,43 @@
  */
 package org.dcp.entities.specialized;
 
+import org.dcp.entities.bit.BitStreamCodec;
+import org.dcp.io.BitInputStream;
+import org.dcp.io.BitOutputStream;
+
 /** Streaming byte delta encoder/decoder using modulo-256 differences. */
-public final class StreamDeltaEncoder {
+public final class StreamDeltaEncoder implements BitStreamCodec<Integer> {
 
-  private StreamDeltaEncoder() {}
+  public StreamDeltaEncoder() {}
 
-  public static byte[] encode(final byte[] input) {
-    if (input == null) throw new IllegalArgumentException("Input must not be null.");
-    final byte[] deltas = new byte[input.length];
+  @Override
+  public void encodeTo(
+      final BitOutputStream bitOutputStream,
+      final BitInputStream bitInputStream,
+      final Integer hint) {
+    if (hint == null || hint < 0) {
+      throw new IllegalArgumentException("Stream delta length hint must be non-negative.");
+    }
     int previous = 0;
-    for (int index = 0; index < input.length; index++) {
-      final int current = input[index] & 0xFF;
-      deltas[index] = (byte) ((current - previous) & 0xFF);
+    for (int index = 0; index < hint; index++) {
+      final int current = bitInputStream.readByte() & 0xFF;
+      bitOutputStream.writeByte((current - previous) & 0xFF);
       previous = current;
     }
-    return deltas;
   }
 
-  public static byte[] decode(final byte[] deltas) {
-    if (deltas == null) throw new IllegalArgumentException("Deltas must not be null.");
-    final byte[] output = new byte[deltas.length];
-    int previous = 0;
-    for (int index = 0; index < deltas.length; index++) {
-      previous = (previous + (deltas[index] & 0xFF)) & 0xFF;
-      output[index] = (byte) previous;
+  @Override
+  public void decodeFrom(
+      final BitInputStream bitInputStream,
+      final BitOutputStream bitOutputStream,
+      final Integer hint) {
+    if (hint == null || hint < 0) {
+      throw new IllegalArgumentException("Stream delta length hint must be non-negative.");
     }
-    return output;
+    int previous = 0;
+    for (int index = 0; index < hint; index++) {
+      previous = (previous + (bitInputStream.readByte() & 0xFF)) & 0xFF;
+      bitOutputStream.writeByte(previous);
+    }
   }
 }

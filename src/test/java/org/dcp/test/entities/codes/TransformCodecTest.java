@@ -60,34 +60,35 @@ public class TransformCodecTest {
   @Test
   public void testRunLengthCodec() {
     final byte[] input = "aaaaabbbccd".getBytes(StandardCharsets.UTF_8);
-    final byte[] encoded = RunLengthCodec.encode(input);
-    assertArrayEquals(input, RunLengthCodec.decode(encoded));
+    final byte[] encoded = CodecTestSupport.encode(new RunLengthCodec(), input);
+    assertArrayEquals(input, CodecTestSupport.decode(new RunLengthCodec(), encoded, input.length));
     assertEquals(3 * 4, encoded.length);
 
     final byte[] empty = new byte[0];
-    assertArrayEquals(empty, RunLengthCodec.decode(RunLengthCodec.encode(empty)));
+    assertArrayEquals(empty, CodecTestSupport.roundTrip(new RunLengthCodec(), empty));
 
     final byte[] longRun = new byte[70000];
     java.util.Arrays.fill(longRun, (byte) 'x');
-    final byte[] longEncoded = RunLengthCodec.encode(longRun);
-    assertArrayEquals(longRun, RunLengthCodec.decode(longEncoded));
+    final byte[] longEncoded = CodecTestSupport.encode(new RunLengthCodec(), longRun);
+    assertArrayEquals(
+        longRun, CodecTestSupport.decode(new RunLengthCodec(), longEncoded, longRun.length));
     assertEquals(3 * 2, longEncoded.length);
 
     final byte[] allBytes = new byte[256];
     for (int index = 0; index < 256; index++) allBytes[index] = (byte) index;
-    assertArrayEquals(allBytes, RunLengthCodec.decode(RunLengthCodec.encode(allBytes)));
+    assertArrayEquals(allBytes, CodecTestSupport.roundTrip(new RunLengthCodec(), allBytes));
   }
 
   @Test
   public void testRunLengthInvalid() {
     try {
-      RunLengthCodec.decode(new byte[] {1, 0});
+      CodecTestSupport.decode(new RunLengthCodec(), new byte[] {1, 0}, 1);
       fail("Should reject non-multiple length");
     } catch (IllegalArgumentException expected) {
       // Good
     }
     try {
-      RunLengthCodec.decode(new byte[] {1, 0, 0});
+      CodecTestSupport.decode(new RunLengthCodec(), new byte[] {1, 0, 0}, 1);
       fail("Should reject zero run length");
     } catch (IllegalArgumentException expected) {
       // Good
@@ -97,21 +98,24 @@ public class TransformCodecTest {
   @Test
   public void testMoveToFront() {
     final byte[] input = "banana".getBytes(StandardCharsets.UTF_8);
-    final byte[] encoded = MoveToFrontCodec.encode(input);
-    assertArrayEquals(input, MoveToFrontCodec.decode(encoded));
+    final byte[] encoded = CodecTestSupport.encode(new MoveToFrontCodec(), input);
+    assertArrayEquals(
+        input, CodecTestSupport.decode(new MoveToFrontCodec(), encoded, input.length));
 
     final byte[] repeated = "aaaa".getBytes(StandardCharsets.UTF_8);
-    final byte[] repeatedEncoded = MoveToFrontCodec.encode(repeated);
+    final byte[] repeatedEncoded = CodecTestSupport.encode(new MoveToFrontCodec(), repeated);
     assertEquals((byte) 'a', repeatedEncoded[0]);
     assertEquals((byte) 0, repeatedEncoded[1]);
     assertEquals((byte) 0, repeatedEncoded[2]);
     assertEquals((byte) 0, repeatedEncoded[3]);
-    assertArrayEquals(repeated, MoveToFrontCodec.decode(repeatedEncoded));
+    assertArrayEquals(
+        repeated,
+        CodecTestSupport.decode(new MoveToFrontCodec(), repeatedEncoded, repeated.length));
 
     final byte[] allBytes = new byte[256 * 3];
     for (int index = 0; index < allBytes.length; index++) {
       allBytes[index] = (byte) (index % 256);
     }
-    assertArrayEquals(allBytes, MoveToFrontCodec.decode(MoveToFrontCodec.encode(allBytes)));
+    assertArrayEquals(allBytes, CodecTestSupport.roundTrip(new MoveToFrontCodec(), allBytes));
   }
 }

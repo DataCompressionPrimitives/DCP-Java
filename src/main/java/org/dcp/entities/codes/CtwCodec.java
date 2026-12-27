@@ -9,7 +9,6 @@
 package org.dcp.entities.codes;
 
 import org.dcp.entities.bit.BitStreamCodec;
-import org.dcp.entities.bit.BitStreamCodecSupport;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
 import org.dcp.util.BitUtil;
@@ -242,17 +241,5 @@ public final class CtwCodec implements BitStreamCodec<Integer> {
     if (scaled < 1) scaled = 1;
     if (scaled >= BINARY_TOTAL) scaled = BINARY_TOTAL - 1;
     return scaled;
-  }
-
-  public static byte[] encode(final byte[] input) {
-    return encode(input, 8);
-  }
-
-  public static byte[] encode(final byte[] input, final int depth) {
-    return BitStreamCodecSupport.encodeWithLengthHeader(new CtwCodec(depth), input);
-  }
-
-  public static byte[] decode(final byte[] encoded) {
-    return BitStreamCodecSupport.decodeWithLengthHeader(new CtwCodec(), encoded);
   }
 }

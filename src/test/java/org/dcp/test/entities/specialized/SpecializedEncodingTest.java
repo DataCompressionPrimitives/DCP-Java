@@ -19,6 +19,7 @@ import org.dcp.entities.specialized.MotionPredictor;
 import org.dcp.entities.specialized.ShapeBinner;
 import org.dcp.entities.specialized.StreamDeltaEncoder;
 import org.dcp.entities.specialized.WaveGenerator;
+import org.dcp.test.entities.codes.CodecTestSupport;
 import org.junit.Test;
 
 public class SpecializedEncodingTest {
@@ -151,9 +152,11 @@ public class SpecializedEncodingTest {
     };
     for (int index = 0; index < 256; index++) inputs[3][index] = (byte) index;
     for (final byte[] input : inputs) {
-      assertArrayEquals(input, StreamDeltaEncoder.decode(StreamDeltaEncoder.encode(input)));
+      assertArrayEquals(input, CodecTestSupport.roundTrip(new StreamDeltaEncoder(), input));
     }
-    assertArrayEquals(new byte[] {1, 1, 1, 1, 1}, StreamDeltaEncoder.encode(inputs[1]));
-    assertArrayEquals(new byte[] {9, 0, 0, 0, 0}, StreamDeltaEncoder.encode(inputs[2]));
+    assertArrayEquals(
+        new byte[] {1, 1, 1, 1, 1}, CodecTestSupport.encode(new StreamDeltaEncoder(), inputs[1]));
+    assertArrayEquals(
+        new byte[] {9, 0, 0, 0, 0}, CodecTestSupport.encode(new StreamDeltaEncoder(), inputs[2]));
   }
 }

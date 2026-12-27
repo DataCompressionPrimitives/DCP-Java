@@ -10,7 +10,6 @@ package org.dcp.entities.codes;
 
 import java.util.HashMap;
 import org.dcp.entities.bit.BitStreamCodec;
-import org.dcp.entities.bit.BitStreamCodecSupport;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
 
@@ -140,14 +139,6 @@ public final class SnappyCodec implements BitStreamCodec<Integer> {
         }
       }
     }
-  }
-
-  public static byte[] encode(final byte[] input) {
-    return BitStreamCodecSupport.encodeRaw(new SnappyCodec(), input);
-  }
-
-  public static byte[] decode(final byte[] encoded) {
-    return BitStreamCodecSupport.decodeRaw(new SnappyCodec(), encoded);
   }
 
   private static int key4(final byte[] input, final int position) {

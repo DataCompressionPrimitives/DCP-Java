@@ -9,20 +9,19 @@
 package org.dcp.entities.lossy;
 
 import org.dcp.io.BitInputStream;
-import org.dcp.io.impl.ByteArrayBitInputStream;
-import org.dcp.io.impl.ByteArrayBitOutputStream;
+import org.dcp.io.BitOutputStream;
 
 /** Uniform scalar quantizer with a fixed step size. */
 public final class ScalarQuantizer {
 
   private ScalarQuantizer() {}
 
-  public static byte[] encode(final double[] values, final double stepSize) {
+  public static void writeTo(
+      final BitOutputStream out, final double[] values, final double stepSize) {
     if (values == null) throw new IllegalArgumentException("Values must not be null.");
     if (!(stepSize > 0.0) || Double.isInfinite(stepSize)) {
       throw new IllegalArgumentException("Step size must be positive and finite.");
     }
-    final ByteArrayBitOutputStream out = new ByteArrayBitOutputStream();
     LossyCodecSupport.writeInt(out, values.length);
     LossyCodecSupport.writeDouble(out, stepSize);
     for (final double value : values) {
@@ -33,11 +32,10 @@ public final class ScalarQuantizer {
       }
       LossyCodecSupport.writeInt(out, (int) quantized);
     }
-    return out.toByteArray();
+    return;
   }
 
-  public static double[] decode(final byte[] encoded) {
-    final BitInputStream in = new ByteArrayBitInputStream(encoded);
+  public static double[] readFrom(final BitInputStream in) {
     final int count = LossyCodecSupport.readInt(in);
     final double stepSize = LossyCodecSupport.readDouble(in);
     if (count < 0 || !(stepSize > 0.0)) {

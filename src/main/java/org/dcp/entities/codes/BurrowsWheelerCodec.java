@@ -119,14 +119,6 @@ public final class BurrowsWheelerCodec implements BitStreamCodec<Integer> {
     return result;
   }
 
-  public static byte[] encode(final byte[] input) {
-    return BitStreamCodecSupport.encodeWithLengthHeader(new BurrowsWheelerCodec(), input);
-  }
-
-  public static byte[] decode(final byte[] encoded) {
-    return BitStreamCodecSupport.decodeWithLengthHeader(new BurrowsWheelerCodec(), encoded);
-  }
-
   private static int[] sortedRotationStarts(final byte[] input) {
     final int length = input.length;
     int[] order = new int[length];

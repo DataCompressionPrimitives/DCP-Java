@@ -18,8 +18,6 @@ import org.dcp.entities.primitives.Decimal;
 import org.dcp.entities.primitives.UnsignedInteger;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
-import org.dcp.io.impl.ByteArrayBitInputStream;
-import org.dcp.io.impl.ByteArrayBitOutputStream;
 
 /** Self-describing SerDe for common simple Java object types using bit-stream primitives. */
 public final class ObjectSerDe {
@@ -35,13 +33,9 @@ public final class ObjectSerDe {
 
   private ObjectSerDe() {}
 
-  public static byte[] encode(final Object value) {
-    final ByteArrayBitOutputStream output = new ByteArrayBitOutputStream();
-    final BitOutputStream bitOutputStream = output;
+  public static void writeTo(final BitOutputStream bitOutputStream, final Object value) {
     try {
       encodeValue(bitOutputStream, value);
-      bitOutputStream.flushBits();
-      return output.toByteArray();
     } catch (IllegalArgumentException exception) {
       throw exception;
     } catch (RuntimeException exception) {
@@ -83,13 +77,9 @@ public final class ObjectSerDe {
     }
   }
 
-  public static Object decode(final byte[] encoded) {
-    if (encoded == null) {
-      throw new IllegalArgumentException("Encoded data must not be null.");
-    }
-    final BitInputStream bitInputStream = new ByteArrayBitInputStream(encoded);
+  public static Object readFrom(final BitInputStream bitInputStream) {
     try {
-      return decodeValue(bitInputStream, encoded.length);
+      return decodeValue(bitInputStream);
     } catch (IllegalArgumentException exception) {
       throw exception;
     } catch (RuntimeException exception) {
@@ -97,7 +87,7 @@ public final class ObjectSerDe {
     }
   }
 
-  private static Object decodeValue(final BitInputStream bitInputStream, final int encodedLength) {
+  private static Object decodeValue(final BitInputStream bitInputStream) {
     final int tag = (int) new UnsignedInteger(BITS_IN_A_BYTE).readFrom(bitInputStream).value();
     if (tag == TAG_NULL) {
       return null;
@@ -125,7 +115,7 @@ public final class ObjectSerDe {
     }
     if (tag == TAG_STRING || tag == TAG_BYTES) {
       final long lengthLong = new UnsignedInteger(BITS_IN_AN_INT).readFrom(bitInputStream).value();
-      if (lengthLong < 0 || lengthLong > encodedLength) {
+      if (lengthLong < 0 || lengthLong > Integer.MAX_VALUE) {
         throw new IllegalArgumentException(String.format("Length out of range: %d", lengthLong));
       }
       final byte[] bytes = BitStreamCodecSupport.readBytes(bitInputStream, (int) lengthLong);
