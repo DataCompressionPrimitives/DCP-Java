@@ -8,9 +8,9 @@
  */
 package org.dcp.entities.lossy;
 
-import java.io.ByteArrayOutputStream;
 import org.dcp.io.BitInputStream;
-import org.dcp.io.BitOutputStream;
+import org.dcp.io.impl.ByteArrayBitInputStream;
+import org.dcp.io.impl.ByteArrayBitOutputStream;
 
 /** Fits a polynomial of a chosen degree to a signal using least squares. */
 public final class PolynomialEquationQuantizer {
@@ -39,12 +39,11 @@ public final class PolynomialEquationQuantizer {
       matrix[row][dimension] = rhs;
     }
     final double[] coefficients = solve(matrix);
-    final ByteArrayOutputStream output = new ByteArrayOutputStream();
-    final BitOutputStream out = LossyCodecSupport.outputStream(output);
+    final ByteArrayBitOutputStream out = new ByteArrayBitOutputStream();
     LossyCodecSupport.writeInt(out, values.length);
     LossyCodecSupport.writeInt(out, degree);
     LossyCodecSupport.writeDoubles(out, coefficients);
-    return LossyCodecSupport.finish(output, out);
+    return out.toByteArray();
   }
 
   private static double[] solve(final double[][] augmented) {
@@ -87,7 +86,7 @@ public final class PolynomialEquationQuantizer {
   }
 
   public static double[] decode(final byte[] encoded) {
-    final BitInputStream in = LossyCodecSupport.inputStream(encoded);
+    final BitInputStream in = new ByteArrayBitInputStream(encoded);
     final int count = LossyCodecSupport.readInt(in);
     final int degree = LossyCodecSupport.readInt(in);
     final double[] coefficients = LossyCodecSupport.readDoubles(in);

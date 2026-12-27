@@ -8,7 +8,12 @@
  */
 package org.dcp.entities.lossy;
 
-import java.io.ByteArrayOutputStream;
+import static org.dcp.entities.Constants.BITS_IN_A_SHORT;
+
+import org.dcp.entities.bit.BitStreamCodecSupport;
+import org.dcp.entities.primitives.UnsignedInteger;
+import org.dcp.io.impl.ByteArrayBitInputStream;
+import org.dcp.io.impl.ByteArrayBitOutputStream;
 
 /** HyperLogLog cardinality estimator with register SerDe. */
 public class HyperLogLog {
@@ -63,35 +68,24 @@ public class HyperLogLog {
   }
 
   public byte[] encode() {
-    final ByteArrayOutputStream output = new ByteArrayOutputStream();
-    output.write((precision >>> 8) & 0xFF);
-    output.write(precision & 0xFF);
-    output.write((registers.length >>> 24) & 0xFF);
-    output.write((registers.length >>> 16) & 0xFF);
-    output.write((registers.length >>> 8) & 0xFF);
-    output.write(registers.length & 0xFF);
-    output.write(registers, 0, registers.length);
+    final ByteArrayBitOutputStream output = new ByteArrayBitOutputStream();
+    new UnsignedInteger(precision, BITS_IN_A_SHORT).writeTo(output);
+    BitStreamCodecSupport.writeBytes(output, registers);
     return output.toByteArray();
   }
 
   public static HyperLogLog decode(final byte[] encoded) {
-    if (encoded == null || encoded.length < 6) {
+    if (encoded == null || encoded.length < 2) {
       throw new IllegalArgumentException("Invalid HyperLogLog encoding.");
     }
-    final int precision = ((encoded[0] & 0xFF) << 8) | (encoded[1] & 0xFF);
-    final int length =
-        ((encoded[2] & 0xFF) << 24)
-            | ((encoded[3] & 0xFF) << 16)
-            | ((encoded[4] & 0xFF) << 8)
-            | (encoded[5] & 0xFF);
-    if (length < 0 || encoded.length != 6 + length) {
-      throw new IllegalArgumentException("HyperLogLog register data length mismatch.");
-    }
+    final ByteArrayBitInputStream input = new ByteArrayBitInputStream(encoded);
+    final int precision = (int) new UnsignedInteger(BITS_IN_A_SHORT).readFrom(input).value();
     final HyperLogLog decoded = new HyperLogLog(precision);
-    if (decoded.registers.length != length) {
+    if (encoded.length != 2 + decoded.registers.length) {
       throw new IllegalArgumentException("HyperLogLog register length mismatch.");
     }
-    System.arraycopy(encoded, 6, decoded.registers, 0, length);
+    final byte[] readRegisters = BitStreamCodecSupport.readBytes(input, decoded.registers.length);
+    System.arraycopy(readRegisters, 0, decoded.registers, 0, readRegisters.length);
     return decoded;
   }
 

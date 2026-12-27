@@ -12,9 +12,6 @@ import static org.dcp.entities.Constants.BITS_IN_A_BYTE;
 import static org.dcp.entities.Constants.BITS_IN_A_SHORT;
 import static org.dcp.entities.Constants.SYMBOL_COUNT;
 
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
-import java.nio.channels.Channels;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -23,8 +20,8 @@ import org.dcp.entities.bit.BitStreamCodec;
 import org.dcp.entities.bit.ByteArrayCodecAdapter;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
-import org.dcp.io.impl.ChannelBitInputStream;
-import org.dcp.io.impl.ChannelBitOutputStream;
+import org.dcp.io.impl.ByteArrayBitInputStream;
+import org.dcp.io.impl.ByteArrayBitOutputStream;
 import org.dcp.util.BitUtil;
 
 /**
@@ -68,13 +65,11 @@ public final class BpeCodec implements BitStreamCodec<Integer> {
     if (input == null) {
       throw new IllegalArgumentException("Input must not be null.");
     }
-    final ByteArrayOutputStream byteArrayOutputStream = new ByteArrayOutputStream();
-    final BitOutputStream bitOutputStream =
-        new ChannelBitOutputStream(Channels.newChannel(byteArrayOutputStream));
+    final ByteArrayBitOutputStream bitOutputStream = new ByteArrayBitOutputStream();
     if (input.length == 0) {
       BitUtil.writeUnsignedLong(bitOutputStream, 0, 32);
       bitOutputStream.flushBits();
-      return byteArrayOutputStream.toByteArray();
+      return bitOutputStream.toByteArray();
     }
     int[] sequence = new int[input.length];
     for (int index = 0; index < input.length; index++) {
@@ -130,7 +125,7 @@ public final class BpeCodec implements BitStreamCodec<Integer> {
       BitUtil.writeUnsignedLong(bitOutputStream, token, tokenBits);
     }
     bitOutputStream.flushBits();
-    return byteArrayOutputStream.toByteArray();
+    return bitOutputStream.toByteArray();
   }
 
   public static byte[] decode(final byte[] encoded) {
@@ -140,8 +135,7 @@ public final class BpeCodec implements BitStreamCodec<Integer> {
     if (encoded.length < 4) {
       throw new IllegalArgumentException("Encoded data is too short.");
     }
-    final BitInputStream bitInputStream =
-        new ChannelBitInputStream(Channels.newChannel(new ByteArrayInputStream(encoded)));
+    final BitInputStream bitInputStream = new ByteArrayBitInputStream(encoded);
     final long tokenCount = BitUtil.readUnsignedLong(bitInputStream, 32);
     if (tokenCount < 0 || tokenCount > Integer.MAX_VALUE) {
       throw new IllegalArgumentException(
@@ -191,7 +185,7 @@ public final class BpeCodec implements BitStreamCodec<Integer> {
         throw new IllegalArgumentException("BPE expansion too large.");
       }
     }
-    final ByteArrayOutputStream output = new ByteArrayOutputStream();
+    final ByteArrayBitOutputStream output = new ByteArrayBitOutputStream();
     long expandedSizeLong = 0;
     for (final int token : tokens) {
       final byte[] expansion = expansions[token];
@@ -202,7 +196,7 @@ public final class BpeCodec implements BitStreamCodec<Integer> {
       if (expandedSizeLong > Integer.MAX_VALUE - 8) {
         throw new IllegalArgumentException("BPE decoded output too large.");
       }
-      output.write(expansion, 0, expansion.length);
+      output.writeBytes(expansion, 0, expansion.length);
     }
     return output.toByteArray();
   }

@@ -8,9 +8,9 @@
  */
 package org.dcp.entities.lossy;
 
-import java.io.ByteArrayOutputStream;
 import org.dcp.io.BitInputStream;
-import org.dcp.io.BitOutputStream;
+import org.dcp.io.impl.ByteArrayBitInputStream;
+import org.dcp.io.impl.ByteArrayBitOutputStream;
 
 /** One-dimensional k-means clustering transformer storing centroids and cluster assignments. */
 public final class ClusteringTransformer {
@@ -65,8 +65,7 @@ public final class ClusteringTransformer {
     }
     final int bitsPerCluster =
         actualClusters <= 1 ? 1 : 32 - Integer.numberOfLeadingZeros(actualClusters - 1);
-    final ByteArrayOutputStream output = new ByteArrayOutputStream();
-    final BitOutputStream out = LossyCodecSupport.outputStream(output);
+    final ByteArrayBitOutputStream out = new ByteArrayBitOutputStream();
     LossyCodecSupport.writeInt(out, values.length);
     LossyCodecSupport.writeInt(out, actualClusters);
     LossyCodecSupport.writeInt(out, bitsPerCluster);
@@ -76,7 +75,7 @@ public final class ClusteringTransformer {
     for (int index = 0; index < values.length; index++) {
       LossyCodecSupport.writeUnsigned(out, assignments[index], bitsPerCluster);
     }
-    return LossyCodecSupport.finish(output, out);
+    return out.toByteArray();
   }
 
   private static int nearest(final double[] centroids, final double value) {
@@ -93,7 +92,7 @@ public final class ClusteringTransformer {
   }
 
   public static double[] decode(final byte[] encoded) {
-    final BitInputStream in = LossyCodecSupport.inputStream(encoded);
+    final BitInputStream in = new ByteArrayBitInputStream(encoded);
     final int count = LossyCodecSupport.readInt(in);
     final int clusterCount = LossyCodecSupport.readInt(in);
     final int bitsPerCluster = LossyCodecSupport.readInt(in);

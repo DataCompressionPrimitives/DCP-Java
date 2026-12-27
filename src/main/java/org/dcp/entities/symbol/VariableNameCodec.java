@@ -11,9 +11,6 @@ package org.dcp.entities.symbol;
 import static org.dcp.entities.Constants.BITS_IN_A_BYTE;
 import static org.dcp.entities.Constants.BITS_IN_A_SHORT;
 
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
-import java.nio.channels.Channels;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -25,8 +22,8 @@ import org.dcp.entities.bit.ByteArrayCodecAdapter;
 import org.dcp.entities.primitives.UnsignedInteger;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
-import org.dcp.io.impl.ChannelBitInputStream;
-import org.dcp.io.impl.ChannelBitOutputStream;
+import org.dcp.io.impl.ByteArrayBitInputStream;
+import org.dcp.io.impl.ByteArrayBitOutputStream;
 
 /**
  * Variable-name coded string codec.
@@ -65,8 +62,8 @@ public final class VariableNameCodec implements BitStreamCodec<Integer> {
     if (input == null) {
       throw new IllegalArgumentException("Input must not be null.");
     }
-    final ByteArrayOutputStream output = new ByteArrayOutputStream();
-    final BitOutputStream bitOutputStream = new ChannelBitOutputStream(Channels.newChannel(output));
+    final ByteArrayBitOutputStream output = new ByteArrayBitOutputStream();
+    final BitOutputStream bitOutputStream = output;
     final Map<String, Integer> names = new HashMap<>();
     int position = 0;
     while (position < input.length) {
@@ -109,9 +106,8 @@ public final class VariableNameCodec implements BitStreamCodec<Integer> {
     if (encoded == null) {
       throw new IllegalArgumentException("Encoded data must not be null.");
     }
-    final BitInputStream bitInputStream =
-        new ChannelBitInputStream(Channels.newChannel(new ByteArrayInputStream(encoded)));
-    final ByteArrayOutputStream output = new ByteArrayOutputStream();
+    final BitInputStream bitInputStream = new ByteArrayBitInputStream(encoded);
+    final ByteArrayBitOutputStream output = new ByteArrayBitOutputStream();
     final List<byte[]> names = new ArrayList<>();
     try {
       while (true) {
@@ -122,13 +118,14 @@ public final class VariableNameCodec implements BitStreamCodec<Integer> {
           break;
         }
         if (record == RECORD_LITERAL) {
-          output.write((int) new UnsignedInteger(BITS_IN_A_BYTE).readFrom(bitInputStream).value());
+          output.writeByte(
+              (int) new UnsignedInteger(BITS_IN_A_BYTE).readFrom(bitInputStream).value());
         } else if (record == RECORD_NAME_DEFINITION) {
           final int length =
               (int) new UnsignedInteger(BITS_IN_A_SHORT).readFrom(bitInputStream).value();
           final byte[] name = BitStreamCodecSupport.readBytes(bitInputStream, length);
           names.add(name);
-          output.write(name, 0, name.length);
+          output.writeBytes(name, 0, name.length);
         } else if (record == RECORD_NAME_REFERENCE) {
           final int index =
               (int) new UnsignedInteger(BITS_IN_A_SHORT).readFrom(bitInputStream).value();
@@ -137,7 +134,7 @@ public final class VariableNameCodec implements BitStreamCodec<Integer> {
                 String.format("Name reference out of range: %d", index));
           }
           final byte[] name = names.get(index);
-          output.write(name, 0, name.length);
+          output.writeBytes(name, 0, name.length);
         } else {
           throw new IllegalArgumentException(String.format("Unknown record type: %d", record));
         }

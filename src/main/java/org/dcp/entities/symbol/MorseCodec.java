@@ -8,9 +8,6 @@
  */
 package org.dcp.entities.symbol;
 
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
-import java.nio.channels.Channels;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
@@ -18,8 +15,8 @@ import org.dcp.entities.bit.BitStreamCodec;
 import org.dcp.entities.primitives.UnsignedInteger;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
-import org.dcp.io.impl.ChannelBitInputStream;
-import org.dcp.io.impl.ChannelBitOutputStream;
+import org.dcp.io.impl.ByteArrayBitInputStream;
+import org.dcp.io.impl.ByteArrayBitOutputStream;
 import org.dcp.util.BitUtil;
 
 /**
@@ -158,9 +155,7 @@ public final class MorseCodec implements BitStreamCodec<Integer> {
       throw new IllegalArgumentException("Input must not be null.");
     }
     final String text = new String(input, StandardCharsets.US_ASCII);
-    final ByteArrayOutputStream byteArrayOutputStream = new ByteArrayOutputStream();
-    final BitOutputStream bitOutputStream =
-        new ChannelBitOutputStream(Channels.newChannel(byteArrayOutputStream));
+    final ByteArrayBitOutputStream bitOutputStream = new ByteArrayBitOutputStream();
     BitUtil.writeUnsignedLong(bitOutputStream, text.length(), 32);
     for (int index = 0; index < text.length(); index++) {
       final char character = text.charAt(index);
@@ -179,7 +174,7 @@ public final class MorseCodec implements BitStreamCodec<Integer> {
       writeToken(bitOutputStream, END);
     }
     bitOutputStream.flushBits();
-    return byteArrayOutputStream.toByteArray();
+    return bitOutputStream.toByteArray();
   }
 
   private static void writeToken(final BitOutputStream bitOutputStream, final int token) {
@@ -193,8 +188,7 @@ public final class MorseCodec implements BitStreamCodec<Integer> {
     if (encoded.length < 4) {
       throw new IllegalArgumentException("Encoded data is too short.");
     }
-    final BitInputStream bitInputStream =
-        new ChannelBitInputStream(Channels.newChannel(new ByteArrayInputStream(encoded)));
+    final BitInputStream bitInputStream = new ByteArrayBitInputStream(encoded);
     final long length = BitUtil.readUnsignedLong(bitInputStream, 32);
     if (length < 0 || length > Integer.MAX_VALUE) {
       throw new IllegalArgumentException(

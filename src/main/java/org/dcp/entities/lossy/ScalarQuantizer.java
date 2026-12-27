@@ -8,9 +8,9 @@
  */
 package org.dcp.entities.lossy;
 
-import java.io.ByteArrayOutputStream;
 import org.dcp.io.BitInputStream;
-import org.dcp.io.BitOutputStream;
+import org.dcp.io.impl.ByteArrayBitInputStream;
+import org.dcp.io.impl.ByteArrayBitOutputStream;
 
 /** Uniform scalar quantizer with a fixed step size. */
 public final class ScalarQuantizer {
@@ -22,8 +22,7 @@ public final class ScalarQuantizer {
     if (!(stepSize > 0.0) || Double.isInfinite(stepSize)) {
       throw new IllegalArgumentException("Step size must be positive and finite.");
     }
-    final ByteArrayOutputStream output = new ByteArrayOutputStream();
-    final BitOutputStream out = LossyCodecSupport.outputStream(output);
+    final ByteArrayBitOutputStream out = new ByteArrayBitOutputStream();
     LossyCodecSupport.writeInt(out, values.length);
     LossyCodecSupport.writeDouble(out, stepSize);
     for (final double value : values) {
@@ -34,11 +33,11 @@ public final class ScalarQuantizer {
       }
       LossyCodecSupport.writeInt(out, (int) quantized);
     }
-    return LossyCodecSupport.finish(output, out);
+    return out.toByteArray();
   }
 
   public static double[] decode(final byte[] encoded) {
-    final BitInputStream in = LossyCodecSupport.inputStream(encoded);
+    final BitInputStream in = new ByteArrayBitInputStream(encoded);
     final int count = LossyCodecSupport.readInt(in);
     final double stepSize = LossyCodecSupport.readDouble(in);
     if (count < 0 || !(stepSize > 0.0)) {

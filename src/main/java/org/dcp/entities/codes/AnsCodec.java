@@ -8,13 +8,14 @@
  */
 package org.dcp.entities.codes;
 
-import java.io.ByteArrayOutputStream;
 import java.util.ArrayList;
 import java.util.List;
 import org.dcp.entities.bit.BitStreamCodec;
 import org.dcp.entities.bit.ByteArrayCodecAdapter;
+import org.dcp.entities.primitives.UnsignedInteger;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
+import org.dcp.io.impl.ByteArrayBitOutputStream;
 
 /**
  * Range Asymmetric Numeral Systems (rANS) codec for byte arrays.
@@ -50,8 +51,8 @@ public final class AnsCodec implements BitStreamCodec<Integer> {
     if (input == null) {
       throw new IllegalArgumentException("Input must not be null.");
     }
-    final ByteArrayOutputStream output = new ByteArrayOutputStream();
-    writeInt32(output, input.length);
+    final ByteArrayBitOutputStream output = new ByteArrayBitOutputStream();
+    new UnsignedInteger(input.length, 32).writeTo(output);
     if (input.length == 0) {
       return output.toByteArray();
     }
@@ -73,12 +74,12 @@ public final class AnsCodec implements BitStreamCodec<Integer> {
     if (cumulativeSum != TOTAL_FREQUENCY) {
       throw new IllegalStateException("ANS frequency table does not sum to total.");
     }
-    output.write((presentSymbols.size() >>> 8) & 0xFF);
-    output.write(presentSymbols.size() & 0xFF);
+    output.writeByte((presentSymbols.size() >>> 8) & 0xFF);
+    output.writeByte(presentSymbols.size() & 0xFF);
     for (final int symbol : presentSymbols) {
-      output.write(symbol & 0xFF);
-      output.write((frequencies[symbol] >>> 8) & 0xFF);
-      output.write(frequencies[symbol] & 0xFF);
+      output.writeByte(symbol & 0xFF);
+      output.writeByte((frequencies[symbol] >>> 8) & 0xFF);
+      output.writeByte(frequencies[symbol] & 0xFF);
     }
 
     long state = RANS_L;
@@ -94,9 +95,9 @@ public final class AnsCodec implements BitStreamCodec<Integer> {
       }
       state = ((state / frequency) << SCALE_BITS) + (state % frequency) + cumulativeFrequency;
     }
-    writeInt32(output, (int) state);
+    new UnsignedInteger((long) state, 32).writeTo(output);
     for (int index = emittedBytes.size() - 1; index >= 0; index--) {
-      output.write(emittedBytes.get(index) & 0xFF);
+      output.writeByte(emittedBytes.get(index) & 0xFF);
     }
     return output.toByteArray();
   }
@@ -226,13 +227,6 @@ public final class AnsCodec implements BitStreamCodec<Integer> {
       sum--;
     }
     return frequencies;
-  }
-
-  private static void writeInt32(final ByteArrayOutputStream output, final int value) {
-    output.write((value >>> 24) & 0xFF);
-    output.write((value >>> 16) & 0xFF);
-    output.write((value >>> 8) & 0xFF);
-    output.write(value & 0xFF);
   }
 
   private static long readUnsignedInt32(final byte[] data, final int offset) {

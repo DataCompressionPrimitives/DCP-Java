@@ -12,14 +12,11 @@ import static org.dcp.entities.Constants.BITS_IN_A_BYTE;
 import static org.dcp.entities.Constants.MAXIMUM_SYMBOL_VALUE;
 import static org.dcp.entities.Constants.SYMBOL_COUNT;
 
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
-import java.nio.channels.Channels;
 import org.dcp.entities.bit.Bit;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
-import org.dcp.io.impl.ChannelBitInputStream;
-import org.dcp.io.impl.ChannelBitOutputStream;
+import org.dcp.io.impl.ByteArrayBitInputStream;
+import org.dcp.io.impl.ByteArrayBitOutputStream;
 import org.dcp.util.BitUtil;
 
 final class PrefixCodecSupport {
@@ -66,13 +63,11 @@ final class PrefixCodecSupport {
     if (input == null) {
       throw new IllegalArgumentException("Input must not be null.");
     }
-    final ByteArrayOutputStream byteArrayOutputStream = new ByteArrayOutputStream();
-    final BitOutputStream bitOutputStream =
-        new ChannelBitOutputStream(Channels.newChannel(byteArrayOutputStream));
+    final ByteArrayBitOutputStream bitOutputStream = new ByteArrayBitOutputStream();
     BitUtil.writeUnsignedLong(bitOutputStream, input.length, 32);
     if (input.length == 0) {
       bitOutputStream.flushBits();
-      return byteArrayOutputStream.toByteArray();
+      return bitOutputStream.toByteArray();
     }
     if (root == null) {
       throw new IllegalArgumentException("Tree must not be null for non-empty input.");
@@ -90,7 +85,7 @@ final class PrefixCodecSupport {
       }
     }
     bitOutputStream.flushBits();
-    return byteArrayOutputStream.toByteArray();
+    return bitOutputStream.toByteArray();
   }
 
   static byte[] decode(final byte[] encoded) {
@@ -100,8 +95,7 @@ final class PrefixCodecSupport {
     if (encoded.length < 4) {
       throw new IllegalArgumentException("Encoded data is too short to contain length.");
     }
-    final BitInputStream bitInputStream =
-        new ChannelBitInputStream(Channels.newChannel(new ByteArrayInputStream(encoded)));
+    final BitInputStream bitInputStream = new ByteArrayBitInputStream(encoded);
     final long length = BitUtil.readUnsignedLong(bitInputStream, 32);
     if (length < 0 || length > Integer.MAX_VALUE) {
       throw new IllegalArgumentException(

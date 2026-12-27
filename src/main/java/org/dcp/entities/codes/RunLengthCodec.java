@@ -8,11 +8,11 @@
  */
 package org.dcp.entities.codes;
 
-import java.io.ByteArrayOutputStream;
 import org.dcp.entities.bit.BitStreamCodec;
 import org.dcp.entities.primitives.UnsignedInteger;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
+import org.dcp.io.impl.ByteArrayBitOutputStream;
 
 /**
  * Run-length encoding codec for byte arrays.
@@ -92,7 +92,7 @@ public final class RunLengthCodec implements BitStreamCodec<Integer> {
     if (input == null) {
       throw new IllegalArgumentException("Input must not be null.");
     }
-    final ByteArrayOutputStream output = new ByteArrayOutputStream();
+    final ByteArrayBitOutputStream output = new ByteArrayBitOutputStream();
     int index = 0;
     while (index < input.length) {
       final byte symbol = input[index];
@@ -102,9 +102,8 @@ public final class RunLengthCodec implements BitStreamCodec<Integer> {
           && runLength < MAXIMUM_RUN_LENGTH) {
         runLength++;
       }
-      output.write(symbol);
-      output.write((runLength >>> 8) & 0xFF);
-      output.write(runLength & 0xFF);
+      output.writeByte(symbol & 0xFF);
+      new UnsignedInteger(runLength, 16).writeTo(output);
       index += runLength;
     }
     return output.toByteArray();
@@ -118,7 +117,7 @@ public final class RunLengthCodec implements BitStreamCodec<Integer> {
       throw new IllegalArgumentException(
           String.format("Encoded RLE length must be a multiple of 3. Length: %d", encoded.length));
     }
-    final ByteArrayOutputStream output = new ByteArrayOutputStream();
+    final ByteArrayBitOutputStream output = new ByteArrayBitOutputStream();
     for (int index = 0; index < encoded.length; index += 3) {
       final byte symbol = encoded[index];
       final int runLength = ((encoded[index + 1] & 0xFF) << 8) | (encoded[index + 2] & 0xFF);
@@ -126,7 +125,7 @@ public final class RunLengthCodec implements BitStreamCodec<Integer> {
         throw new IllegalArgumentException("Run length zero is invalid.");
       }
       for (int count = 0; count < runLength; count++) {
-        output.write(symbol);
+        output.writeByte(symbol & 0xFF);
       }
     }
     return output.toByteArray();

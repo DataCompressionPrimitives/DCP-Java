@@ -8,9 +8,9 @@
  */
 package org.dcp.entities.lossy;
 
-import java.io.ByteArrayOutputStream;
 import org.dcp.io.BitInputStream;
-import org.dcp.io.BitOutputStream;
+import org.dcp.io.impl.ByteArrayBitInputStream;
+import org.dcp.io.impl.ByteArrayBitOutputStream;
 
 /** Self-similar decimation transformer: stores a coarse sample and interpolates the signal. */
 public final class FractalTransformer {
@@ -27,16 +27,15 @@ public final class FractalTransformer {
     for (int index = 0; index < coarseLength; index++) {
       coarse[index] = values[index * stride];
     }
-    final ByteArrayOutputStream output = new ByteArrayOutputStream();
-    final BitOutputStream out = LossyCodecSupport.outputStream(output);
+    final ByteArrayBitOutputStream out = new ByteArrayBitOutputStream();
     LossyCodecSupport.writeInt(out, values.length);
     LossyCodecSupport.writeInt(out, stride);
     LossyCodecSupport.writeDoubles(out, coarse);
-    return LossyCodecSupport.finish(output, out);
+    return out.toByteArray();
   }
 
   public static double[] decode(final byte[] encoded) {
-    final BitInputStream in = LossyCodecSupport.inputStream(encoded);
+    final BitInputStream in = new ByteArrayBitInputStream(encoded);
     final int length = LossyCodecSupport.readInt(in);
     final int stride = LossyCodecSupport.readInt(in);
     final double[] coarse = LossyCodecSupport.readDoubles(in);

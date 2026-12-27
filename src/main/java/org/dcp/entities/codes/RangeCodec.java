@@ -8,11 +8,12 @@
  */
 package org.dcp.entities.codes;
 
-import java.io.ByteArrayOutputStream;
 import org.dcp.entities.bit.BitStreamCodec;
 import org.dcp.entities.bit.ByteArrayCodecAdapter;
+import org.dcp.entities.primitives.UnsignedInteger;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
+import org.dcp.io.impl.ByteArrayBitOutputStream;
 
 /**
  * Adaptive order-0 range codec for byte arrays.
@@ -93,8 +94,8 @@ public final class RangeCodec implements BitStreamCodec<Integer> {
     if (input == null) {
       throw new IllegalArgumentException("Input must not be null.");
     }
-    final ByteArrayOutputStream output = new ByteArrayOutputStream();
-    writeInt32(output, input.length);
+    final ByteArrayBitOutputStream output = new ByteArrayBitOutputStream();
+    new UnsignedInteger(input.length, 32).writeTo(output);
     if (input.length == 0) {
       return output.toByteArray();
     }
@@ -118,18 +119,18 @@ public final class RangeCodec implements BitStreamCodec<Integer> {
         } else {
           break;
         }
-        output.write((int) ((low >>> 24) & 0xFF));
+        output.writeByte((int) ((low >>> 24) & 0xFF));
         range = (range << 8) & MASK;
         low = (low << 8) & MASK;
       }
       model.update(symbol);
     }
     for (int flushIter = 0; flushIter < 4; flushIter++) {
-      output.write((int) ((low >>> 24) & 0xFF));
+      output.writeByte((int) ((low >>> 24) & 0xFF));
       low = (low << 8) & MASK;
     }
     for (int paddingIter = 0; paddingIter < 4; paddingIter++) {
-      output.write(0);
+      output.writeByte(0);
     }
     return output.toByteArray();
   }
@@ -192,13 +193,6 @@ public final class RangeCodec implements BitStreamCodec<Integer> {
       return 0;
     }
     return data[position[0]++] & 0xFF;
-  }
-
-  private static void writeInt32(final ByteArrayOutputStream output, final int value) {
-    output.write((value >>> 24) & 0xFF);
-    output.write((value >>> 16) & 0xFF);
-    output.write((value >>> 8) & 0xFF);
-    output.write(value & 0xFF);
   }
 
   private static long readUnsignedInt32(final byte[] data, final int offset) {

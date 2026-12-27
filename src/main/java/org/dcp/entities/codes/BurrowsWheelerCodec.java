@@ -125,16 +125,14 @@ public final class BurrowsWheelerCodec implements BitStreamCodec<Integer> {
     if (input == null) {
       throw new IllegalArgumentException("Input must not be null.");
     }
-    final ByteArrayBitOutputStream byteArrayOutputStream = new ByteArrayBitOutputStream();
-    final BitOutputStream bitOutputStream = byteArrayOutputStream;
+    final ByteArrayBitOutputStream bitOutputStream = new ByteArrayBitOutputStream();
     new UnsignedInteger(input.length, BITS_IN_AN_INT).writeTo(bitOutputStream);
     if (input.length > 0) {
       final Result result = forward(input);
       new UnsignedInteger(result.primaryIndex, BITS_IN_AN_INT).writeTo(bitOutputStream);
       BitStreamCodecSupport.writeBytes(bitOutputStream, result.lastColumn);
     }
-    bitOutputStream.flushBits();
-    return byteArrayOutputStream.toByteArray();
+    return bitOutputStream.toByteArray();
   }
 
   public static byte[] decode(final byte[] encoded) {

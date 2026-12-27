@@ -8,9 +8,9 @@
  */
 package org.dcp.entities.lossy;
 
-import java.io.ByteArrayOutputStream;
 import org.dcp.io.BitInputStream;
-import org.dcp.io.BitOutputStream;
+import org.dcp.io.impl.ByteArrayBitInputStream;
+import org.dcp.io.impl.ByteArrayBitOutputStream;
 
 /** Eigenvalue (PCA-style) sampler using iterative power iteration and deflation. */
 public final class EigenvalueSampler {
@@ -26,12 +26,11 @@ public final class EigenvalueSampler {
   public static byte[] encode(final double[][] data, final int components) {
     if (data == null) throw new IllegalArgumentException("Data must not be null.");
     if (data.length == 0) {
-      final ByteArrayOutputStream output = new ByteArrayOutputStream();
-      final BitOutputStream out = LossyCodecSupport.outputStream(output);
+      final ByteArrayBitOutputStream out = new ByteArrayBitOutputStream();
       LossyCodecSupport.writeInt(out, 0);
       LossyCodecSupport.writeInt(out, 0);
       LossyCodecSupport.writeInt(out, 0);
-      return LossyCodecSupport.finish(output, out);
+      return out.toByteArray();
     }
     final int dimension = data[0].length;
     if (dimension == 0) throw new IllegalArgumentException("Dimension must be positive.");
@@ -91,19 +90,18 @@ public final class EigenvalueSampler {
         projections[row][component] = projection;
       }
     }
-    final ByteArrayOutputStream output = new ByteArrayOutputStream();
-    final BitOutputStream out = LossyCodecSupport.outputStream(output);
+    final ByteArrayBitOutputStream out = new ByteArrayBitOutputStream();
     LossyCodecSupport.writeInt(out, rows);
     LossyCodecSupport.writeInt(out, dimension);
     LossyCodecSupport.writeInt(out, components);
     LossyCodecSupport.writeDoubles(out, mean);
     for (final double[] vector : basis) LossyCodecSupport.writeDoubles(out, vector);
     for (final double[] projection : projections) LossyCodecSupport.writeDoubles(out, projection);
-    return LossyCodecSupport.finish(output, out);
+    return out.toByteArray();
   }
 
   public static double[][] decode(final byte[] encoded) {
-    final BitInputStream in = LossyCodecSupport.inputStream(encoded);
+    final BitInputStream in = new ByteArrayBitInputStream(encoded);
     final int rows = LossyCodecSupport.readInt(in);
     final int dimension = LossyCodecSupport.readInt(in);
     final int components = LossyCodecSupport.readInt(in);

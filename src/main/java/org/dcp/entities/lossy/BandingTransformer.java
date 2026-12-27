@@ -8,9 +8,9 @@
  */
 package org.dcp.entities.lossy;
 
-import java.io.ByteArrayOutputStream;
 import org.dcp.io.BitInputStream;
-import org.dcp.io.BitOutputStream;
+import org.dcp.io.impl.ByteArrayBitInputStream;
+import org.dcp.io.impl.ByteArrayBitOutputStream;
 
 /** Quantizes values into fixed-width bands and reconstructs band midpoints. */
 public final class BandingTransformer {
@@ -29,8 +29,7 @@ public final class BandingTransformer {
         origin = Math.min(origin, value);
       }
     }
-    final ByteArrayOutputStream output = new ByteArrayOutputStream();
-    final BitOutputStream out = LossyCodecSupport.outputStream(output);
+    final ByteArrayBitOutputStream out = new ByteArrayBitOutputStream();
     LossyCodecSupport.writeInt(out, values.length);
     LossyCodecSupport.writeDouble(out, origin);
     LossyCodecSupport.writeDouble(out, bandWidth);
@@ -38,11 +37,11 @@ public final class BandingTransformer {
       final long band = Math.round((value - origin) / bandWidth);
       LossyCodecSupport.writeInt(out, (int) band);
     }
-    return LossyCodecSupport.finish(output, out);
+    return out.toByteArray();
   }
 
   public static double[] decode(final byte[] encoded) {
-    final BitInputStream in = LossyCodecSupport.inputStream(encoded);
+    final BitInputStream in = new ByteArrayBitInputStream(encoded);
     final int count = LossyCodecSupport.readInt(in);
     final double origin = LossyCodecSupport.readDouble(in);
     final double bandWidth = LossyCodecSupport.readDouble(in);

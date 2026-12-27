@@ -8,9 +8,9 @@
  */
 package org.dcp.entities.lossy;
 
-import java.io.ByteArrayOutputStream;
 import org.dcp.io.BitInputStream;
-import org.dcp.io.BitOutputStream;
+import org.dcp.io.impl.ByteArrayBitInputStream;
+import org.dcp.io.impl.ByteArrayBitOutputStream;
 
 /** Periodic wave transformer: averages each residue class modulo a period and repeats it. */
 public final class PeriodicWaveTransformer {
@@ -33,16 +33,15 @@ public final class PeriodicWaveTransformer {
     for (int residue = 0; residue < period; residue++) {
       pattern[residue] = counts[residue] == 0 ? 0.0 : sums[residue] / counts[residue];
     }
-    final ByteArrayOutputStream output = new ByteArrayOutputStream();
-    final BitOutputStream out = LossyCodecSupport.outputStream(output);
+    final ByteArrayBitOutputStream out = new ByteArrayBitOutputStream();
     LossyCodecSupport.writeInt(out, values.length);
     LossyCodecSupport.writeInt(out, period);
     LossyCodecSupport.writeDoubles(out, pattern);
-    return LossyCodecSupport.finish(output, out);
+    return out.toByteArray();
   }
 
   public static double[] decode(final byte[] encoded) {
-    final BitInputStream in = LossyCodecSupport.inputStream(encoded);
+    final BitInputStream in = new ByteArrayBitInputStream(encoded);
     final int length = LossyCodecSupport.readInt(in);
     final int period = LossyCodecSupport.readInt(in);
     final double[] pattern = LossyCodecSupport.readDoubles(in);

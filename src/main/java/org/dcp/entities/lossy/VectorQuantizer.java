@@ -8,9 +8,9 @@
  */
 package org.dcp.entities.lossy;
 
-import java.io.ByteArrayOutputStream;
 import org.dcp.io.BitInputStream;
-import org.dcp.io.BitOutputStream;
+import org.dcp.io.impl.ByteArrayBitInputStream;
+import org.dcp.io.impl.ByteArrayBitOutputStream;
 
 /** Vector quantizer using k-means codebook training and index assignment. */
 public final class VectorQuantizer {
@@ -21,12 +21,11 @@ public final class VectorQuantizer {
       final double[][] vectors, final int codebookSize, final int iterations) {
     if (vectors == null) throw new IllegalArgumentException("Vectors must not be null.");
     if (vectors.length == 0) {
-      final ByteArrayOutputStream output = new ByteArrayOutputStream();
-      final BitOutputStream out = LossyCodecSupport.outputStream(output);
+      final ByteArrayBitOutputStream out = new ByteArrayBitOutputStream();
       LossyCodecSupport.writeInt(out, 0);
       LossyCodecSupport.writeInt(out, 0);
       LossyCodecSupport.writeInt(out, 1);
-      return LossyCodecSupport.finish(output, out);
+      return out.toByteArray();
     }
     final int dimension = vectors[0].length;
     if (dimension == 0) throw new IllegalArgumentException("Vector dimension must be positive.");
@@ -65,8 +64,7 @@ public final class VectorQuantizer {
     }
     final int bitsPerIndex =
         actualSize <= 1 ? 1 : 32 - Integer.numberOfLeadingZeros(actualSize - 1);
-    final ByteArrayOutputStream output = new ByteArrayOutputStream();
-    final BitOutputStream out = LossyCodecSupport.outputStream(output);
+    final ByteArrayBitOutputStream out = new ByteArrayBitOutputStream();
     LossyCodecSupport.writeInt(out, vectors.length);
     LossyCodecSupport.writeInt(out, dimension);
     LossyCodecSupport.writeInt(out, actualSize);
@@ -79,7 +77,7 @@ public final class VectorQuantizer {
     for (int index = 0; index < vectors.length; index++) {
       LossyCodecSupport.writeUnsigned(out, assignments[index], bitsPerIndex);
     }
-    return LossyCodecSupport.finish(output, out);
+    return out.toByteArray();
   }
 
   private static int nearest(final double[][] centroids, final double[] vector) {
@@ -105,7 +103,7 @@ public final class VectorQuantizer {
   }
 
   public static double[][] decode(final byte[] encoded) {
-    final BitInputStream in = LossyCodecSupport.inputStream(encoded);
+    final BitInputStream in = new ByteArrayBitInputStream(encoded);
     final int vectorCount = LossyCodecSupport.readInt(in);
     final int dimension = LossyCodecSupport.readInt(in);
     final int codebookSize = LossyCodecSupport.readInt(in);

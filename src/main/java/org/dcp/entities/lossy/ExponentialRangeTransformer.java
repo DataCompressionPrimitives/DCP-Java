@@ -8,9 +8,9 @@
  */
 package org.dcp.entities.lossy;
 
-import java.io.ByteArrayOutputStream;
 import org.dcp.io.BitInputStream;
-import org.dcp.io.BitOutputStream;
+import org.dcp.io.impl.ByteArrayBitInputStream;
+import org.dcp.io.impl.ByteArrayBitOutputStream;
 
 /** Logarithmic/exponential range quantizer for strictly positive values spanning many decades. */
 public final class ExponentialRangeTransformer {
@@ -39,8 +39,7 @@ public final class ExponentialRangeTransformer {
     }
     final long levels = (1L << bits) - 1;
     final double range = maximumLog - minimumLog;
-    final ByteArrayOutputStream output = new ByteArrayOutputStream();
-    final BitOutputStream out = LossyCodecSupport.outputStream(output);
+    final ByteArrayBitOutputStream out = new ByteArrayBitOutputStream();
     LossyCodecSupport.writeInt(out, values.length);
     LossyCodecSupport.writeInt(out, bits);
     LossyCodecSupport.writeDouble(out, minimumLog);
@@ -50,11 +49,11 @@ public final class ExponentialRangeTransformer {
           range == 0.0 ? 0 : Math.round(((Math.log(value) - minimumLog) / range) * levels);
       LossyCodecSupport.writeUnsigned(out, quantized, bits);
     }
-    return LossyCodecSupport.finish(output, out);
+    return out.toByteArray();
   }
 
   public static double[] decode(final byte[] encoded) {
-    final BitInputStream in = LossyCodecSupport.inputStream(encoded);
+    final BitInputStream in = new ByteArrayBitInputStream(encoded);
     final int count = LossyCodecSupport.readInt(in);
     final int bits = LossyCodecSupport.readInt(in);
     if (count < 0 || bits < 1 || bits > 32) {

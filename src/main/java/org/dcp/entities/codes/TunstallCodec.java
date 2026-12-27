@@ -8,9 +8,6 @@
  */
 package org.dcp.entities.codes;
 
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
-import java.nio.channels.Channels;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.PriorityQueue;
@@ -19,8 +16,8 @@ import org.dcp.entities.bit.BitStreamCodec;
 import org.dcp.entities.bit.ByteArrayCodecAdapter;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
-import org.dcp.io.impl.ChannelBitInputStream;
-import org.dcp.io.impl.ChannelBitOutputStream;
+import org.dcp.io.impl.ByteArrayBitInputStream;
+import org.dcp.io.impl.ByteArrayBitOutputStream;
 import org.dcp.util.BitUtil;
 
 /**
@@ -84,13 +81,11 @@ public final class TunstallCodec implements BitStreamCodec<Integer> {
       throw new IllegalArgumentException(
           String.format("Code width must be in range 1-16. Width: %d", codeBits));
     }
-    final ByteArrayOutputStream byteArrayOutputStream = new ByteArrayOutputStream();
-    final BitOutputStream bitOutputStream =
-        new ChannelBitOutputStream(Channels.newChannel(byteArrayOutputStream));
+    final ByteArrayBitOutputStream bitOutputStream = new ByteArrayBitOutputStream();
     BitUtil.writeUnsignedLong(bitOutputStream, input.length, 32);
     if (input.length == 0) {
       bitOutputStream.flushBits();
-      return byteArrayOutputStream.toByteArray();
+      return bitOutputStream.toByteArray();
     }
 
     final long[] frequencies = new long[256];
@@ -194,7 +189,7 @@ public final class TunstallCodec implements BitStreamCodec<Integer> {
       BitUtil.writeUnsignedLong(bitOutputStream, currentNode.codeIndex, codeBits);
     }
     bitOutputStream.flushBits();
-    return byteArrayOutputStream.toByteArray();
+    return bitOutputStream.toByteArray();
   }
 
   public static byte[] decode(final byte[] encoded) {
@@ -204,8 +199,7 @@ public final class TunstallCodec implements BitStreamCodec<Integer> {
     if (encoded.length < 4) {
       throw new IllegalArgumentException("Encoded data is too short.");
     }
-    final BitInputStream bitInputStream =
-        new ChannelBitInputStream(Channels.newChannel(new ByteArrayInputStream(encoded)));
+    final BitInputStream bitInputStream = new ByteArrayBitInputStream(encoded);
     final long length = BitUtil.readUnsignedLong(bitInputStream, 32);
     if (length < 0 || length > Integer.MAX_VALUE) {
       throw new IllegalArgumentException(
@@ -236,7 +230,7 @@ public final class TunstallCodec implements BitStreamCodec<Integer> {
       throw new IllegalArgumentException("Tunstall dictionary exceeds code capacity.");
     }
 
-    final ByteArrayOutputStream output = new ByteArrayOutputStream();
+    final ByteArrayBitOutputStream output = new ByteArrayBitOutputStream();
     long decodedCount = 0;
     while (decodedCount < length) {
       final long codeIndex = BitUtil.readUnsignedLong(bitInputStream, codeBits);
@@ -247,7 +241,7 @@ public final class TunstallCodec implements BitStreamCodec<Integer> {
       final byte[] phrase = leafPhrases.get((int) codeIndex);
       for (final byte symbol : phrase) {
         if (decodedCount >= length) break;
-        output.write(symbol);
+        output.writeByte(symbol);
         decodedCount++;
       }
     }

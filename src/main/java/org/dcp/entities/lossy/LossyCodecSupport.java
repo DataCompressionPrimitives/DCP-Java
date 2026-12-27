@@ -8,29 +8,16 @@
  */
 package org.dcp.entities.lossy;
 
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
-import java.nio.channels.Channels;
 import org.dcp.entities.primitives.Decimal;
 import org.dcp.entities.primitives.Integer;
 import org.dcp.entities.primitives.UnsignedInteger;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
-import org.dcp.io.impl.ChannelBitInputStream;
-import org.dcp.io.impl.ChannelBitOutputStream;
 
 /** Shared bit-stream helpers built on the core serializable primitives. */
 final class LossyCodecSupport {
 
   private LossyCodecSupport() {}
-
-  static BitOutputStream outputStream(final ByteArrayOutputStream byteArrayOutputStream) {
-    return new ChannelBitOutputStream(Channels.newChannel(byteArrayOutputStream));
-  }
-
-  static BitInputStream inputStream(final byte[] encoded) {
-    return new ChannelBitInputStream(Channels.newChannel(new ByteArrayInputStream(encoded)));
-  }
 
   static void writeInt(final BitOutputStream bitOutputStream, final int value) {
     new Integer(value, 32).writeTo(bitOutputStream);
@@ -74,10 +61,5 @@ final class LossyCodecSupport {
 
   static long readUnsigned(final BitInputStream bitInputStream, final int sizeInBits) {
     return new UnsignedInteger(sizeInBits).readFrom(bitInputStream).value();
-  }
-
-  static byte[] finish(final ByteArrayOutputStream output, final BitOutputStream bitOutputStream) {
-    bitOutputStream.flushBits();
-    return output.toByteArray();
   }
 }

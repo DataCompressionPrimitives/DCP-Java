@@ -11,10 +11,7 @@ package org.dcp.entities.codes;
 import static org.dcp.entities.Constants.BITS_IN_AN_INT;
 import static org.dcp.entities.Constants.BITS_IN_A_SHORT;
 
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.math.BigInteger;
-import java.nio.channels.Channels;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Iterator;
@@ -24,9 +21,8 @@ import java.util.TreeMap;
 import org.dcp.entities.primitives.BigUnsignedInteger;
 import org.dcp.entities.primitives.UnsignedInteger;
 import org.dcp.io.BitInputStream;
-import org.dcp.io.BitOutputStream;
-import org.dcp.io.impl.ChannelBitInputStream;
-import org.dcp.io.impl.ChannelBitOutputStream;
+import org.dcp.io.impl.ByteArrayBitInputStream;
+import org.dcp.io.impl.ByteArrayBitOutputStream;
 
 /**
  * Simple Roaring Bitmap over unsigned 32-bit integers.
@@ -153,8 +149,7 @@ public class RoaringBitmap implements Iterable<Integer> {
   }
 
   public byte[] encode() {
-    final ByteArrayOutputStream output = new ByteArrayOutputStream();
-    final BitOutputStream bitOutputStream = new ChannelBitOutputStream(Channels.newChannel(output));
+    final ByteArrayBitOutputStream bitOutputStream = new ByteArrayBitOutputStream();
     new UnsignedInteger(containers.size(), BITS_IN_AN_INT).writeTo(bitOutputStream);
     for (final Map.Entry<Integer, Container> entry : containers.entrySet()) {
       final Container container = entry.getValue();
@@ -175,8 +170,7 @@ public class RoaringBitmap implements Iterable<Integer> {
         }
       }
     }
-    bitOutputStream.flushBits();
-    return output.toByteArray();
+    return bitOutputStream.toByteArray();
   }
 
   private static BigInteger unsignedBigInteger(final long word) {
@@ -191,8 +185,7 @@ public class RoaringBitmap implements Iterable<Integer> {
     if (encoded.length < 4) {
       throw new IllegalArgumentException("Encoded data is too short.");
     }
-    final BitInputStream bitInputStream =
-        new ChannelBitInputStream(Channels.newChannel(new ByteArrayInputStream(encoded)));
+    final BitInputStream bitInputStream = new ByteArrayBitInputStream(encoded);
     try {
       final long containerCount =
           new UnsignedInteger(BITS_IN_AN_INT).readFrom(bitInputStream).value();

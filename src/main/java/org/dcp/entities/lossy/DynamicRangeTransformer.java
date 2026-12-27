@@ -8,9 +8,9 @@
  */
 package org.dcp.entities.lossy;
 
-import java.io.ByteArrayOutputStream;
 import org.dcp.io.BitInputStream;
-import org.dcp.io.BitOutputStream;
+import org.dcp.io.impl.ByteArrayBitInputStream;
+import org.dcp.io.impl.ByteArrayBitOutputStream;
 
 /** Maps values from their observed dynamic range to fixed-width unsigned integers and back. */
 public final class DynamicRangeTransformer {
@@ -37,8 +37,7 @@ public final class DynamicRangeTransformer {
     }
     final long levels = (1L << bits) - 1;
     final double range = maximum - minimum;
-    final ByteArrayOutputStream output = new ByteArrayOutputStream();
-    final BitOutputStream out = LossyCodecSupport.outputStream(output);
+    final ByteArrayBitOutputStream out = new ByteArrayBitOutputStream();
     LossyCodecSupport.writeInt(out, values.length);
     LossyCodecSupport.writeInt(out, bits);
     LossyCodecSupport.writeDouble(out, minimum);
@@ -47,11 +46,11 @@ public final class DynamicRangeTransformer {
       final long quantized = range == 0.0 ? 0 : Math.round(((value - minimum) / range) * levels);
       LossyCodecSupport.writeUnsigned(out, quantized, bits);
     }
-    return LossyCodecSupport.finish(output, out);
+    return out.toByteArray();
   }
 
   public static double[] decode(final byte[] encoded) {
-    final BitInputStream in = LossyCodecSupport.inputStream(encoded);
+    final BitInputStream in = new ByteArrayBitInputStream(encoded);
     final int count = LossyCodecSupport.readInt(in);
     final int bits = LossyCodecSupport.readInt(in);
     if (count < 0 || bits < 1 || bits > 32) {
