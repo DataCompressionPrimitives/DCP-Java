@@ -6,6 +6,22 @@
  *
  * <p>http://www.apache.org/licenses/LICENSE-2.0
  */
+/**
+ * Copyright 2019-Present DataCompressionPrimitives.
+ *
+ * <p>Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file
+ * except in compliance with the License. You may obtain a copy of the License at
+ *
+ * <p>http://www.apache.org/licenses/LICENSE-2.0
+ */
+/**
+ * Copyright 2019-Present DataCompressionPrimitives.
+ *
+ * <p>Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file
+ * except in compliance with the License. You may obtain a copy of the License at
+ *
+ * <p>http://www.apache.org/licenses/LICENSE-2.0
+ */
 package org.dcp.entities.codes;
 
 import java.util.ArrayList;
@@ -13,11 +29,9 @@ import java.util.List;
 import java.util.PriorityQueue;
 import org.dcp.entities.bit.Bit;
 import org.dcp.entities.bit.BitStreamCodec;
-import org.dcp.entities.bit.ByteArrayCodecAdapter;
+import org.dcp.entities.bit.BitStreamCodecSupport;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
-import org.dcp.io.impl.ByteArrayBitInputStream;
-import org.dcp.io.impl.ByteArrayBitOutputStream;
 import org.dcp.util.BitUtil;
 
 /**
@@ -30,63 +44,31 @@ import org.dcp.util.BitUtil;
  */
 public final class TunstallCodec implements BitStreamCodec<Integer> {
 
-  public TunstallCodec() {}
+  private final int codeBits;
+
+  public TunstallCodec() {
+    this(8);
+  }
+
+  public TunstallCodec(final int codeBits) {
+    if (codeBits < 1 || codeBits > 16) {
+      throw new IllegalArgumentException(
+          String.format("Code width must be in range 1-16. Width: %d", codeBits));
+    }
+    this.codeBits = codeBits;
+  }
 
   @Override
   public void encodeTo(
       final BitOutputStream bitOutputStream,
       final BitInputStream bitInputStream,
       final Integer hint) {
-    ByteArrayCodecAdapter.encodeTo(bitOutputStream, bitInputStream, hint, TunstallCodec::encode);
-  }
-
-  @Override
-  public void decodeFrom(
-      final BitInputStream bitInputStream,
-      final BitOutputStream bitOutputStream,
-      final Integer hint) {
-    ByteArrayCodecAdapter.decodeFrom(bitInputStream, bitOutputStream, hint, TunstallCodec::decode);
-  }
-
-  private static final int PADDING_SYMBOL = 0;
-
-  private static final class Node {
-    final int symbol;
-    final Node[] children;
-    final double probability;
-    final long sequence;
-    int codeIndex = -1;
-
-    Node(final int symbol, final Node[] children, final double probability, final long sequence) {
-      this.symbol = symbol;
-      this.children = children;
-      this.probability = probability;
-      this.sequence = sequence;
+    if (hint == null || hint < 0) {
+      throw new IllegalArgumentException("Tunstall length hint must be non-negative.");
     }
-
-    boolean isLeaf() {
-      return children == null;
-    }
-  }
-
-  public static byte[] encode(final byte[] input) {
-    return encode(input, 8);
-  }
-
-  public static byte[] encode(final byte[] input, final int codeBits) {
-    if (input == null) {
-      throw new IllegalArgumentException("Input must not be null.");
-    }
-    if (codeBits < 1 || codeBits > 16) {
-      throw new IllegalArgumentException(
-          String.format("Code width must be in range 1-16. Width: %d", codeBits));
-    }
-    final ByteArrayBitOutputStream bitOutputStream = new ByteArrayBitOutputStream();
-    BitUtil.writeUnsignedLong(bitOutputStream, input.length, 32);
-    if (input.length == 0) {
-      bitOutputStream.flushBits();
-      return bitOutputStream.toByteArray();
-    }
+    if (hint == 0) return;
+    final byte[] input = new byte[hint];
+    bitInputStream.readBytes(input, 0, hint);
 
     final long[] frequencies = new long[256];
     for (final byte symbol : input) {
@@ -188,30 +170,21 @@ public final class TunstallCodec implements BitStreamCodec<Integer> {
       }
       BitUtil.writeUnsignedLong(bitOutputStream, currentNode.codeIndex, codeBits);
     }
-    bitOutputStream.flushBits();
-    return bitOutputStream.toByteArray();
   }
 
-  public static byte[] decode(final byte[] encoded) {
-    if (encoded == null) {
-      throw new IllegalArgumentException("Encoded data must not be null.");
+  @Override
+  public void decodeFrom(
+      final BitInputStream bitInputStream,
+      final BitOutputStream bitOutputStream,
+      final Integer hint) {
+    if (hint == null || hint < 0) {
+      throw new IllegalArgumentException("Tunstall length hint must be non-negative.");
     }
-    if (encoded.length < 4) {
-      throw new IllegalArgumentException("Encoded data is too short.");
-    }
-    final BitInputStream bitInputStream = new ByteArrayBitInputStream(encoded);
-    final long length = BitUtil.readUnsignedLong(bitInputStream, 32);
-    if (length < 0 || length > Integer.MAX_VALUE) {
+    if (hint == 0) return;
+    final int streamCodeBits = (int) BitUtil.readUnsignedLong(bitInputStream, 8);
+    if (streamCodeBits < 1 || streamCodeBits > 16) {
       throw new IllegalArgumentException(
-          String.format("Encoded length out of range. Length: %d", length));
-    }
-    if (length == 0) {
-      return new byte[0];
-    }
-    final int codeBits = (int) BitUtil.readUnsignedLong(bitInputStream, 8);
-    if (codeBits < 1 || codeBits > 16) {
-      throw new IllegalArgumentException(
-          String.format("Code width out of range. Width: %d", codeBits));
+          String.format("Code width out of range. Width: %d", streamCodeBits));
     }
     final int alphabetSize = (int) BitUtil.readUnsignedLong(bitInputStream, 16);
     if (alphabetSize < 1 || alphabetSize > 256) {
@@ -226,26 +199,57 @@ public final class TunstallCodec implements BitStreamCodec<Integer> {
     final List<byte[]> leafPhrases = new ArrayList<>();
     final int[] nextCode = {0};
     collectPhrases(root, alphabet, new ArrayList<Integer>(), leafPhrases, nextCode);
-    if (nextCode[0] > (1 << codeBits)) {
+    if (nextCode[0] > (1 << streamCodeBits)) {
       throw new IllegalArgumentException("Tunstall dictionary exceeds code capacity.");
     }
 
-    final ByteArrayBitOutputStream output = new ByteArrayBitOutputStream();
     long decodedCount = 0;
-    while (decodedCount < length) {
-      final long codeIndex = BitUtil.readUnsignedLong(bitInputStream, codeBits);
+    while (decodedCount < hint) {
+      final long codeIndex = BitUtil.readUnsignedLong(bitInputStream, streamCodeBits);
       if (codeIndex < 0 || codeIndex >= leafPhrases.size()) {
         throw new IllegalArgumentException(
             String.format("Tunstall code index out of range. Index: %d", codeIndex));
       }
       final byte[] phrase = leafPhrases.get((int) codeIndex);
       for (final byte symbol : phrase) {
-        if (decodedCount >= length) break;
-        output.writeByte(symbol);
+        if (decodedCount >= hint) break;
+        bitOutputStream.writeByte(symbol);
         decodedCount++;
       }
     }
-    return output.toByteArray();
+  }
+
+  private static final int PADDING_SYMBOL = 0;
+
+  private static final class Node {
+    final int symbol;
+    final Node[] children;
+    final double probability;
+    final long sequence;
+    int codeIndex = -1;
+
+    Node(final int symbol, final Node[] children, final double probability, final long sequence) {
+      this.symbol = symbol;
+      this.children = children;
+      this.probability = probability;
+      this.sequence = sequence;
+    }
+
+    boolean isLeaf() {
+      return children == null;
+    }
+  }
+
+  public static byte[] encode(final byte[] input) {
+    return encode(input, 8);
+  }
+
+  public static byte[] encode(final byte[] input, final int codeBits) {
+    return BitStreamCodecSupport.encodeWithLengthHeader(new TunstallCodec(codeBits), input);
+  }
+
+  public static byte[] decode(final byte[] encoded) {
+    return BitStreamCodecSupport.decodeWithLengthHeader(new TunstallCodec(), encoded);
   }
 
   private static void replaceChild(final Node node, final Node oldChild, final Node newChild) {

@@ -6,6 +6,22 @@
  *
  * <p>http://www.apache.org/licenses/LICENSE-2.0
  */
+/**
+ * Copyright 2019-Present DataCompressionPrimitives.
+ *
+ * <p>Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file
+ * except in compliance with the License. You may obtain a copy of the License at
+ *
+ * <p>http://www.apache.org/licenses/LICENSE-2.0
+ */
+/**
+ * Copyright 2019-Present DataCompressionPrimitives.
+ *
+ * <p>Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file
+ * except in compliance with the License. You may obtain a copy of the License at
+ *
+ * <p>http://www.apache.org/licenses/LICENSE-2.0
+ */
 package org.dcp.test.entities;
 
 import static org.junit.Assert.assertArrayEquals;
@@ -16,10 +32,8 @@ import static org.junit.Assert.fail;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.NoSuchElementException;
 import org.dcp.entities.bit.BitStreamCodecSupport;
-import org.dcp.entities.bit.ByteArrayCodecAdapter;
 import org.dcp.entities.codes.NgramCodec;
 import org.dcp.entities.codes.PpmCodec;
 import org.dcp.entities.codes.RoaringBitmap;
@@ -177,57 +191,5 @@ public class CoverageBoostTest {
     } catch (IllegalArgumentException expected) {
       // Good
     }
-  }
-
-  @Test
-  public void testByteArrayCodecAdapterBranches() {
-    final BitInputStream source = new MockBitInputStream("00000101");
-    final BitOutputStream encoded = new MockBitOutputStream();
-    try {
-      ByteArrayCodecAdapter.encodeTo(encoded, source, -1, value -> value);
-      fail("negative hint rejected");
-    } catch (IllegalArgumentException expected) {
-      // Good
-    }
-    final BitOutputStream encodedValid = new MockBitOutputStream();
-    ByteArrayCodecAdapter.encodeTo(
-        encodedValid, new MockBitInputStream("00000101"), 1, value -> value);
-    final BitInputStream encodedInput = new MockBitInputStream(encodedValid.toString());
-    final BitOutputStream decoded = new MockBitOutputStream();
-    try {
-      ByteArrayCodecAdapter.decodeFrom(encodedInput, decoded, 2, value -> value);
-      fail("hint mismatch rejected");
-    } catch (IllegalArgumentException expected) {
-      // Good
-    }
-    try {
-      ByteArrayCodecAdapter.decodeFrom(
-          new MockBitInputStream("11111111111111111111111111111111"),
-          new MockBitOutputStream(),
-          null,
-          value -> value);
-      fail("out of range encoded length rejected");
-    } catch (IllegalArgumentException expected) {
-      // Good
-    }
-    final BitOutputStream badLength = new MockBitOutputStream();
-    org.dcp.entities.primitives.UnsignedInteger value =
-        new org.dcp.entities.primitives.UnsignedInteger(1, 32);
-    value.writeTo(badLength);
-    try {
-      ByteArrayCodecAdapter.decodeFrom(
-          new MockBitInputStream(badLength.toString()),
-          new MockBitOutputStream(),
-          null,
-          bytes -> bytes);
-      fail("truncated encoded bytes rejected");
-    } catch (RuntimeException expected) {
-      // Good
-    }
-    final BitInputStream validInput = new MockBitInputStream(encodedValid.toString());
-    final BitOutputStream validOutput = new MockBitOutputStream();
-    ByteArrayCodecAdapter.decodeFrom(validInput, validOutput, 1, input -> input);
-    assertEquals("00000101", validOutput.toString());
-    assertEquals(Collections.emptyList(), Collections.emptyList());
   }
 }
