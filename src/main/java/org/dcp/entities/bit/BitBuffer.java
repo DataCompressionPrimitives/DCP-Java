@@ -62,7 +62,7 @@ public class BitBuffer implements Iterable<Bit> {
   }
 
   public Bit getBit(final int index) {
-    if (index >= sizeInBits) {
+    if (index < 0 || index >= sizeInBits) {
       throw new IndexOutOfBoundsException(
           String.format("Index out of bounds. Index: %d, Size: %d\n", index, sizeInBits));
     }
@@ -80,7 +80,7 @@ public class BitBuffer implements Iterable<Bit> {
   }
 
   public void setBit(final int index, final Bit value) {
-    if (index >= sizeInBits) {
+    if (index < 0 || index >= sizeInBits) {
       throw new IndexOutOfBoundsException(
           String.format("Index out of bounds. Index: %d, Size: %d\n", index, sizeInBits));
     }
@@ -92,8 +92,12 @@ public class BitBuffer implements Iterable<Bit> {
               "Index out of bounds. Segment Index: %d, Segment Size: %d\n",
               segmentIndex, sizeInSegments));
     }
-    final long mask = ((long) value.intValue()) << segmentBitIndex;
-    bitSegments[segmentIndex] |= mask;
+    final long mask = 1L << segmentBitIndex;
+    if (value.value()) {
+      bitSegments[segmentIndex] |= mask;
+    } else {
+      bitSegments[segmentIndex] &= ~mask;
+    }
   }
 
   public int getSizeInBits() {

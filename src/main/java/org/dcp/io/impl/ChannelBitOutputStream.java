@@ -56,7 +56,7 @@ public class ChannelBitOutputStream implements BitOutputStream {
 
   @Override
   public void flushBits() {
-    if (mask != LAST_BIT) {
+    if (mask != FIRST_BIT) {
       writeByte(current);
       mask = FIRST_BIT;
       current = 0;

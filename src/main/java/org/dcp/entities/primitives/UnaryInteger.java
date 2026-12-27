@@ -14,7 +14,7 @@ import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
 
 public class UnaryInteger implements BitStreamSerializable<UnaryInteger> {
-  private long integralValue;
+  private final long integralValue;
 
   public UnaryInteger(final long integralValue) {
     if (integralValue < 0) {
@@ -59,7 +59,7 @@ public class UnaryInteger implements BitStreamSerializable<UnaryInteger> {
     if (other == null) return false;
 
     if (other instanceof UnaryInteger) {
-      return ((Integer) other).value() == this.value();
+      return ((UnaryInteger) other).value() == this.value();
     } else if (other instanceof java.lang.Integer) {
       return this.value() == ((java.lang.Integer) other).intValue();
     } else if (other instanceof java.lang.Long) {

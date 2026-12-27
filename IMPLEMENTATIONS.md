@@ -6,47 +6,47 @@ This document will provide a list of various primitives and links to their imple
 
 | Feature                      | Implemented | Filename                                              | Example (if not implemented) |
 |----------------------------:|:-----------:|------------------------------------------------------------|:-----------------------------|
-| BitInputStream (read bits)   | ✅          | [BitInputStream](src/main/java/org/dcp/io/BitInputStream.java)               | X                            |
-| BitOutputStream (write bits) | ✅          | [BitOutputStream](src/main/java/org/dcp/io/BitOutputStream.java)              | X                            |
+| BitInputStream (read bits)   | ✅          | [BitInputStream](src/main/java/org/dcp/io/BitInputStream.java)               | X |
+| BitOutputStream (write bits) | ✅          | [BitOutputStream](src/main/java/org/dcp/io/BitOutputStream.java)              | X |
 
 ### Bits
 
 | Feature                  | Implemented | Filename                                                    | Example (if not implemented) |
 |------------------------:|:-----------:|------------------------------------------------------------------|:-----------------------------|
-| Bit                      | ✅          | [Bit](src/main/java/org/dcp/entities/bit/Bit.java)                      | X                            |
-| BitBuffer                | ✅          | [BitBuffer](src/main/java/org/dcp/entities/bit/BitBuffer.java)                | X                            |
-| BitStreamSerializable    | ✅          | [BitStreamSerializable](src/main/java/org/dcp/entities/bit/BitStreamSerializable.java)    | X                            |
+| Bit                      | ✅          | [Bit](src/main/java/org/dcp/entities/bit/Bit.java)                      | X |
+| BitBuffer                | ✅          | [BitBuffer](src/main/java/org/dcp/entities/bit/BitBuffer.java)                | X |
+| BitStreamSerializable    | ✅          | [BitStreamSerializable](src/main/java/org/dcp/entities/bit/BitStreamSerializable.java)    | X |
 
 ### Primitives & Variable Length Code Primitives
 
 | Primitive            | Implemented | Filename                                                        | Example (if not implemented) |
 |--------------------:|:-----------:|---------------------------------------------------------------------|:-----------------------------|
-| Integer              | ✅          | [Integer](src/main/java/org/dcp/entities/primitives/Integer.java)               | X                            |
-| Unsigned Integer     | ✅          | [UnsignedInteger](src/main/java/org/dcp/entities/primitives/UnsignedInteger.java)       | X                            |
-| Decimal              | ✅          | [Decimal](src/main/java/org/dcp/entities/primitives/Decimal.java)               | X                            |
-| VarUnsignedInteger   | ✅          | [VarUnsignedInteger](src/main/java/org/dcp/entities/primitives/VarUnsignedInteger.java)    | X                            |
-| UnaryInteger         | ✅          | [UnaryInteger](src/main/java/org/dcp/entities/primitives/UnaryInteger.java)          | X                            |
-| Elias Coded Integer (Gamma, Delta, Omega) | ❌ | X | [Example](https://github.com/naoya/perl-integer-elias), [Example](https://github.com/danaj/BitStream/blob/master/lib/Data/BitStream/Code/Omega.pm) |
-| Even Rodeh Coded Integer | ❌ | X | [Example](https://github.com/danaj/BitStream/blob/master/lib/Data/BitStream/Code/EvenRodeh.pm) |
-| Taboo Coded Integer | ❌ | X | [Example](https://github.com/danaj/BitStream/blob/master/lib/Data/BitStream/Code/Taboo.pm) |
-| Levenstein Coded Integer | ❌ | X | [Example](https://github.com/danaj/BitStream/blob/master/lib/Data/BitStream/Code/Levenstein.pm) |
-| Comma Coded Integer | ❌ | X | [Example](https://github.com/danaj/BitStream/blob/master/lib/Data/BitStream/Code/Comma.pm) |
-| Escape Coded Integer | ❌ | X | [Example](https://github.com/danaj/BitStream/blob/master/lib/Data/BitStream/Code/Escape.pm) |
-| Golomb Coded Integer | ❌ | X | [Example](https://github.com/danaj/BitStream/blob/master/lib/Data/BitStream/Code/Golomb.pm) |
-| Gamma Golomb Coded Integer | ❌ | X | [Example](https://github.com/danaj/BitStream/blob/master/lib/Data/BitStream/Code/GammaGolomb.pm) |
-| Exponential Golomb Coded Integer | ❌ | X | [Example](https://github.com/danaj/BitStream/blob/master/lib/Data/BitStream/Code/ExponentialGolomb.pm) |
-| Rice Coded Integer | ❌ | X | [Example](https://github.com/danaj/BitStream/blob/master/lib/Data/BitStream/Code/Rice.pm) |
-| Adaptive Rice Coded Integer | ❌ | X | [Example](https://github.com/danaj/BitStream/blob/master/lib/Data/BitStream/Code/ARice.pm) |
-| Fibonacci Coded Integer | ❌ | X | [Example](https://github.com/danaj/BitStream/blob/master/lib/Data/BitStream/Code/Fibonacci.pm) |
-| Boldi Vigna Zeta Coded Integer | ❌ | X | [Example](https://github.com/danaj/BitStream/blob/master/lib/Data/BitStream/Code/BoldiVigna.pm) |
+| Integer              | ✅          | [Integer](src/main/java/org/dcp/entities/primitives/Integer.java)               | X |
+| Unsigned Integer     | ✅          | [UnsignedInteger](src/main/java/org/dcp/entities/primitives/UnsignedInteger.java)       | X |
+| Decimal              | ✅          | [Decimal](src/main/java/org/dcp/entities/primitives/Decimal.java)               | X |
+| VarUnsignedInteger   | ✅          | [VarUnsignedInteger](src/main/java/org/dcp/entities/primitives/VarUnsignedInteger.java)    | X |
+| UnaryInteger         | ✅          | [UnaryInteger](src/main/java/org/dcp/entities/primitives/UnaryInteger.java)          | X |
+| Elias Coded Integer (Gamma, Delta, Omega) | ✅ | [EliasGammaInteger](src/main/java/org/dcp/entities/primitives/EliasGammaInteger.java), [EliasDeltaInteger](src/main/java/org/dcp/entities/primitives/EliasDeltaInteger.java), [EliasOmegaInteger](src/main/java/org/dcp/entities/primitives/EliasOmegaInteger.java) | X |
+| Even Rodeh Coded Integer | ✅ | [EvenRodehInteger](src/main/java/org/dcp/entities/primitives/EvenRodehInteger.java) | X |
+| Taboo Coded Integer | ✅ | [TabooInteger](src/main/java/org/dcp/entities/primitives/TabooInteger.java) | X |
+| Levenstein Coded Integer | ✅ | [LevensteinInteger](src/main/java/org/dcp/entities/primitives/LevensteinInteger.java) | X |
+| Comma Coded Integer | ✅ | [CommaInteger](src/main/java/org/dcp/entities/primitives/CommaInteger.java) | X |
+| Escape Coded Integer | ✅ | [EscapeInteger](src/main/java/org/dcp/entities/primitives/EscapeInteger.java) | X |
+| Golomb Coded Integer | ✅ | [GolombInteger](src/main/java/org/dcp/entities/primitives/GolombInteger.java) | X |
+| Gamma Golomb Coded Integer | ✅ | [GammaGolombInteger](src/main/java/org/dcp/entities/primitives/GammaGolombInteger.java) | X |
+| Exponential Golomb Coded Integer | ✅ | [ExponentialGolombInteger](src/main/java/org/dcp/entities/primitives/ExponentialGolombInteger.java) | X |
+| Rice Coded Integer | ✅ | [RiceInteger](src/main/java/org/dcp/entities/primitives/RiceInteger.java) | X |
+| Adaptive Rice Coded Integer | ✅ | [AdaptiveRiceInteger](src/main/java/org/dcp/entities/primitives/AdaptiveRiceInteger.java) | X |
+| Fibonacci Coded Integer | ✅ | [FibonacciInteger](src/main/java/org/dcp/entities/primitives/FibonacciInteger.java) | X |
+| Boldi Vigna Zeta Coded Integer | ✅ | [BoldiVignaInteger](src/main/java/org/dcp/entities/primitives/BoldiVignaInteger.java) | X |
 
 ### Large Integer Primitives
 
 | Primitive            | Implemented | Filename | Example (if not implemented) |
 |--------------------:|:-----------:|--------------|:-----------------------------|
-| Big Unsigned Integer | ❌          | X            | X                            |
-| Big Integer          | ❌          | X            | X                            |
-| Big Decimal          | ❌          | X            | X                            |
+| Big Unsigned Integer | ✅ | [BigUnsignedInteger](src/main/java/org/dcp/entities/primitives/BigUnsignedInteger.java) | X |
+| Big Integer          | ✅ | [BigInteger](src/main/java/org/dcp/entities/primitives/BigInteger.java) | X |
+| Big Decimal          | ✅ | [BigDecimal](src/main/java/org/dcp/entities/primitives/BigDecimal.java) | X |
 
 ### Array Primitives
 
@@ -78,28 +78,28 @@ This document will provide a list of various primitives and links to their imple
 
 | Feature                          | Implemented |      Filename | Example (if not implemented) |
 |-----------------------------------|:-----------:|--------------|:-----------------------------|
-| Shannon Fano Coding and SerDe     | ❌          | X            | [Example](https://github.com/jigar23/Entropycoding/tree/master/EntropyCoding/src/ShannonFano) |
-| Tunstall Coding and SerDe         | ❌          | X            | X                            |
-| Huffman Tree Coding and SerDe     | ❌          | X            | [Example](https://github.com/jigar23/Entropycoding/tree/master/EntropyCoding/src/Huffman) |
-| Arithmetic Encoding and SerDe     | ❌          | X            | [Example](https://github.com/nayuki/Reference-arithmetic-coding/blob/master/java/src/ArithmeticCoderBase.java) |
-| ANS Encoding and SerDe            | ❌          | X            | [Example](https://github.com/EhomeBurning/Asymmetric-Numeral-Systems/blob/master/main.cpp) |
-| Start-Stop Encoding and SerDe     | ❌          | X            | [Example](https://github.com/danaj/BitStream/blob/master/lib/Data/BitStream/Code/StartStop.pm) |
-| Delta Encoding and SerDe          | ❌          | X            | [Example](https://en.wikipedia.org/wiki/Delta_encoding) |
-| Range Encoding and SerDe          | ❌          | X            | [Example](https://github.com/apronchenkov/RangeCode/blob/master/coder.h) |
-| Roaring Bitmaps and SerDe         | ❌          | X            | [Example](https://github.com/RoaringBitmap/RoaringBitmap) |
+| Shannon Fano Coding and SerDe     | ✅ | [ShannonFanoCodec](src/main/java/org/dcp/entities/codes/ShannonFanoCodec.java) | X |
+| Tunstall Coding and SerDe         | ✅ | [TunstallCodec](src/main/java/org/dcp/entities/codes/TunstallCodec.java) | X |
+| Huffman Tree Coding and SerDe     | ✅ | [HuffmanCodec](src/main/java/org/dcp/entities/codes/HuffmanCodec.java) | X |
+| Arithmetic Encoding and SerDe     | ✅ | [ArithmeticCodec](src/main/java/org/dcp/entities/codes/ArithmeticCodec.java) | X |
+| ANS Encoding and SerDe            | ✅ | [AnsCodec](src/main/java/org/dcp/entities/codes/AnsCodec.java) | X |
+| Start-Stop Encoding and SerDe     | ✅ | [StartStopInteger](src/main/java/org/dcp/entities/primitives/StartStopInteger.java) | X |
+| Delta Encoding and SerDe          | ✅ | [DeltaCodec](src/main/java/org/dcp/entities/codes/DeltaCodec.java) | X |
+| Range Encoding and SerDe          | ✅ | [RangeCodec](src/main/java/org/dcp/entities/codes/RangeCodec.java) | X |
+| Roaring Bitmaps and SerDe         | ✅ | [RoaringBitmap](src/main/java/org/dcp/entities/codes/RoaringBitmap.java) | X |
 
 ### Contextual Encoding
 
 | Feature                          | Implemented |      Filename | Example (if not implemented) |
 |-----------------------------------|:-----------:|--------------|:-----------------------------|
-| CABAC and SerDe                  | ❌          | X            | [Example](https://github.com/jigar23/CABAC) |
-| BWT and SerDe (Regular, SuffixTree)| ❌        | X            | [Example](https://github.com/egonelbre/fm-index/blob/master/src/bwt.py) |
-| ACB and SerDe                    | ❌          | X            | [Example](http://www.stringology.org/DataCompression/acb/index_en.html) |
-| DMC and SerDe                    | ❌          | X            | [Example](https://github.com/sporkmonger/squish/blob/master/src/lib/state.ml) |
-| CTW and SerDe                    | ❌          | X            | [Example](https://github.com/gabeschamberg/context-tree-weighting/blob/master/ctw.py) |
-| PPM and SerDe                    | ❌          | X            | [Example](https://github.com/gosoares/ITI-PPM/blob/master/PpmEncoder.kt) |
-| RLE and SerDe                    | ❌          | X            | [Example](https://github.com/powturbo/TurboRLE) |
-| MTF and SerDe                    | ❌          | X            | [Example](https://github.com/liam60/MTFEncoder/blob/master/WordList.java) |
+| CABAC and SerDe                  | ✅ | [CabacCodec](src/main/java/org/dcp/entities/codes/CabacCodec.java) | X |
+| BWT and SerDe (Regular, SuffixTree)| ✅ | [BurrowsWheelerCodec](src/main/java/org/dcp/entities/codes/BurrowsWheelerCodec.java) (Regular) | X |
+| ACB and SerDe                    | ✅ | [AcbCodec](src/main/java/org/dcp/entities/codes/AcbCodec.java) | X |
+| DMC and SerDe                    | ✅ | [DmcCodec](src/main/java/org/dcp/entities/codes/DmcCodec.java) | X |
+| CTW and SerDe                    | ✅ | [CtwCodec](src/main/java/org/dcp/entities/codes/CtwCodec.java) | X |
+| PPM and SerDe                    | ✅ | [PpmCodec](src/main/java/org/dcp/entities/codes/PpmCodec.java) | X |
+| RLE and SerDe                    | ✅ | [RunLengthCodec](src/main/java/org/dcp/entities/codes/RunLengthCodec.java) | X |
+| MTF and SerDe                    | ✅ | [MoveToFrontCodec](src/main/java/org/dcp/entities/codes/MoveToFrontCodec.java) | X |
 
 ### Dictionary Encoding
 

@@ -44,6 +44,27 @@ public class ChannelBitOutputStreamTest {
   }
 
   @Test
+  public void testFlushPartialByte() {
+    final ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+    final WritableByteChannel channel = Channels.newChannel(outputStream);
+    try (final BitOutputStream bitOutputStream = new ChannelBitOutputStream(channel)) {
+      final BitBuffer bitBuffer = new BitBuffer("0000000");
+      bitOutputStream.writeBits(bitBuffer);
+    }
+    assertEquals(1, outputStream.toByteArray().length);
+    assertEquals((byte) 0b00000000, outputStream.toByteArray()[0]);
+
+    final ByteArrayOutputStream outputStreamSecond = new ByteArrayOutputStream();
+    final WritableByteChannel channelSecond = Channels.newChannel(outputStreamSecond);
+    try (final BitOutputStream bitOutputStream = new ChannelBitOutputStream(channelSecond)) {
+      final BitBuffer bitBuffer = new BitBuffer("1111111");
+      bitOutputStream.writeBits(bitBuffer);
+    }
+    assertEquals(1, outputStreamSecond.toByteArray().length);
+    assertEquals((byte) 0b11111110, outputStreamSecond.toByteArray()[0]);
+  }
+
+  @Test
   public void testCloseFunctionality() {
     final ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
     final WritableByteChannel channel = Channels.newChannel(outputStream);

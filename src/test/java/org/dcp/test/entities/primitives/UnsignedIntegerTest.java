@@ -47,6 +47,18 @@ public class UnsignedIntegerTest {
   }
 
   @Test
+  public void testEqualsFunctionality() {
+    final UnsignedInteger first = new UnsignedInteger(11, 4);
+    final UnsignedInteger sameValue = new UnsignedInteger(11, 4);
+    final UnsignedInteger otherValue = new UnsignedInteger(12, 4);
+    assertEquals(first, sameValue);
+    assertEquals(first, java.lang.Integer.valueOf(11));
+    assertEquals(first, java.lang.Long.valueOf(11L));
+    assertEquals(false, first.equals(otherValue));
+    assertEquals(false, first.equals(null));
+  }
+
+  @Test
   public void testReadFunctionality() {
     assertEquals(new UnsignedInteger(4).readFrom(new MockBitInputStream("1011")).value(), 11);
     assertEquals(new UnsignedInteger(3).readFrom(new MockBitInputStream("011")).value(), 3);

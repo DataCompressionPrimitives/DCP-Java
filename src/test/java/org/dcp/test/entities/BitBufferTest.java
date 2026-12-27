@@ -10,6 +10,7 @@ package org.dcp.test.entities;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.fail;
 
 import java.math.BigInteger;
 import org.dcp.entities.bit.Bit;
@@ -34,6 +35,43 @@ public class BitBufferTest {
       bitBuffer.setBit(bitIter, Bit.TRUE);
     }
     assertEquals(bitBuffer.toString(), "11111111110000000000");
+  }
+
+  @Test
+  public void testSetAndClear() {
+    final BitBuffer bitBuffer = new BitBuffer(8);
+    for (int bitIter = 0; bitIter < 8; ++bitIter) {
+      bitBuffer.setBit(bitIter, Bit.TRUE);
+    }
+    assertEquals(bitBuffer.toString(), "11111111");
+    bitBuffer.setBit(3, Bit.FALSE);
+    bitBuffer.setBit(7, Bit.FALSE);
+    assertEquals(bitBuffer.toString(), "11101110");
+    bitBuffer.setBit(0, Bit.FALSE);
+    assertEquals(bitBuffer.toString(), "01101110");
+  }
+
+  @Test
+  public void testOutOfBounds() {
+    final BitBuffer bitBuffer = new BitBuffer(8);
+    try {
+      bitBuffer.getBit(-1);
+      fail("Should throw IndexOutOfBoundsException for negative index");
+    } catch (IndexOutOfBoundsException expected) {
+      // Good
+    }
+    try {
+      bitBuffer.setBit(-1, Bit.TRUE);
+      fail("Should throw IndexOutOfBoundsException for negative index");
+    } catch (IndexOutOfBoundsException expected) {
+      // Good
+    }
+    try {
+      bitBuffer.getBit(8);
+      fail("Should throw IndexOutOfBoundsException for out of range index");
+    } catch (IndexOutOfBoundsException expected) {
+      // Good
+    }
   }
 
   @Test

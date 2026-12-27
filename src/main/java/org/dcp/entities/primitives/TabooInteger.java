@@ -14,6 +14,13 @@ import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
 import org.dcp.util.EntropyUtil;
 
+/**
+ * Block Taboo coded unsigned integer.
+ *
+ * <p>The taboo pattern is an {@code n}-bit chunk that terminates a code and never appears as a
+ * digit. Digits are encoded in base {@code 2^n - 1}, skipping the taboo chunk value. Zero is
+ * encoded as just the taboo pattern. For a 1-bit taboo pattern, encoding reduces to unary coding.
+ */
 public class TabooInteger implements BitStreamSerializable<TabooInteger> {
   private final long integralValue;
   private final UnsignedInteger tabooPattern;
@@ -26,8 +33,10 @@ public class TabooInteger implements BitStreamSerializable<TabooInteger> {
     if (tabooPattern == null) {
       throw new IllegalArgumentException("Taboo pattern must not be null.");
     }
-    if (tabooPattern.value() == integralValue) {
-      throw new IllegalArgumentException("Taboo pattern must not be the same as the value.");
+    if (tabooPattern.getSizeInBits() < 1) {
+      throw new IllegalArgumentException(
+          String.format(
+              "Taboo pattern must have at least one bit. Size: %d", tabooPattern.getSizeInBits()));
     }
     this.integralValue = integralValue;
     this.tabooPattern = tabooPattern;
@@ -49,61 +58,129 @@ public class TabooInteger implements BitStreamSerializable<TabooInteger> {
     return tabooPattern;
   }
 
+  private long baseValue() {
+    return (1L << tabooPattern.getSizeInBits()) - 1;
+  }
+
+  /**
+   * Computes the smallest number of base-{@code base} digits that can hold {@code integralValue}
+   * using the block taboo numbering (offset by sum of base powers).
+   */
+  private int numberOfDigits() {
+    if (integralValue == 0) {
+      return 0;
+    }
+    final long base = baseValue();
+    long baseVal = 1; // sum_{i=0}^{0} base^i
+    long nextPow = base; // base^1
+    int digits = 1;
+    while (true) {
+      if (nextPow > Long.MAX_VALUE - baseVal || integralValue < baseVal + nextPow) {
+        break;
+      }
+      baseVal = Math.addExact(baseVal, nextPow);
+      digits++;
+      if (nextPow > Long.MAX_VALUE / base) {
+        break;
+      }
+      nextPow = Math.multiplyExact(nextPow, base);
+    }
+    return digits;
+  }
+
   public long getSizeInBits() {
     final int n = tabooPattern.getSizeInBits();
-    final long base = EntropyUtil.findMaximumValueRepresentible(n); // 2^n - 1
     if (integralValue == 0) {
-      return n; // Only the taboo pattern
+      return n;
     }
-    int digits = EntropyUtil.findSizeOfDigitsToHold(integralValue, base);
-    return (digits) * n + n;
+    if (n == 1) {
+      return Math.addExact(integralValue, 1);
+    }
+    final int digits = numberOfDigits();
+    return (long) Math.multiplyExact(digits + 1, n);
   }
 
   @Override
   public TabooInteger readFrom(final BitInputStream bitInputStream) {
     final int n = tabooPattern.getSizeInBits();
     final long taboo = tabooPattern.value();
-    long value = 0;
-    int digits = 0;
-    while (true) {
-      long chunk = 0;
-      for (int i = 0; i < n; i++) {
-        chunk = (chunk << 1) | (bitInputStream.readBit().value() ? 1 : 0);
+    if (n == 1) {
+      long count = 0;
+      while (bitInputStream.readBit().intValue() != taboo) {
+        count = Math.addExact(count, 1);
       }
+      return new TabooInteger(count, tabooPattern);
+    }
+
+    final long base = baseValue();
+    long value = 0;
+    long baseVal = 0;
+    long power = 1;
+    while (true) {
+      final long chunk = new UnsignedInteger(n).readFrom(bitInputStream).value();
       if (chunk == taboo) {
-        if (digits == 0) {
-          return new TabooInteger(0, tabooPattern);
-        }
         break;
-      } else {
-        value = value * (taboo) + chunk;
-        digits++;
+      }
+      final long digit = (chunk > taboo) ? chunk - 1 : chunk;
+      try {
+        value = Math.addExact(Math.multiplyExact(value, base), digit);
+        baseVal = Math.addExact(baseVal, power);
+      } catch (ArithmeticException arithmeticException) {
+        throw new IllegalArgumentException("Value too large to decode.", arithmeticException);
+      }
+      try {
+        power = Math.multiplyExact(power, base);
+      } catch (ArithmeticException arithmeticException) {
+        power = Long.MAX_VALUE;
       }
     }
-    return new TabooInteger(value, tabooPattern);
+    try {
+      return new TabooInteger(Math.addExact(value, baseVal), tabooPattern);
+    } catch (ArithmeticException arithmeticException) {
+      throw new IllegalArgumentException("Value too large to decode.", arithmeticException);
+    }
   }
 
   @Override
   public void writeTo(final BitOutputStream bitOutputStream) {
     final int n = tabooPattern.getSizeInBits();
     final long taboo = tabooPattern.value();
+    if (n == 1) {
+      final boolean forbiddenBit = (taboo == 1);
+      for (long i = 0; i < integralValue; i++) {
+        bitOutputStream.writeBit(Bit.valueOf(!forbiddenBit));
+      }
+      bitOutputStream.writeBit(Bit.valueOf(forbiddenBit));
+      return;
+    }
     if (integralValue == 0) {
       tabooPattern.writeTo(bitOutputStream);
       return;
     }
-    // encode value in base-(2^n-1)
-    long v = integralValue;
-    java.util.ArrayList<java.lang.Integer> digits = new java.util.ArrayList<>();
-    while (v > 0) {
-      digits.add(0, java.lang.Integer.valueOf((int) (v % taboo)));
-      v /= taboo;
-    }
-    // output each digit as n bits
-    for (int idx = 0; idx < digits.size(); idx++) {
-      int d = ((java.lang.Integer) digits.get(idx)).intValue();
-      for (int i = n - 1; i >= 0; i--) {
-        bitOutputStream.writeBit(((d >> i) & 1) == 1 ? Bit.TRUE : Bit.FALSE);
+
+    final long base = baseValue();
+    final int digits = numberOfDigits();
+    long baseVal = 1;
+    long nextPow = base;
+    for (int i = 1; i < digits; i++) {
+      baseVal += nextPow;
+      if (i + 1 < digits) {
+        nextPow *= base;
       }
+    }
+
+    long remaining = integralValue - baseVal;
+    final long[] digitValues = new long[digits];
+    for (int i = 0; i < digits; i++) {
+      digitValues[i] = remaining % base;
+      remaining /= base;
+    }
+    for (int i = digits - 1; i >= 0; i--) {
+      long code = digitValues[i];
+      if (code >= taboo) {
+        code++;
+      }
+      new UnsignedInteger(code, n).writeTo(bitOutputStream);
     }
     tabooPattern.writeTo(bitOutputStream);
   }

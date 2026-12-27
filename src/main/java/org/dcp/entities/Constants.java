@@ -17,5 +17,5 @@ public interface Constants {
   public static final int BITS_IN_A_INTEGER = BYTES_IN_A_INTEGER * BITS_IN_A_BYTE;
 
   public static final int BYTES_IN_A_BUFFER = 4096;
-  public static final int BITS_IN_A_BUFFER = BYTES_IN_A_INTEGER * BYTES_IN_A_BUFFER;
+  public static final int BITS_IN_A_BUFFER = BITS_IN_A_BYTE * BYTES_IN_A_BUFFER;
 }

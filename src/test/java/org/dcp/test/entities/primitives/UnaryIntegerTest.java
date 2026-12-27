@@ -37,6 +37,18 @@ public class UnaryIntegerTest {
   }
 
   @Test
+  public void testEqualsFunctionality() {
+    final UnaryInteger first = new UnaryInteger(4);
+    final UnaryInteger sameValue = new UnaryInteger(4);
+    final UnaryInteger otherValue = new UnaryInteger(5);
+    assertEquals(first, sameValue);
+    assertEquals(first, java.lang.Integer.valueOf(4));
+    assertEquals(first, java.lang.Long.valueOf(4L));
+    assertEquals(false, first.equals(otherValue));
+    assertEquals(false, first.equals(null));
+  }
+
+  @Test
   public void testReadFunctionality() {
     // Unary encoding: n times '1', then a '0'. For 3: "1110"
     final BitInputStream in1 = new MockBitInputStream("11110"); // 4 ones, value=4

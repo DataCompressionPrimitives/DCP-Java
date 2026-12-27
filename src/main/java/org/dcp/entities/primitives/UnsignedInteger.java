@@ -98,7 +98,7 @@ public class UnsignedInteger implements BitStreamSerializable<UnsignedInteger>, 
     if (other == null) return false;
 
     if (other instanceof UnsignedInteger) {
-      return ((Integer) other).value() == this.value();
+      return ((UnsignedInteger) other).value() == this.value();
     } else if (other instanceof java.lang.Integer) {
       return this.value() == ((java.lang.Integer) other).intValue();
     } else if (other instanceof java.lang.Long) {
