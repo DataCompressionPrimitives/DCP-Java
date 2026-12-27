@@ -9,13 +9,11 @@
 package org.dcp.entities.symbol;
 
 import org.dcp.entities.bit.BitStreamCodec;
+import org.dcp.entities.bit.BitStreamCodecSupport;
 import org.dcp.entities.primitives.EliasGammaInteger;
 import org.dcp.entities.primitives.UnsignedInteger;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
-import org.dcp.io.impl.ByteArrayBitInputStream;
-import org.dcp.io.impl.ByteArrayBitOutputStream;
-import org.dcp.util.BitUtil;
 
 /**
  * Prefix-free variable-length codec for byte strings using varicode-style concatenated prefix
@@ -61,40 +59,10 @@ public final class VaricodeCodec implements BitStreamCodec<Integer> {
   }
 
   public static byte[] encode(final byte[] input) {
-    if (input == null) {
-      throw new IllegalArgumentException("Input must not be null.");
-    }
-    final ByteArrayBitOutputStream bitOutputStream = new ByteArrayBitOutputStream();
-    BitUtil.writeUnsignedLong(bitOutputStream, input.length, 32);
-    for (final byte inputByte : input) {
-      new EliasGammaInteger(inputByte & 0xFF).writeTo(bitOutputStream);
-    }
-    bitOutputStream.flushBits();
-    return bitOutputStream.toByteArray();
+    return BitStreamCodecSupport.encodeWithLengthHeader(new VaricodeCodec(), input);
   }
 
   public static byte[] decode(final byte[] encoded) {
-    if (encoded == null) {
-      throw new IllegalArgumentException("Encoded data must not be null.");
-    }
-    if (encoded.length < 4) {
-      throw new IllegalArgumentException("Encoded data is too short.");
-    }
-    final BitInputStream bitInputStream = new ByteArrayBitInputStream(encoded);
-    final long length = BitUtil.readUnsignedLong(bitInputStream, 32);
-    if (length < 0 || length > Integer.MAX_VALUE) {
-      throw new IllegalArgumentException(
-          String.format("Encoded length out of range. Length: %d", length));
-    }
-    final byte[] output = new byte[(int) length];
-    for (int index = 0; index < output.length; index++) {
-      final long value = new EliasGammaInteger().readFrom(bitInputStream).value();
-      if (value < 0 || value > 255) {
-        throw new IllegalArgumentException(
-            String.format("Varicode symbol out of range: %d", value));
-      }
-      output[index] = (byte) value;
-    }
-    return output;
+    return BitStreamCodecSupport.decodeWithLengthHeader(new VaricodeCodec(), encoded);
   }
 }

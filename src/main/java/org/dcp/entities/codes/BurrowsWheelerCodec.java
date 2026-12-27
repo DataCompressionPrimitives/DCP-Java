@@ -16,8 +16,6 @@ import org.dcp.entities.bit.BitStreamCodecSupport;
 import org.dcp.entities.primitives.UnsignedInteger;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
-import org.dcp.io.impl.ByteArrayBitInputStream;
-import org.dcp.io.impl.ByteArrayBitOutputStream;
 
 /** Burrows-Wheeler Transform (regular cyclic rotations) and inverse, with binary serialization. */
 public final class BurrowsWheelerCodec implements BitStreamCodec<Integer> {
@@ -122,43 +120,11 @@ public final class BurrowsWheelerCodec implements BitStreamCodec<Integer> {
   }
 
   public static byte[] encode(final byte[] input) {
-    if (input == null) {
-      throw new IllegalArgumentException("Input must not be null.");
-    }
-    final ByteArrayBitOutputStream bitOutputStream = new ByteArrayBitOutputStream();
-    new UnsignedInteger(input.length, BITS_IN_AN_INT).writeTo(bitOutputStream);
-    if (input.length > 0) {
-      final Result result = forward(input);
-      new UnsignedInteger(result.primaryIndex, BITS_IN_AN_INT).writeTo(bitOutputStream);
-      BitStreamCodecSupport.writeBytes(bitOutputStream, result.lastColumn);
-    }
-    return bitOutputStream.toByteArray();
+    return BitStreamCodecSupport.encodeWithLengthHeader(new BurrowsWheelerCodec(), input);
   }
 
   public static byte[] decode(final byte[] encoded) {
-    if (encoded == null) {
-      throw new IllegalArgumentException("Encoded data must not be null.");
-    }
-    if (encoded.length < 4) {
-      throw new IllegalArgumentException("Encoded data is too short.");
-    }
-    final BitInputStream bitInputStream = new ByteArrayBitInputStream(encoded);
-    final long length = new UnsignedInteger(BITS_IN_AN_INT).readFrom(bitInputStream).value();
-    if (length < 0 || length > Integer.MAX_VALUE) {
-      throw new IllegalArgumentException(
-          String.format("Encoded length out of range. Length: %d", length));
-    }
-    if (length == 0) {
-      return new byte[0];
-    }
-    if (encoded.length != 8 + length) {
-      throw new IllegalArgumentException(
-          String.format(
-              "Encoded BWT size mismatch. Expected: %d Actual: %d", 8 + length, encoded.length));
-    }
-    final long primaryIndex = new UnsignedInteger(BITS_IN_AN_INT).readFrom(bitInputStream).value();
-    final byte[] lastColumn = BitStreamCodecSupport.readBytes(bitInputStream, (int) length);
-    return inverse(lastColumn, (int) primaryIndex);
+    return BitStreamCodecSupport.decodeWithLengthHeader(new BurrowsWheelerCodec(), encoded);
   }
 
   private static int[] sortedRotationStarts(final byte[] input) {
