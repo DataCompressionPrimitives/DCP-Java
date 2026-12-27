@@ -6,22 +6,6 @@
  *
  * <p>http://www.apache.org/licenses/LICENSE-2.0
  */
-/**
- * Copyright 2019-Present DataCompressionPrimitives.
- *
- * <p>Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file
- * except in compliance with the License. You may obtain a copy of the License at
- *
- * <p>http://www.apache.org/licenses/LICENSE-2.0
- */
-/**
- * Copyright 2019-Present DataCompressionPrimitives.
- *
- * <p>Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file
- * except in compliance with the License. You may obtain a copy of the License at
- *
- * <p>http://www.apache.org/licenses/LICENSE-2.0
- */
 package org.dcp.test.entities;
 
 import static org.junit.Assert.assertArrayEquals;
@@ -31,6 +15,8 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.nio.channels.Channels;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.List;
 import org.dcp.entities.bit.BitStreamCodec;
 import org.dcp.entities.codes.AcbCodec;
 import org.dcp.entities.codes.AnsCodec;
@@ -121,31 +107,30 @@ public class StreamingCodecTest {
   public void testAllBlockCodecsStreaming() {
     final byte[] input =
         "Stream all codecs with hints and shared primitives. ".getBytes(StandardCharsets.UTF_8);
-    final BitStreamCodec<Integer>[] codecs =
-        new BitStreamCodec[] {
-          new AcbCodec(),
-          new AnsCodec(),
-          new ArithmeticCodec(),
-          new BpeCodec(),
-          new BrotliCodec(),
-          new BurrowsWheelerCodec(),
-          new CabacCodec(),
-          new CtwCodec(),
-          new DmcCodec(),
-          new HuffmanCodec(),
-          new LzCodec(),
-          new MoveToFrontCodec(),
-          new NgramCodec(),
-          new PpmCodec(),
-          new RangeCodec(),
-          new RunLengthCodec(),
-          new ShannonFanoCodec(),
-          new SnappyCodec(),
-          new TunstallCodec(),
-          new ZstandardCodec(),
-          new SmazCodec(),
-          new VariableNameCodec()
-        };
+    final List<BitStreamCodec<Integer>> codecs =
+        Arrays.asList(
+            new AcbCodec(),
+            new AnsCodec(),
+            new ArithmeticCodec(),
+            new BpeCodec(),
+            new BrotliCodec(),
+            new BurrowsWheelerCodec(),
+            new CabacCodec(),
+            new CtwCodec(),
+            new DmcCodec(),
+            new HuffmanCodec(),
+            new LzCodec(),
+            new MoveToFrontCodec(),
+            new NgramCodec(),
+            new PpmCodec(),
+            new RangeCodec(),
+            new RunLengthCodec(),
+            new ShannonFanoCodec(),
+            new SnappyCodec(),
+            new TunstallCodec(),
+            new ZstandardCodec(),
+            new SmazCodec(),
+            new VariableNameCodec());
     for (final BitStreamCodec<Integer> codec : codecs) {
       final byte[] encoded = encodeStream(codec, input);
       assertArrayEquals(

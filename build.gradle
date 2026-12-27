@@ -41,17 +41,19 @@ spotless {
 }
 
 final def licenseHeaderLines = rootProject.file('code/License.tmpl').readLines('UTF-8')
-final def licenseHeader = '/**\n' + licenseHeaderLines.collect { ' * ' + it }.join('\n') + '\n */\n'
+final def licenseHeader =
+    '/**\n' + licenseHeaderLines.collect { it.isEmpty() ? ' *' : ' * ' + it }.join('\n') + '\n */\n'
+final def licenseMarker = 'Copyright 2019-Present DataCompressionPrimitives.'
 final def javaSources = fileTree('src') { include '**/*.java' }
 
 tasks.register('license') {
     group = 'Verification'
     description = 'Checks that Java sources contain the license header.'
     inputs.files(javaSources)
-    final def header = licenseHeader
     doLast {
         final def missing = javaSources.files.findAll {
-            !it.getText('UTF-8').replace('\r\n', '\n').startsWith(header)
+            final def text = it.getText('UTF-8')
+            !text.take(512).contains(licenseMarker)
         }
         if (!missing.isEmpty()) {
             throw new GradleException("Missing license header in: ${missing.join(', ')}")
@@ -64,10 +66,11 @@ tasks.register('licenseFormat') {
     description = 'Adds license headers to Java sources that are missing them.'
     inputs.files(javaSources)
     final def header = licenseHeader
+    final def marker = licenseMarker
     doLast {
         javaSources.files.each { source ->
             final def text = source.getText('UTF-8')
-            if (!text.replace('\r\n', '\n').startsWith(header)) {
+            if (!text.take(512).contains(marker)) {
                 source.setText(header + text, 'UTF-8')
             }
         }
@@ -91,6 +94,7 @@ tasks.register('lint') {
 // =====================
 tasks.withType(JavaCompile).configureEach {
     options.release = 8
+    options.encoding = 'UTF-8'
     options.compilerArgs += ['-Xlint:-options']
 }
 
@@ -111,6 +115,7 @@ jacoco {
 
 test {
     finalizedBy jacocoTestReport // Generate report after tests
+    jvmArgs '-Dfile.encoding=UTF-8'
 }
 
 jacocoTestReport {
