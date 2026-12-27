@@ -55,15 +55,11 @@ public final class BitStreamCodecSupport {
       throw new IllegalArgumentException(String.format("Negative byte count: %d", count));
     }
     final byte[] bytes = new byte[count];
-    for (int index = 0; index < count; index++) {
-      bytes[index] = (byte) readUnsigned(bitInputStream, 8);
-    }
+    bitInputStream.readBytes(bytes, 0, count);
     return bytes;
   }
 
   public static void writeBytes(final BitOutputStream bitOutputStream, final byte[] bytes) {
-    for (final byte value : bytes) {
-      writeUnsigned(bitOutputStream, value & 0xFF, 8);
-    }
+    bitOutputStream.writeBytes(bytes, 0, bytes.length);
   }
 }

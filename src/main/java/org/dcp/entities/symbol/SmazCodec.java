@@ -8,14 +8,22 @@
  */
 package org.dcp.entities.symbol;
 
+import static org.dcp.entities.Constants.BITS_IN_A_BYTE;
+
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.nio.channels.Channels;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import org.dcp.entities.bit.BitStreamCodec;
+import org.dcp.entities.bit.BitStreamCodecSupport;
 import org.dcp.entities.bit.ByteArrayCodecAdapter;
+import org.dcp.entities.primitives.UnsignedInteger;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
+import org.dcp.io.impl.ChannelBitInputStream;
+import org.dcp.io.impl.ChannelBitOutputStream;
 
 /**
  * Smaz-style dictionary codec for short text strings.
@@ -124,6 +132,7 @@ public final class SmazCodec implements BitStreamCodec<Integer> {
       throw new IllegalArgumentException("Input must not be null.");
     }
     final ByteArrayOutputStream output = new ByteArrayOutputStream();
+    final BitOutputStream bitOutputStream = new ChannelBitOutputStream(Channels.newChannel(output));
     int position = 0;
     while (position < input.length) {
       int bestCode = -1;
@@ -136,7 +145,7 @@ public final class SmazCodec implements BitStreamCodec<Integer> {
         }
       }
       if (bestCode >= 0) {
-        output.write(bestCode);
+        new UnsignedInteger(bestCode, BITS_IN_A_BYTE).writeTo(bitOutputStream);
         position += bestLength;
       } else {
         final int runStart = position;
@@ -157,11 +166,13 @@ public final class SmazCodec implements BitStreamCodec<Integer> {
           runLength = 1;
           position++;
         }
-        output.write(LITERAL_ESCAPE);
-        output.write(runLength);
-        output.write(input, runStart, runLength);
+        new UnsignedInteger(LITERAL_ESCAPE, BITS_IN_A_BYTE).writeTo(bitOutputStream);
+        new UnsignedInteger(runLength, BITS_IN_A_BYTE).writeTo(bitOutputStream);
+        BitStreamCodecSupport.writeBytes(
+            bitOutputStream, java.util.Arrays.copyOfRange(input, runStart, runStart + runLength));
       }
     }
+    bitOutputStream.flushBits();
     return output.toByteArray();
   }
 
@@ -177,26 +188,33 @@ public final class SmazCodec implements BitStreamCodec<Integer> {
     if (encoded == null) {
       throw new IllegalArgumentException("Encoded data must not be null.");
     }
+    final BitInputStream bitInputStream =
+        new ChannelBitInputStream(Channels.newChannel(new ByteArrayInputStream(encoded)));
     final ByteArrayOutputStream output = new ByteArrayOutputStream();
-    int position = 0;
-    while (position < encoded.length) {
-      final int code = encoded[position++] & 0xFF;
-      if (code < DICTIONARY.length) {
-        final byte[] entry = DICTIONARY[code];
-        output.write(entry, 0, entry.length);
-      } else if (code == LITERAL_ESCAPE) {
-        if (position >= encoded.length) {
-          throw new IllegalArgumentException("Smaz literal length missing.");
+    try {
+      while (true) {
+        final int code;
+        try {
+          code = (int) new UnsignedInteger(BITS_IN_A_BYTE).readFrom(bitInputStream).value();
+        } catch (RuntimeException endOfStream) {
+          break;
         }
-        final int length = encoded[position++] & 0xFF;
-        if (position + length > encoded.length) {
-          throw new IllegalArgumentException("Smaz literal data truncated.");
+        if (code < DICTIONARY.length) {
+          final byte[] entry = DICTIONARY[code];
+          output.write(entry, 0, entry.length);
+        } else if (code == LITERAL_ESCAPE) {
+          final int length =
+              (int) new UnsignedInteger(BITS_IN_A_BYTE).readFrom(bitInputStream).value();
+          final byte[] literal = BitStreamCodecSupport.readBytes(bitInputStream, length);
+          output.write(literal, 0, literal.length);
+        } else {
+          throw new IllegalArgumentException(String.format("Unknown Smaz code: %d", code));
         }
-        output.write(encoded, position, length);
-        position += length;
-      } else {
-        throw new IllegalArgumentException(String.format("Unknown Smaz code: %d", code));
       }
+    } catch (IllegalArgumentException exception) {
+      throw exception;
+    } catch (RuntimeException exception) {
+      throw new IllegalArgumentException("Smaz data truncated.", exception);
     }
     return output.toByteArray();
   }

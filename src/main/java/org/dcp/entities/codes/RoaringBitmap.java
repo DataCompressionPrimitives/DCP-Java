@@ -8,13 +8,25 @@
  */
 package org.dcp.entities.codes;
 
+import static org.dcp.entities.Constants.BITS_IN_AN_INT;
+import static org.dcp.entities.Constants.BITS_IN_A_SHORT;
+
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.math.BigInteger;
+import java.nio.channels.Channels;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import org.dcp.entities.primitives.BigUnsignedInteger;
+import org.dcp.entities.primitives.UnsignedInteger;
+import org.dcp.io.BitInputStream;
+import org.dcp.io.BitOutputStream;
+import org.dcp.io.impl.ChannelBitInputStream;
+import org.dcp.io.impl.ChannelBitOutputStream;
 
 /**
  * Simple Roaring Bitmap over unsigned 32-bit integers.
@@ -26,8 +38,6 @@ import java.util.TreeMap;
 public class RoaringBitmap implements Iterable<Integer> {
 
   private static final int ARRAY_CONTAINER_THRESHOLD = 4096;
-  private static final int CONTAINER_TYPE_ARRAY = 0;
-  private static final int CONTAINER_TYPE_BITMAP = 1;
 
   private final TreeMap<Integer, Container> containers = new TreeMap<>();
 
@@ -144,29 +154,34 @@ public class RoaringBitmap implements Iterable<Integer> {
 
   public byte[] encode() {
     final ByteArrayOutputStream output = new ByteArrayOutputStream();
-    writeInt32(output, containers.size());
+    final BitOutputStream bitOutputStream = new ChannelBitOutputStream(Channels.newChannel(output));
+    new UnsignedInteger(containers.size(), BITS_IN_AN_INT).writeTo(bitOutputStream);
     for (final Map.Entry<Integer, Container> entry : containers.entrySet()) {
       final Container container = entry.getValue();
-      output.write((entry.getKey() >>> 8) & 0xFF);
-      output.write(entry.getKey() & 0xFF);
+      new UnsignedInteger(entry.getKey(), BITS_IN_A_SHORT).writeTo(bitOutputStream);
       if (container instanceof BitmapContainer) {
-        output.write(CONTAINER_TYPE_BITMAP);
-        writeInt32(output, (int) container.cardinality());
+        new org.dcp.entities.primitives.Boolean(true).writeTo(bitOutputStream);
+        new UnsignedInteger(container.cardinality(), BITS_IN_AN_INT).writeTo(bitOutputStream);
         final long[] words = ((BitmapContainer) container).words;
         for (final long word : words) {
-          writeInt64(output, word);
+          new BigUnsignedInteger(unsignedBigInteger(word), 64).writeTo(bitOutputStream);
         }
       } else {
-        output.write(CONTAINER_TYPE_ARRAY);
+        new org.dcp.entities.primitives.Boolean(false).writeTo(bitOutputStream);
         final int[] values = container.toArray();
-        writeInt32(output, values.length);
+        new UnsignedInteger(values.length, BITS_IN_AN_INT).writeTo(bitOutputStream);
         for (final int value : values) {
-          output.write((value >>> 8) & 0xFF);
-          output.write(value & 0xFF);
+          new UnsignedInteger(value, BITS_IN_A_SHORT).writeTo(bitOutputStream);
         }
       }
     }
+    bitOutputStream.flushBits();
     return output.toByteArray();
+  }
+
+  private static BigInteger unsignedBigInteger(final long word) {
+    final BigInteger value = BigInteger.valueOf(word);
+    return word < 0 ? value.add(BigInteger.ONE.shiftLeft(64)) : value;
   }
 
   public static RoaringBitmap decode(final byte[] encoded) {
@@ -176,68 +191,62 @@ public class RoaringBitmap implements Iterable<Integer> {
     if (encoded.length < 4) {
       throw new IllegalArgumentException("Encoded data is too short.");
     }
-    final int[] position = {0};
-    final long containerCount = readUnsignedInt32(encoded, position);
-    if (containerCount < 0 || containerCount > 65536) {
-      throw new IllegalArgumentException(
-          String.format("Container count out of range. Count: %d", containerCount));
-    }
-    final RoaringBitmap bitmap = new RoaringBitmap();
-    for (int containerIter = 0; containerIter < containerCount; containerIter++) {
-      if (position[0] + 2 > encoded.length) {
-        throw new IllegalArgumentException("Encoded data truncated in container key.");
-      }
-      final int key = ((encoded[position[0]++] & 0xFF) << 8) | (encoded[position[0]++] & 0xFF);
-      if (position[0] >= encoded.length) {
-        throw new IllegalArgumentException("Encoded data truncated in container type.");
-      }
-      final int containerType = encoded[position[0]++] & 0xFF;
-      if (containerType == CONTAINER_TYPE_ARRAY) {
-        final long cardinality = readUnsignedInt32(encoded, position);
-        if (cardinality < 0 || cardinality > ARRAY_CONTAINER_THRESHOLD) {
-          throw new IllegalArgumentException(
-              String.format("Array container cardinality out of range. %d", cardinality));
-        }
-        int[] values = new int[(int) cardinality];
-        for (int index = 0; index < values.length; index++) {
-          if (position[0] + 2 > encoded.length) {
-            throw new IllegalArgumentException("Encoded data truncated in array container.");
-          }
-          values[index] = ((encoded[position[0]++] & 0xFF) << 8) | (encoded[position[0]++] & 0xFF);
-        }
-        final ArrayContainer arrayContainer = new ArrayContainer();
-        for (int index = 0; index < values.length; index++) {
-          final Container updated = arrayContainer.add(values[index]);
-          if (updated instanceof BitmapContainer) {
-            arrayContainer.replaceWith((BitmapContainer) updated);
-          }
-        }
-        if (!arrayContainer.isEmpty()) {
-          bitmap.containers.put(key, arrayContainer.optimize());
-        }
-      } else if (containerType == CONTAINER_TYPE_BITMAP) {
-        final long cardinality = readUnsignedInt32(encoded, position);
-        if (cardinality < 0 || cardinality > 65536) {
-          throw new IllegalArgumentException(
-              String.format("Bitmap container cardinality out of range. %d", cardinality));
-        }
-        final BitmapContainer bitmapContainer = new BitmapContainer();
-        for (int wordIter = 0; wordIter < 1024; wordIter++) {
-          if (position[0] + 8 > encoded.length) {
-            throw new IllegalArgumentException("Encoded data truncated in bitmap container.");
-          }
-          bitmapContainer.words[wordIter] = readUnsignedInt64(encoded, position);
-        }
-        bitmapContainer.cardinality = cardinality;
-        if (cardinality > 0) {
-          bitmap.containers.put(key, bitmapContainer);
-        }
-      } else {
+    final BitInputStream bitInputStream =
+        new ChannelBitInputStream(Channels.newChannel(new ByteArrayInputStream(encoded)));
+    try {
+      final long containerCount =
+          new UnsignedInteger(BITS_IN_AN_INT).readFrom(bitInputStream).value();
+      if (containerCount < 0 || containerCount > 65536) {
         throw new IllegalArgumentException(
-            String.format("Unknown container type: %d", containerType));
+            String.format("Container count out of range. Count: %d", containerCount));
       }
+      final RoaringBitmap bitmap = new RoaringBitmap();
+      for (int containerIter = 0; containerIter < containerCount; containerIter++) {
+        final int key = (int) new UnsignedInteger(BITS_IN_A_SHORT).readFrom(bitInputStream).value();
+        final boolean isBitmap = bitInputStream.readBit().value();
+        if (!isBitmap) {
+          final long cardinality =
+              new UnsignedInteger(BITS_IN_AN_INT).readFrom(bitInputStream).value();
+          if (cardinality < 0 || cardinality > ARRAY_CONTAINER_THRESHOLD) {
+            throw new IllegalArgumentException(
+                String.format("Array container cardinality out of range. %d", cardinality));
+          }
+          final ArrayContainer arrayContainer = new ArrayContainer();
+          for (int index = 0; index < cardinality; index++) {
+            final int value =
+                (int) new UnsignedInteger(BITS_IN_A_SHORT).readFrom(bitInputStream).value();
+            final Container updated = arrayContainer.add(value);
+            if (updated instanceof BitmapContainer) {
+              arrayContainer.replaceWith((BitmapContainer) updated);
+            }
+          }
+          if (!arrayContainer.isEmpty()) {
+            bitmap.containers.put(key, arrayContainer.optimize());
+          }
+        } else {
+          final long cardinality =
+              new UnsignedInteger(BITS_IN_AN_INT).readFrom(bitInputStream).value();
+          if (cardinality < 0 || cardinality > 65536) {
+            throw new IllegalArgumentException(
+                String.format("Bitmap container cardinality out of range. %d", cardinality));
+          }
+          final BitmapContainer bitmapContainer = new BitmapContainer();
+          for (int wordIter = 0; wordIter < 1024; wordIter++) {
+            bitmapContainer.words[wordIter] =
+                new BigUnsignedInteger(64).readFrom(bitInputStream).value().longValue();
+          }
+          bitmapContainer.cardinality = cardinality;
+          if (cardinality > 0) {
+            bitmap.containers.put(key, bitmapContainer);
+          }
+        }
+      }
+      return bitmap;
+    } catch (IllegalArgumentException exception) {
+      throw exception;
+    } catch (RuntimeException exception) {
+      throw new IllegalArgumentException("Encoded Roaring bitmap truncated.", exception);
     }
-    return bitmap;
   }
 
   @Override
@@ -415,41 +424,5 @@ public class RoaringBitmap implements Iterable<Integer> {
       }
       return result;
     }
-  }
-
-  private static void writeInt32(final ByteArrayOutputStream output, final int value) {
-    output.write((value >>> 24) & 0xFF);
-    output.write((value >>> 16) & 0xFF);
-    output.write((value >>> 8) & 0xFF);
-    output.write(value & 0xFF);
-  }
-
-  private static void writeInt64(final ByteArrayOutputStream output, final long value) {
-    for (int shift = 56; shift >= 0; shift -= 8) {
-      output.write((int) ((value >>> shift) & 0xFF));
-    }
-  }
-
-  private static long readUnsignedInt32(final byte[] data, final int[] position) {
-    if (position[0] + 4 > data.length) {
-      throw new IllegalArgumentException("Encoded data truncated in 32-bit value.");
-    }
-    final long value =
-        ((long) (data[position[0]++] & 0xFF) << 24)
-            | ((long) (data[position[0]++] & 0xFF) << 16)
-            | ((long) (data[position[0]++] & 0xFF) << 8)
-            | (data[position[0]++] & 0xFF);
-    return value;
-  }
-
-  private static long readUnsignedInt64(final byte[] data, final int[] position) {
-    if (position[0] + 8 > data.length) {
-      throw new IllegalArgumentException("Encoded data truncated in 64-bit value.");
-    }
-    long value = 0;
-    for (int byteIter = 0; byteIter < 8; byteIter++) {
-      value = (value << 8) | (data[position[0]++] & 0xFF);
-    }
-    return value;
   }
 }

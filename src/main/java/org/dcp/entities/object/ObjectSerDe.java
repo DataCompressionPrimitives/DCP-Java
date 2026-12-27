@@ -8,11 +8,20 @@
  */
 package org.dcp.entities.object;
 
-import java.io.ByteArrayOutputStream;
-import java.nio.charset.StandardCharsets;
-import java.util.Arrays;
+import static org.dcp.entities.Constants.BITS_IN_AN_INT;
+import static org.dcp.entities.Constants.BITS_IN_A_BYTE;
+import static org.dcp.entities.Constants.BITS_IN_A_LONG;
 
-/** Self-describing SerDe for common simple Java object types. */
+import java.nio.charset.StandardCharsets;
+import org.dcp.entities.bit.BitStreamCodecSupport;
+import org.dcp.entities.primitives.Decimal;
+import org.dcp.entities.primitives.UnsignedInteger;
+import org.dcp.io.BitInputStream;
+import org.dcp.io.BitOutputStream;
+import org.dcp.io.impl.ByteArrayBitInputStream;
+import org.dcp.io.impl.ByteArrayBitOutputStream;
+
+/** Self-describing SerDe for common simple Java object types using bit-stream primitives. */
 public final class ObjectSerDe {
 
   private static final int TAG_NULL = 0;
@@ -22,40 +31,52 @@ public final class ObjectSerDe {
   private static final int TAG_DOUBLE = 4;
   private static final int TAG_STRING = 5;
   private static final int TAG_BYTES = 6;
+  private static final int LONG_VALUE_BITS = BITS_IN_A_LONG + 1;
 
   private ObjectSerDe() {}
 
   public static byte[] encode(final Object value) {
-    final ByteArrayOutputStream output = new ByteArrayOutputStream();
-    encodeValue(output, value);
-    return output.toByteArray();
+    final ByteArrayBitOutputStream output = new ByteArrayBitOutputStream();
+    final BitOutputStream bitOutputStream = output;
+    try {
+      encodeValue(bitOutputStream, value);
+      bitOutputStream.flushBits();
+      return output.toByteArray();
+    } catch (IllegalArgumentException exception) {
+      throw exception;
+    } catch (RuntimeException exception) {
+      throw new IllegalArgumentException("Unable to encode object.", exception);
+    }
   }
 
-  private static void encodeValue(final ByteArrayOutputStream output, final Object value) {
+  private static void encodeValue(final BitOutputStream bitOutputStream, final Object value) {
     if (value == null) {
-      output.write(TAG_NULL);
+      new UnsignedInteger(TAG_NULL, BITS_IN_A_BYTE).writeTo(bitOutputStream);
     } else if (value instanceof Boolean) {
-      output.write(TAG_BOOLEAN);
-      output.write(((Boolean) value).booleanValue() ? 1 : 0);
+      new UnsignedInteger(TAG_BOOLEAN, BITS_IN_A_BYTE).writeTo(bitOutputStream);
+      new org.dcp.entities.primitives.Boolean((Boolean) value).writeTo(bitOutputStream);
     } else if (value instanceof Integer) {
-      output.write(TAG_INTEGER);
-      writeLittleEndian(output, ((Integer) value).longValue(), 4);
+      new UnsignedInteger(TAG_INTEGER, BITS_IN_A_BYTE).writeTo(bitOutputStream);
+      new org.dcp.entities.primitives.Integer(((Integer) value).longValue(), BITS_IN_AN_INT + 1)
+          .writeTo(bitOutputStream);
     } else if (value instanceof Long) {
-      output.write(TAG_LONG);
-      writeLittleEndian(output, ((Long) value).longValue(), 8);
+      new UnsignedInteger(TAG_LONG, BITS_IN_A_BYTE).writeTo(bitOutputStream);
+      new org.dcp.entities.primitives.BigInteger(
+              java.math.BigInteger.valueOf((Long) value), LONG_VALUE_BITS)
+          .writeTo(bitOutputStream);
     } else if (value instanceof Double) {
-      output.write(TAG_DOUBLE);
-      writeLittleEndian(output, Double.doubleToRawLongBits((Double) value), 8);
+      new UnsignedInteger(TAG_DOUBLE, BITS_IN_A_BYTE).writeTo(bitOutputStream);
+      new Decimal((Double) value).writeTo(bitOutputStream);
     } else if (value instanceof String) {
-      output.write(TAG_STRING);
+      new UnsignedInteger(TAG_STRING, BITS_IN_A_BYTE).writeTo(bitOutputStream);
       final byte[] bytes = ((String) value).getBytes(StandardCharsets.UTF_8);
-      writeLittleEndian(output, bytes.length, 4);
-      output.write(bytes, 0, bytes.length);
+      new UnsignedInteger(bytes.length, BITS_IN_AN_INT).writeTo(bitOutputStream);
+      BitStreamCodecSupport.writeBytes(bitOutputStream, bytes);
     } else if (value instanceof byte[]) {
-      output.write(TAG_BYTES);
+      new UnsignedInteger(TAG_BYTES, BITS_IN_A_BYTE).writeTo(bitOutputStream);
       final byte[] bytes = (byte[]) value;
-      writeLittleEndian(output, bytes.length, 4);
-      output.write(bytes, 0, bytes.length);
+      new UnsignedInteger(bytes.length, BITS_IN_AN_INT).writeTo(bitOutputStream);
+      BitStreamCodecSupport.writeBytes(bitOutputStream, bytes);
     } else {
       throw new IllegalArgumentException(
           String.format("Unsupported object type: %s", value.getClass().getName()));
@@ -66,80 +87,53 @@ public final class ObjectSerDe {
     if (encoded == null) {
       throw new IllegalArgumentException("Encoded data must not be null.");
     }
-    final int[] position = {0};
-    final Object value = decodeValue(encoded, position);
-    if (position[0] != encoded.length) {
-      throw new IllegalArgumentException("Trailing bytes in encoded object.");
+    final BitInputStream bitInputStream = new ByteArrayBitInputStream(encoded);
+    try {
+      return decodeValue(bitInputStream, encoded.length);
+    } catch (IllegalArgumentException exception) {
+      throw exception;
+    } catch (RuntimeException exception) {
+      throw new IllegalArgumentException("Encoded object truncated.", exception);
     }
-    return value;
   }
 
-  private static Object decodeValue(final byte[] encoded, final int[] position) {
-    if (position[0] >= encoded.length) {
-      throw new IllegalArgumentException("Encoded object truncated before tag.");
-    }
-    final int tag = encoded[position[0]++] & 0xFF;
+  private static Object decodeValue(final BitInputStream bitInputStream, final int encodedLength) {
+    final int tag = (int) new UnsignedInteger(BITS_IN_A_BYTE).readFrom(bitInputStream).value();
     if (tag == TAG_NULL) {
       return null;
     }
     if (tag == TAG_BOOLEAN) {
-      ensureAvailable(encoded, position, 1);
-      final int value = encoded[position[0]++] & 0xFF;
-      if (value != 0 && value != 1) {
-        throw new IllegalArgumentException("Invalid boolean value.");
-      }
-      return Boolean.valueOf(value == 1);
+      return java.lang.Boolean.valueOf(
+          new org.dcp.entities.primitives.Boolean().readFrom(bitInputStream).value());
     }
     if (tag == TAG_INTEGER) {
-      ensureAvailable(encoded, position, 4);
-      final long value = readLittleEndian(encoded, position, 4);
-      return Integer.valueOf((int) value);
+      return java.lang.Integer.valueOf(
+          (int)
+              new org.dcp.entities.primitives.Integer(BITS_IN_AN_INT + 1)
+                  .readFrom(bitInputStream)
+                  .value());
     }
     if (tag == TAG_LONG) {
-      ensureAvailable(encoded, position, 8);
-      return Long.valueOf(readLittleEndian(encoded, position, 8));
+      return java.lang.Long.valueOf(
+          new org.dcp.entities.primitives.BigInteger(LONG_VALUE_BITS)
+              .readFrom(bitInputStream)
+              .value()
+              .longValueExact());
     }
     if (tag == TAG_DOUBLE) {
-      ensureAvailable(encoded, position, 8);
-      return Double.valueOf(Double.longBitsToDouble(readLittleEndian(encoded, position, 8)));
+      return java.lang.Double.valueOf(new Decimal().readFrom(bitInputStream).doubleValue());
     }
     if (tag == TAG_STRING || tag == TAG_BYTES) {
-      ensureAvailable(encoded, position, 4);
-      final long lengthLong = readLittleEndian(encoded, position, 4);
-      if (lengthLong < 0 || lengthLong > Integer.MAX_VALUE) {
+      final long lengthLong = new UnsignedInteger(BITS_IN_AN_INT).readFrom(bitInputStream).value();
+      if (lengthLong < 0 || lengthLong > encodedLength) {
         throw new IllegalArgumentException(String.format("Length out of range: %d", lengthLong));
       }
-      final int length = (int) lengthLong;
-      ensureAvailable(encoded, position, length);
-      final byte[] bytes = Arrays.copyOfRange(encoded, position[0], position[0] + length);
-      position[0] += length;
+      final byte[] bytes = BitStreamCodecSupport.readBytes(bitInputStream, (int) lengthLong);
       if (tag == TAG_STRING) {
         return new String(bytes, StandardCharsets.UTF_8);
       }
       return bytes;
     }
     throw new IllegalArgumentException(String.format("Unknown object tag: %d", tag));
-  }
-
-  private static void ensureAvailable(final byte[] encoded, final int[] position, final int count) {
-    if (count < 0 || position[0] + count > encoded.length) {
-      throw new IllegalArgumentException("Encoded object truncated.");
-    }
-  }
-
-  private static void writeLittleEndian(
-      final ByteArrayOutputStream output, final long value, final int byteCount) {
-    for (int byteIter = 0; byteIter < byteCount; byteIter++) {
-      output.write((int) ((value >>> (8 * byteIter)) & 0xFF));
-    }
-  }
-
-  private static long readLittleEndian(
-      final byte[] data, final int[] position, final int byteCount) {
-    long value = 0;
-    for (int byteIter = 0; byteIter < byteCount; byteIter++) {
-      value |= (long) (data[position[0]++] & 0xFF) << (8 * byteIter);
-    }
-    return value;
   }
 }
