@@ -18,21 +18,22 @@ import java.util.List;
 import java.util.Map;
 import org.dcp.entities.bit.BitStreamCodec;
 import org.dcp.entities.bit.BitStreamCodecSupport;
-import org.dcp.entities.bit.ByteArrayCodecAdapter;
 import org.dcp.entities.primitives.UnsignedInteger;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
-import org.dcp.io.impl.ByteArrayBitInputStream;
-import org.dcp.io.impl.ByteArrayBitOutputStream;
 
 /**
  * Variable-name coded string codec.
  *
  * <p>Alphanumeric identifiers are interned in a local name table. A first occurrence writes a
  * definition record; later occurrences write a name reference. Non-identifier bytes are written as
- * literal records.
+ * literal records. Streaming hints give the input and decoded byte lengths.
  */
 public final class VariableNameCodec implements BitStreamCodec<Integer> {
+
+  private static final int RECORD_LITERAL = 0;
+  private static final int RECORD_NAME_DEFINITION = 1;
+  private static final int RECORD_NAME_REFERENCE = 2;
 
   public VariableNameCodec() {}
 
@@ -41,8 +42,10 @@ public final class VariableNameCodec implements BitStreamCodec<Integer> {
       final BitOutputStream bitOutputStream,
       final BitInputStream bitInputStream,
       final Integer hint) {
-    ByteArrayCodecAdapter.encodeTo(
-        bitOutputStream, bitInputStream, hint, VariableNameCodec::encode);
+    if (hint == null || hint < 0) {
+      throw new IllegalArgumentException("Variable-name length hint must be non-negative.");
+    }
+    encodeRecords(bitOutputStream, BitStreamCodecSupport.readBytes(bitInputStream, hint));
   }
 
   @Override
@@ -50,20 +53,47 @@ public final class VariableNameCodec implements BitStreamCodec<Integer> {
       final BitInputStream bitInputStream,
       final BitOutputStream bitOutputStream,
       final Integer hint) {
-    ByteArrayCodecAdapter.decodeFrom(
-        bitInputStream, bitOutputStream, hint, VariableNameCodec::decode);
+    if (hint == null || hint < 0) {
+      throw new IllegalArgumentException("Variable-name length hint must be non-negative.");
+    }
+    final List<byte[]> names = new ArrayList<>();
+    int produced = 0;
+    while (produced < hint) {
+      final int record = (int) new UnsignedInteger(BITS_IN_A_BYTE).readFrom(bitInputStream).value();
+      if (record == RECORD_LITERAL) {
+        bitOutputStream.writeByte(
+            (int) new UnsignedInteger(BITS_IN_A_BYTE).readFrom(bitInputStream).value());
+        produced++;
+      } else if (record == RECORD_NAME_DEFINITION) {
+        final int length =
+            (int) new UnsignedInteger(BITS_IN_A_SHORT).readFrom(bitInputStream).value();
+        if (produced + length > hint) {
+          throw new IllegalArgumentException("Name definition exceeds hinted output length.");
+        }
+        final byte[] name = BitStreamCodecSupport.readBytes(bitInputStream, length);
+        names.add(name);
+        bitOutputStream.writeBytes(name, 0, name.length);
+        produced += length;
+      } else if (record == RECORD_NAME_REFERENCE) {
+        final int index =
+            (int) new UnsignedInteger(BITS_IN_A_SHORT).readFrom(bitInputStream).value();
+        if (index >= names.size()) {
+          throw new IllegalArgumentException(
+              String.format("Name reference out of range: %d", index));
+        }
+        final byte[] name = names.get(index);
+        if (produced + name.length > hint) {
+          throw new IllegalArgumentException("Name reference exceeds hinted output length.");
+        }
+        bitOutputStream.writeBytes(name, 0, name.length);
+        produced += name.length;
+      } else {
+        throw new IllegalArgumentException(String.format("Unknown record type: %d", record));
+      }
+    }
   }
 
-  private static final int RECORD_LITERAL = 0;
-  private static final int RECORD_NAME_DEFINITION = 1;
-  private static final int RECORD_NAME_REFERENCE = 2;
-
-  public static byte[] encode(final byte[] input) {
-    if (input == null) {
-      throw new IllegalArgumentException("Input must not be null.");
-    }
-    final ByteArrayBitOutputStream output = new ByteArrayBitOutputStream();
-    final BitOutputStream bitOutputStream = output;
+  private static void encodeRecords(final BitOutputStream bitOutputStream, final byte[] input) {
     final Map<String, Integer> names = new HashMap<>();
     int position = 0;
     while (position < input.length) {
@@ -98,53 +128,14 @@ public final class VariableNameCodec implements BitStreamCodec<Integer> {
         position++;
       }
     }
-    bitOutputStream.flushBits();
-    return output.toByteArray();
+  }
+
+  public static byte[] encode(final byte[] input) {
+    return BitStreamCodecSupport.encodeWithLengthHeader(new VariableNameCodec(), input);
   }
 
   public static byte[] decode(final byte[] encoded) {
-    if (encoded == null) {
-      throw new IllegalArgumentException("Encoded data must not be null.");
-    }
-    final BitInputStream bitInputStream = new ByteArrayBitInputStream(encoded);
-    final ByteArrayBitOutputStream output = new ByteArrayBitOutputStream();
-    final List<byte[]> names = new ArrayList<>();
-    try {
-      while (true) {
-        final int record;
-        try {
-          record = (int) new UnsignedInteger(BITS_IN_A_BYTE).readFrom(bitInputStream).value();
-        } catch (RuntimeException endOfStream) {
-          break;
-        }
-        if (record == RECORD_LITERAL) {
-          output.writeByte(
-              (int) new UnsignedInteger(BITS_IN_A_BYTE).readFrom(bitInputStream).value());
-        } else if (record == RECORD_NAME_DEFINITION) {
-          final int length =
-              (int) new UnsignedInteger(BITS_IN_A_SHORT).readFrom(bitInputStream).value();
-          final byte[] name = BitStreamCodecSupport.readBytes(bitInputStream, length);
-          names.add(name);
-          output.writeBytes(name, 0, name.length);
-        } else if (record == RECORD_NAME_REFERENCE) {
-          final int index =
-              (int) new UnsignedInteger(BITS_IN_A_SHORT).readFrom(bitInputStream).value();
-          if (index >= names.size()) {
-            throw new IllegalArgumentException(
-                String.format("Name reference out of range: %d", index));
-          }
-          final byte[] name = names.get(index);
-          output.writeBytes(name, 0, name.length);
-        } else {
-          throw new IllegalArgumentException(String.format("Unknown record type: %d", record));
-        }
-      }
-    } catch (IllegalArgumentException exception) {
-      throw exception;
-    } catch (RuntimeException exception) {
-      throw new IllegalArgumentException("Variable-name data truncated.", exception);
-    }
-    return output.toByteArray();
+    return BitStreamCodecSupport.decodeWithLengthHeader(new VariableNameCodec(), encoded);
   }
 
   private static boolean isNameCharacter(final byte value) {
