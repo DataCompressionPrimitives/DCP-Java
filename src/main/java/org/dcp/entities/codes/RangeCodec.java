@@ -9,11 +9,9 @@
 package org.dcp.entities.codes;
 
 import org.dcp.entities.bit.BitStreamCodec;
-import org.dcp.entities.bit.ByteArrayCodecAdapter;
-import org.dcp.entities.primitives.UnsignedInteger;
+import org.dcp.entities.bit.BitStreamCodecSupport;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
-import org.dcp.io.impl.ByteArrayBitOutputStream;
 
 /**
  * Adaptive order-0 range codec for byte arrays.
@@ -30,7 +28,43 @@ public final class RangeCodec implements BitStreamCodec<Integer> {
       final BitOutputStream bitOutputStream,
       final BitInputStream bitInputStream,
       final Integer hint) {
-    ByteArrayCodecAdapter.encodeTo(bitOutputStream, bitInputStream, hint, RangeCodec::encode);
+    if (hint == null || hint < 0) {
+      throw new IllegalArgumentException("Range length hint must be non-negative.");
+    }
+    if (hint == 0) return;
+    final AdaptiveModel model = new AdaptiveModel();
+    long low = 0;
+    long range = MASK;
+    for (int index = 0; index < hint; index++) {
+      final int symbol = bitInputStream.readByte() & 0xFF;
+      final long symbolLow = model.cumulative(symbol);
+      final long symbolHigh = symbolLow + model.frequencies[symbol];
+      range /= model.total;
+      low = (low + symbolLow * range) & MASK;
+      range = (range * (symbolHigh - symbolLow)) & MASK;
+      while (true) {
+        final long shiftedRange = (low + range) & MASK;
+        final long topBits = (low ^ shiftedRange) & MASK;
+        if (topBits < TOP) {
+          // Normalize.
+        } else if (range < BOT) {
+          range = (-low) & (BOT - 1);
+        } else {
+          break;
+        }
+        bitOutputStream.writeByte((int) ((low >>> 24) & 0xFF));
+        range = (range << 8) & MASK;
+        low = (low << 8) & MASK;
+      }
+      model.update(symbol);
+    }
+    for (int flushIter = 0; flushIter < 4; flushIter++) {
+      bitOutputStream.writeByte((int) ((low >>> 24) & 0xFF));
+      low = (low << 8) & MASK;
+    }
+    for (int paddingIter = 0; paddingIter < 4; paddingIter++) {
+      bitOutputStream.writeByte(0);
+    }
   }
 
   @Override
@@ -38,7 +72,43 @@ public final class RangeCodec implements BitStreamCodec<Integer> {
       final BitInputStream bitInputStream,
       final BitOutputStream bitOutputStream,
       final Integer hint) {
-    ByteArrayCodecAdapter.decodeFrom(bitInputStream, bitOutputStream, hint, RangeCodec::decode);
+    if (hint == null || hint < 0) {
+      throw new IllegalArgumentException("Range length hint must be non-negative.");
+    }
+    if (hint == 0) return;
+    final AdaptiveModel model = new AdaptiveModel();
+    long code = 0;
+    for (int byteIter = 0; byteIter < 4; byteIter++) {
+      code = ((code << 8) | (bitInputStream.readByte() & 0xFF)) & MASK;
+    }
+    long low = 0;
+    long range = MASK;
+    for (int index = 0; index < hint; index++) {
+      range /= model.total;
+      final long offset = (code - low) & MASK;
+      final long value = offset / range;
+      final int symbol = model.symbolForValue(value);
+      final long symbolLow = model.cumulative(symbol);
+      final long symbolHigh = symbolLow + model.frequencies[symbol];
+      low = (low + symbolLow * range) & MASK;
+      range = (range * (symbolHigh - symbolLow)) & MASK;
+      while (true) {
+        final long shiftedRange = (low + range) & MASK;
+        final long topBits = (low ^ shiftedRange) & MASK;
+        if (topBits < TOP) {
+          // Normalize.
+        } else if (range < BOT) {
+          range = (-low) & (BOT - 1);
+        } else {
+          break;
+        }
+        code = ((code << 8) | (bitInputStream.readByte() & 0xFF)) & MASK;
+        range = (range << 8) & MASK;
+        low = (low << 8) & MASK;
+      }
+      bitOutputStream.writeByte(symbol);
+      model.update(symbol);
+    }
   }
 
   private static final int SYMBOL_COUNT = 256;
@@ -91,114 +161,10 @@ public final class RangeCodec implements BitStreamCodec<Integer> {
   }
 
   public static byte[] encode(final byte[] input) {
-    if (input == null) {
-      throw new IllegalArgumentException("Input must not be null.");
-    }
-    final ByteArrayBitOutputStream output = new ByteArrayBitOutputStream();
-    new UnsignedInteger(input.length, 32).writeTo(output);
-    if (input.length == 0) {
-      return output.toByteArray();
-    }
-    final AdaptiveModel model = new AdaptiveModel();
-    long low = 0;
-    long range = MASK;
-    for (final byte inputByte : input) {
-      final int symbol = inputByte & 0xFF;
-      final long symbolLow = model.cumulative(symbol);
-      final long symbolHigh = symbolLow + model.frequencies[symbol];
-      range /= model.total;
-      low = (low + symbolLow * range) & MASK;
-      range = (range * (symbolHigh - symbolLow)) & MASK;
-      while (true) {
-        final long shiftedRange = (low + range) & MASK;
-        final long topBits = (low ^ shiftedRange) & MASK;
-        if (topBits < TOP) {
-          // Normalize.
-        } else if (range < BOT) {
-          range = (-low) & (BOT - 1);
-        } else {
-          break;
-        }
-        output.writeByte((int) ((low >>> 24) & 0xFF));
-        range = (range << 8) & MASK;
-        low = (low << 8) & MASK;
-      }
-      model.update(symbol);
-    }
-    for (int flushIter = 0; flushIter < 4; flushIter++) {
-      output.writeByte((int) ((low >>> 24) & 0xFF));
-      low = (low << 8) & MASK;
-    }
-    for (int paddingIter = 0; paddingIter < 4; paddingIter++) {
-      output.writeByte(0);
-    }
-    return output.toByteArray();
+    return BitStreamCodecSupport.encodeWithLengthHeader(new RangeCodec(), input);
   }
 
   public static byte[] decode(final byte[] encoded) {
-    if (encoded == null) {
-      throw new IllegalArgumentException("Encoded data must not be null.");
-    }
-    if (encoded.length < 4) {
-      throw new IllegalArgumentException("Encoded data is too short.");
-    }
-    final long length = readUnsignedInt32(encoded, 0);
-    if (length < 0 || length > Integer.MAX_VALUE) {
-      throw new IllegalArgumentException(
-          String.format("Encoded length out of range. Length: %d", length));
-    }
-    if (length == 0) {
-      return new byte[0];
-    }
-    final int[] position = {4};
-    final AdaptiveModel model = new AdaptiveModel();
-    long code = 0;
-    for (int byteIter = 0; byteIter < 4; byteIter++) {
-      code = ((code << 8) | nextByte(encoded, position)) & MASK;
-    }
-    long low = 0;
-    long range = MASK;
-    final byte[] output = new byte[(int) length];
-    for (int index = 0; index < output.length; index++) {
-      range /= model.total;
-      final long offset = (code - low) & MASK;
-      final long value = offset / range;
-      final int symbol = model.symbolForValue(value);
-      final long symbolLow = model.cumulative(symbol);
-      final long symbolHigh = symbolLow + model.frequencies[symbol];
-      low = (low + symbolLow * range) & MASK;
-      range = (range * (symbolHigh - symbolLow)) & MASK;
-      while (true) {
-        final long shiftedRange = (low + range) & MASK;
-        final long topBits = (low ^ shiftedRange) & MASK;
-        if (topBits < TOP) {
-          // Normalize.
-        } else if (range < BOT) {
-          range = (-low) & (BOT - 1);
-        } else {
-          break;
-        }
-        code = ((code << 8) | nextByte(encoded, position)) & MASK;
-        range = (range << 8) & MASK;
-        low = (low << 8) & MASK;
-      }
-      output[index] = (byte) symbol;
-      model.update(symbol);
-    }
-    return output;
-  }
-
-  private static int nextByte(final byte[] data, final int[] position) {
-    if (position[0] >= data.length) {
-      return 0;
-    }
-    return data[position[0]++] & 0xFF;
-  }
-
-  private static long readUnsignedInt32(final byte[] data, final int offset) {
-    return ((long) (data[offset] & 0xFF) << 24)
-        | ((long) (data[offset + 1] & 0xFF) << 16)
-        | ((long) (data[offset + 2] & 0xFF) << 8)
-        | (data[offset + 3] & 0xFF);
+    return BitStreamCodecSupport.decodeWithLengthHeader(new RangeCodec(), encoded);
   }
 }

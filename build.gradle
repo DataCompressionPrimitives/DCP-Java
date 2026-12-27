@@ -4,7 +4,6 @@
 plugins {
     id 'java'
     id 'jacoco'
-    id 'com.github.hierynomus.license' version '0.16.1'
     id 'com.diffplug.spotless' version '6.25.0'
 }
 
@@ -13,7 +12,10 @@ plugins {
 // =====================
 group = 'org.dcp'
 version = '1.0'
-sourceCompatibility = 1.8
+java {
+    sourceCompatibility = JavaVersion.VERSION_1_8
+    targetCompatibility = JavaVersion.VERSION_1_8
+}
 
 // =====================
 // Repositories
@@ -38,10 +40,38 @@ spotless {
     }
 }
 
-license {
-    def headerFile = rootProject.file('code/License.tmpl')
-    header headerFile
-    strictCheck false
+final def licenseHeaderLines = rootProject.file('code/License.tmpl').readLines('UTF-8')
+final def licenseHeader = '/**\n' + licenseHeaderLines.collect { ' * ' + it }.join('\n') + '\n */\n'
+final def javaSources = fileTree('src') { include '**/*.java' }
+
+tasks.register('license') {
+    group = 'Verification'
+    description = 'Checks that Java sources contain the license header.'
+    inputs.files(javaSources)
+    final def header = licenseHeader
+    doLast {
+        final def missing = javaSources.files.findAll {
+            !it.getText('UTF-8').replace('\r\n', '\n').startsWith(header)
+        }
+        if (!missing.isEmpty()) {
+            throw new GradleException("Missing license header in: ${missing.join(', ')}")
+        }
+    }
+}
+
+tasks.register('licenseFormat') {
+    group = 'Formatting'
+    description = 'Adds license headers to Java sources that are missing them.'
+    inputs.files(javaSources)
+    final def header = licenseHeader
+    doLast {
+        javaSources.files.each { source ->
+            final def text = source.getText('UTF-8')
+            if (!text.replace('\r\n', '\n').startsWith(header)) {
+                source.setText(header + text, 'UTF-8')
+            }
+        }
+    }
 }
 
 tasks.register('format') {
@@ -59,6 +89,11 @@ tasks.register('lint') {
 // =====================
 // Build & Compile
 // =====================
+tasks.withType(JavaCompile).configureEach {
+    options.release = 8
+    options.compilerArgs += ['-Xlint:-options']
+}
+
 tasks.named('compileJava') {
     dependsOn 'format'
 }

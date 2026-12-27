@@ -80,6 +80,32 @@ public final class BitStreamCodecSupport {
     return output.toByteArray();
   }
 
+  /** Legacy byte-array adapter for codecs whose payload has no leading length header. */
+  public static byte[] encodeRaw(
+      final BitStreamCodec<java.lang.Integer> codec, final byte[] input) {
+    if (codec == null || input == null) {
+      throw new IllegalArgumentException("Codec and input must not be null.");
+    }
+    final ByteArrayBitOutputStream output = new ByteArrayBitOutputStream();
+    codec.encodeTo(output, new ByteArrayBitInputStream(input), input.length);
+    return output.toByteArray();
+  }
+
+  /** Legacy byte-array adapter for codecs whose payload decodes without a length hint. */
+  public static byte[] decodeRaw(
+      final BitStreamCodec<java.lang.Integer> codec, final byte[] encoded) {
+    if (codec == null || encoded == null) {
+      throw new IllegalArgumentException("Codec and encoded data must not be null.");
+    }
+    final ByteArrayBitOutputStream output = new ByteArrayBitOutputStream();
+    try {
+      codec.decodeFrom(new ByteArrayBitInputStream(encoded), output, null);
+    } catch (final IllegalStateException exception) {
+      throw new IllegalArgumentException(exception.getMessage(), exception);
+    }
+    return output.toByteArray();
+  }
+
   /** Legacy byte-array adapter: reads the 32-bit length header and runs the streaming codec. */
   public static byte[] decodeWithLengthHeader(
       final BitStreamCodec<java.lang.Integer> codec, final byte[] encoded) {
@@ -96,7 +122,11 @@ public final class BitStreamCodecSupport {
           String.format("Encoded length out of range. Length: %d", length));
     }
     final ByteArrayBitOutputStream output = new ByteArrayBitOutputStream();
-    codec.decodeFrom(input, output, (int) length);
+    try {
+      codec.decodeFrom(input, output, (int) length);
+    } catch (final IllegalStateException exception) {
+      throw new IllegalArgumentException(exception.getMessage(), exception);
+    }
     return output.toByteArray();
   }
 }

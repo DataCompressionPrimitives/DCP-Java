@@ -17,11 +17,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.dcp.entities.bit.BitStreamCodec;
-import org.dcp.entities.bit.ByteArrayCodecAdapter;
+import org.dcp.entities.bit.BitStreamCodecSupport;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
-import org.dcp.io.impl.ByteArrayBitInputStream;
-import org.dcp.io.impl.ByteArrayBitOutputStream;
 import org.dcp.util.BitUtil;
 
 /**
@@ -40,37 +38,15 @@ public final class BpeCodec implements BitStreamCodec<Integer> {
       final BitOutputStream bitOutputStream,
       final BitInputStream bitInputStream,
       final Integer hint) {
-    ByteArrayCodecAdapter.encodeTo(bitOutputStream, bitInputStream, hint, BpeCodec::encode);
-  }
-
-  @Override
-  public void decodeFrom(
-      final BitInputStream bitInputStream,
-      final BitOutputStream bitOutputStream,
-      final Integer hint) {
-    ByteArrayCodecAdapter.decodeFrom(bitInputStream, bitOutputStream, hint, BpeCodec::decode);
-  }
-
-  private static final int BASE_TOKEN_COUNT = SYMBOL_COUNT;
-  private static final int SMALL_TOKEN_BITS = BITS_IN_A_BYTE;
-  private static final int LARGE_TOKEN_BITS = BITS_IN_A_SHORT;
-  private static final int SMALL_TOKEN_CAPACITY = 1 << SMALL_TOKEN_BITS;
-  private static final int LARGE_TOKEN_CAPACITY = 1 << LARGE_TOKEN_BITS;
-  private static final int TUNED_MAXIMUM_MERGES = 256;
-  private static final int MAXIMUM_MERGES =
-      Math.min(TUNED_MAXIMUM_MERGES, LARGE_TOKEN_CAPACITY - BASE_TOKEN_COUNT);
-  private static final int MAXIMUM_EXPANSION_BYTES = 4 * 1024 * 1024;
-
-  public static byte[] encode(final byte[] input) {
-    if (input == null) {
-      throw new IllegalArgumentException("Input must not be null.");
+    if (hint == null || hint < 0) {
+      throw new IllegalArgumentException("BPE length hint must be non-negative.");
     }
-    final ByteArrayBitOutputStream bitOutputStream = new ByteArrayBitOutputStream();
-    if (input.length == 0) {
+    if (hint == 0) {
       BitUtil.writeUnsignedLong(bitOutputStream, 0, 32);
-      bitOutputStream.flushBits();
-      return bitOutputStream.toByteArray();
+      return;
     }
+    final byte[] input = new byte[hint];
+    bitInputStream.readBytes(input, 0, hint);
     int[] sequence = new int[input.length];
     for (int index = 0; index < input.length; index++) {
       sequence[index] = input[index] & 0xFF;
@@ -109,7 +85,6 @@ public final class BpeCodec implements BitStreamCodec<Integer> {
       }
       sequence = java.util.Arrays.copyOf(nextSequence, nextLength);
     }
-
     BitUtil.writeUnsignedLong(bitOutputStream, sequence.length, 32);
     final int tokenBits =
         (BASE_TOKEN_COUNT + merges.size() > SMALL_TOKEN_CAPACITY)
@@ -124,26 +99,19 @@ public final class BpeCodec implements BitStreamCodec<Integer> {
     for (final int token : sequence) {
       BitUtil.writeUnsignedLong(bitOutputStream, token, tokenBits);
     }
-    bitOutputStream.flushBits();
-    return bitOutputStream.toByteArray();
   }
 
-  public static byte[] decode(final byte[] encoded) {
-    if (encoded == null) {
-      throw new IllegalArgumentException("Encoded data must not be null.");
-    }
-    if (encoded.length < 4) {
-      throw new IllegalArgumentException("Encoded data is too short.");
-    }
-    final BitInputStream bitInputStream = new ByteArrayBitInputStream(encoded);
+  @Override
+  public void decodeFrom(
+      final BitInputStream bitInputStream,
+      final BitOutputStream bitOutputStream,
+      final Integer hint) {
     final long tokenCount = BitUtil.readUnsignedLong(bitInputStream, 32);
     if (tokenCount < 0 || tokenCount > Integer.MAX_VALUE) {
       throw new IllegalArgumentException(
           String.format("Encoded token count out of range. Count: %d", tokenCount));
     }
-    if (tokenCount == 0) {
-      return new byte[0];
-    }
+    if (tokenCount == 0) return;
     final int tokenBits = (int) BitUtil.readUnsignedLong(bitInputStream, BITS_IN_A_BYTE);
     if (tokenBits != SMALL_TOKEN_BITS && tokenBits != LARGE_TOKEN_BITS) {
       throw new IllegalArgumentException(String.format("Unsupported token width: %d", tokenBits));
@@ -154,16 +122,7 @@ public final class BpeCodec implements BitStreamCodec<Integer> {
       merges[mergeIter][0] = (int) BitUtil.readUnsignedLong(bitInputStream, BITS_IN_A_SHORT);
       merges[mergeIter][1] = (int) BitUtil.readUnsignedLong(bitInputStream, BITS_IN_A_SHORT);
     }
-    final int[] tokens = new int[(int) tokenCount];
     final int totalTokens = BASE_TOKEN_COUNT + mergeCount;
-    for (int tokenIter = 0; tokenIter < tokens.length; tokenIter++) {
-      final long token = BitUtil.readUnsignedLong(bitInputStream, tokenBits);
-      if (token < 0 || token >= totalTokens) {
-        throw new IllegalArgumentException(String.format("Token out of range. Token: %d", token));
-      }
-      tokens[tokenIter] = (int) token;
-    }
-
     final byte[][] expansions = new byte[totalTokens][];
     for (int symbol = 0; symbol < BASE_TOKEN_COUNT; symbol++) {
       expansions[symbol] = new byte[] {(byte) symbol};
@@ -185,10 +144,13 @@ public final class BpeCodec implements BitStreamCodec<Integer> {
         throw new IllegalArgumentException("BPE expansion too large.");
       }
     }
-    final ByteArrayBitOutputStream output = new ByteArrayBitOutputStream();
     long expandedSizeLong = 0;
-    for (final int token : tokens) {
-      final byte[] expansion = expansions[token];
+    for (int tokenIter = 0; tokenIter < tokenCount; tokenIter++) {
+      final long token = BitUtil.readUnsignedLong(bitInputStream, tokenBits);
+      if (token < 0 || token >= totalTokens) {
+        throw new IllegalArgumentException(String.format("Token out of range. Token: %d", token));
+      }
+      final byte[] expansion = expansions[(int) token];
       if (expansion == null) {
         throw new IllegalArgumentException("Token has no BPE expansion.");
       }
@@ -196,8 +158,25 @@ public final class BpeCodec implements BitStreamCodec<Integer> {
       if (expandedSizeLong > Integer.MAX_VALUE - 8) {
         throw new IllegalArgumentException("BPE decoded output too large.");
       }
-      output.writeBytes(expansion, 0, expansion.length);
+      bitOutputStream.writeBytes(expansion, 0, expansion.length);
     }
-    return output.toByteArray();
+  }
+
+  private static final int BASE_TOKEN_COUNT = SYMBOL_COUNT;
+  private static final int SMALL_TOKEN_BITS = BITS_IN_A_BYTE;
+  private static final int LARGE_TOKEN_BITS = BITS_IN_A_SHORT;
+  private static final int SMALL_TOKEN_CAPACITY = 1 << SMALL_TOKEN_BITS;
+  private static final int LARGE_TOKEN_CAPACITY = 1 << LARGE_TOKEN_BITS;
+  private static final int TUNED_MAXIMUM_MERGES = 256;
+  private static final int MAXIMUM_MERGES =
+      Math.min(TUNED_MAXIMUM_MERGES, LARGE_TOKEN_CAPACITY - BASE_TOKEN_COUNT);
+  private static final int MAXIMUM_EXPANSION_BYTES = 4 * 1024 * 1024;
+
+  public static byte[] encode(final byte[] input) {
+    return BitStreamCodecSupport.encodeRaw(new BpeCodec(), input);
+  }
+
+  public static byte[] decode(final byte[] encoded) {
+    return BitStreamCodecSupport.decodeRaw(new BpeCodec(), encoded);
   }
 }

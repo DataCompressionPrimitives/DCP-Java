@@ -11,11 +11,9 @@ package org.dcp.entities.codes;
 import java.util.ArrayList;
 import java.util.List;
 import org.dcp.entities.bit.BitStreamCodec;
-import org.dcp.entities.bit.ByteArrayCodecAdapter;
-import org.dcp.entities.primitives.UnsignedInteger;
+import org.dcp.entities.bit.BitStreamCodecSupport;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
-import org.dcp.io.impl.ByteArrayBitOutputStream;
 
 /**
  * Range Asymmetric Numeral Systems (rANS) codec for byte arrays.
@@ -32,30 +30,12 @@ public final class AnsCodec implements BitStreamCodec<Integer> {
       final BitOutputStream bitOutputStream,
       final BitInputStream bitInputStream,
       final Integer hint) {
-    ByteArrayCodecAdapter.encodeTo(bitOutputStream, bitInputStream, hint, AnsCodec::encode);
-  }
-
-  @Override
-  public void decodeFrom(
-      final BitInputStream bitInputStream,
-      final BitOutputStream bitOutputStream,
-      final Integer hint) {
-    ByteArrayCodecAdapter.decodeFrom(bitInputStream, bitOutputStream, hint, AnsCodec::decode);
-  }
-
-  private static final int SCALE_BITS = 12;
-  private static final int TOTAL_FREQUENCY = 1 << SCALE_BITS;
-  private static final long RANS_L = 1L << 23;
-
-  public static byte[] encode(final byte[] input) {
-    if (input == null) {
-      throw new IllegalArgumentException("Input must not be null.");
+    if (hint == null || hint < 0) {
+      throw new IllegalArgumentException("ANS length hint must be non-negative.");
     }
-    final ByteArrayBitOutputStream output = new ByteArrayBitOutputStream();
-    new UnsignedInteger(input.length, 32).writeTo(output);
-    if (input.length == 0) {
-      return output.toByteArray();
-    }
+    if (hint == 0) return;
+    final byte[] input = new byte[hint];
+    bitInputStream.readBytes(input, 0, hint);
     final long[] counts = new long[256];
     for (final byte symbol : input) {
       counts[symbol & 0xFF]++;
@@ -74,14 +54,13 @@ public final class AnsCodec implements BitStreamCodec<Integer> {
     if (cumulativeSum != TOTAL_FREQUENCY) {
       throw new IllegalStateException("ANS frequency table does not sum to total.");
     }
-    output.writeByte((presentSymbols.size() >>> 8) & 0xFF);
-    output.writeByte(presentSymbols.size() & 0xFF);
+    bitOutputStream.writeByte((presentSymbols.size() >>> 8) & 0xFF);
+    bitOutputStream.writeByte(presentSymbols.size() & 0xFF);
     for (final int symbol : presentSymbols) {
-      output.writeByte(symbol & 0xFF);
-      output.writeByte((frequencies[symbol] >>> 8) & 0xFF);
-      output.writeByte(frequencies[symbol] & 0xFF);
+      bitOutputStream.writeByte(symbol & 0xFF);
+      bitOutputStream.writeByte((frequencies[symbol] >>> 8) & 0xFF);
+      bitOutputStream.writeByte(frequencies[symbol] & 0xFF);
     }
-
     long state = RANS_L;
     final List<Byte> emittedBytes = new ArrayList<>();
     for (int index = input.length - 1; index >= 0; index--) {
@@ -95,46 +74,34 @@ public final class AnsCodec implements BitStreamCodec<Integer> {
       }
       state = ((state / frequency) << SCALE_BITS) + (state % frequency) + cumulativeFrequency;
     }
-    new UnsignedInteger((long) state, 32).writeTo(output);
-    for (int index = emittedBytes.size() - 1; index >= 0; index--) {
-      output.writeByte(emittedBytes.get(index) & 0xFF);
+    for (int shift = 24; shift >= 0; shift -= 8) {
+      bitOutputStream.writeByte((int) ((state >>> shift) & 0xFF));
     }
-    return output.toByteArray();
+    for (int index = emittedBytes.size() - 1; index >= 0; index--) {
+      bitOutputStream.writeByte(emittedBytes.get(index) & 0xFF);
+    }
   }
 
-  public static byte[] decode(final byte[] encoded) {
-    if (encoded == null) {
-      throw new IllegalArgumentException("Encoded data must not be null.");
+  @Override
+  public void decodeFrom(
+      final BitInputStream bitInputStream,
+      final BitOutputStream bitOutputStream,
+      final Integer hint) {
+    if (hint == null || hint < 0) {
+      throw new IllegalArgumentException("ANS length hint must be non-negative.");
     }
-    if (encoded.length < 4) {
-      throw new IllegalArgumentException("Encoded data is too short.");
-    }
-    final long length = readUnsignedInt32(encoded, 0);
-    if (length < 0 || length > Integer.MAX_VALUE) {
-      throw new IllegalArgumentException(
-          String.format("Encoded length out of range. Length: %d", length));
-    }
-    if (length == 0) {
-      return new byte[0];
-    }
-    int position = 4;
-    if (position + 2 > encoded.length) {
-      throw new IllegalArgumentException("Encoded data is truncated before frequency count.");
-    }
-    final int presentCount = ((encoded[position] & 0xFF) << 8) | (encoded[position + 1] & 0xFF);
-    position += 2;
+    if (hint == 0) return;
+    final int presentCount =
+        ((bitInputStream.readByte() & 0xFF) << 8) | (bitInputStream.readByte() & 0xFF);
     if (presentCount < 1 || presentCount > 256) {
       throw new IllegalArgumentException(
           String.format("Frequency symbol count out of range. Count: %d", presentCount));
     }
     final int[] frequencies = new int[256];
     for (int index = 0; index < presentCount; index++) {
-      if (position + 3 > encoded.length) {
-        throw new IllegalArgumentException("Encoded data is truncated in frequency table.");
-      }
-      final int symbol = encoded[position] & 0xFF;
-      final int frequency = ((encoded[position + 1] & 0xFF) << 8) | (encoded[position + 2] & 0xFF);
-      position += 3;
+      final int symbol = bitInputStream.readByte() & 0xFF;
+      final int frequency =
+          ((bitInputStream.readByte() & 0xFF) << 8) | (bitInputStream.readByte() & 0xFF);
       if (frequency < 1 || frequency > TOTAL_FREQUENCY) {
         throw new IllegalArgumentException(
             String.format("Frequency out of range for symbol %d: %d", symbol, frequency));
@@ -150,16 +117,14 @@ public final class AnsCodec implements BitStreamCodec<Integer> {
     if (cumulativeSum != TOTAL_FREQUENCY) {
       throw new IllegalArgumentException("Serialized frequency table is invalid.");
     }
-    if (position + 4 > encoded.length) {
-      throw new IllegalArgumentException("Encoded data is truncated before state.");
+    long state = 0;
+    for (int byteIter = 0; byteIter < 4; byteIter++) {
+      state = (state << 8) | (bitInputStream.readByte() & 0xFF);
     }
-    long state = readUnsignedInt32(encoded, position);
-    position += 4;
     if (state < RANS_L) {
       throw new IllegalArgumentException("ANS initial state is invalid.");
     }
-    final byte[] output = new byte[(int) length];
-    for (int index = 0; index < output.length; index++) {
+    for (int index = 0; index < hint; index++) {
       final int slot = (int) (state & (TOTAL_FREQUENCY - 1));
       int symbol = 0;
       while (symbol < 256 && slot >= cumulative[symbol] + frequencies[symbol]) {
@@ -168,17 +133,24 @@ public final class AnsCodec implements BitStreamCodec<Integer> {
       if (symbol >= 256 || frequencies[symbol] == 0) {
         throw new IllegalArgumentException(String.format("ANS slot has no symbol. Slot: %d", slot));
       }
-      output[index] = (byte) symbol;
+      bitOutputStream.writeByte(symbol);
       state = (long) frequencies[symbol] * (state >>> SCALE_BITS) + (slot - cumulative[symbol]);
       while (state < RANS_L) {
-        if (position >= encoded.length) {
-          throw new IllegalArgumentException(
-              "Encoded data is truncated during ANS renormalization.");
-        }
-        state = (state << 8) | (encoded[position++] & 0xFF);
+        state = (state << 8) | (bitInputStream.readByte() & 0xFF);
       }
     }
-    return output;
+  }
+
+  private static final int SCALE_BITS = 12;
+  private static final int TOTAL_FREQUENCY = 1 << SCALE_BITS;
+  private static final long RANS_L = 1L << 23;
+
+  public static byte[] encode(final byte[] input) {
+    return BitStreamCodecSupport.encodeWithLengthHeader(new AnsCodec(), input);
+  }
+
+  public static byte[] decode(final byte[] encoded) {
+    return BitStreamCodecSupport.decodeWithLengthHeader(new AnsCodec(), encoded);
   }
 
   private static int[] normalizeFrequencies(final long[] counts, final int totalCount) {
@@ -227,12 +199,5 @@ public final class AnsCodec implements BitStreamCodec<Integer> {
       sum--;
     }
     return frequencies;
-  }
-
-  private static long readUnsignedInt32(final byte[] data, final int offset) {
-    return ((long) (data[offset] & 0xFF) << 24)
-        | ((long) (data[offset + 1] & 0xFF) << 16)
-        | ((long) (data[offset + 2] & 0xFF) << 8)
-        | (data[offset + 3] & 0xFF);
   }
 }

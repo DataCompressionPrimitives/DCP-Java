@@ -10,18 +10,16 @@ package org.dcp.entities.codes;
 
 import static org.dcp.entities.Constants.BITS_IN_A_BYTE;
 
-import java.io.ByteArrayOutputStream;
 import org.dcp.entities.bit.BitStreamCodec;
-import org.dcp.entities.bit.ByteArrayCodecAdapter;
+import org.dcp.entities.bit.BitStreamCodecSupport;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
 
 /**
  * Zstandard frame codec using the valid raw and RLE block subset.
  *
- * <p>Produces standards-shaped Zstandard frames (magic, frame header with 4-byte content size and
- * single-segment flag, 3-byte block headers) and stores data in raw or RLE blocks. Compressed
- * blocks (block type 2) are rejected on decode.
+ * <p>Encodes and decodes standard frame headers and raw/RLE blocks directly over the supplied bit
+ * streams without buffering the complete payload.
  */
 public final class ZstandardCodec implements BitStreamCodec<Integer> {
 
@@ -32,7 +30,42 @@ public final class ZstandardCodec implements BitStreamCodec<Integer> {
       final BitOutputStream bitOutputStream,
       final BitInputStream bitInputStream,
       final Integer hint) {
-    ByteArrayCodecAdapter.encodeTo(bitOutputStream, bitInputStream, hint, ZstandardCodec::encode);
+    if (hint == null || hint < 0) {
+      throw new IllegalArgumentException("Zstandard length hint must be non-negative.");
+    }
+    bitOutputStream.writeByte(MAGIC0);
+    bitOutputStream.writeByte(MAGIC1);
+    bitOutputStream.writeByte(MAGIC2);
+    bitOutputStream.writeByte(MAGIC3);
+    bitOutputStream.writeByte(FRAME_HEADER_DESCRIPTOR);
+    writeLittleEndian(bitOutputStream, hint, FRAME_HEADER_FCS_BYTES);
+    if (hint == 0) {
+      writeBlockHeader(bitOutputStream, true, BLOCK_TYPE_RAW, 0);
+      return;
+    }
+    final byte[] chunk = new byte[ENCODE_BLOCK_SIZE];
+    int remaining = hint;
+    while (remaining > 0) {
+      final int chunkSize = Math.min(ENCODE_BLOCK_SIZE, remaining);
+      bitInputStream.readBytes(chunk, 0, chunkSize);
+      final boolean lastBlock = chunkSize >= remaining;
+      final byte firstByte = chunk[0];
+      boolean uniform = true;
+      for (int index = 1; index < chunkSize; index++) {
+        if (chunk[index] != firstByte) {
+          uniform = false;
+          break;
+        }
+      }
+      if (uniform) {
+        writeBlockHeader(bitOutputStream, lastBlock, BLOCK_TYPE_RLE, chunkSize);
+        bitOutputStream.writeByte(firstByte & 0xFF);
+      } else {
+        writeBlockHeader(bitOutputStream, lastBlock, BLOCK_TYPE_RAW, chunkSize);
+        bitOutputStream.writeBytes(chunk, 0, chunkSize);
+      }
+      remaining -= chunkSize;
+    }
   }
 
   @Override
@@ -40,7 +73,126 @@ public final class ZstandardCodec implements BitStreamCodec<Integer> {
       final BitInputStream bitInputStream,
       final BitOutputStream bitOutputStream,
       final Integer hint) {
-    ByteArrayCodecAdapter.decodeFrom(bitInputStream, bitOutputStream, hint, ZstandardCodec::decode);
+    if ((bitInputStream.readByte() & 0xFF) != MAGIC0
+        || (bitInputStream.readByte() & 0xFF) != MAGIC1
+        || (bitInputStream.readByte() & 0xFF) != MAGIC2
+        || (bitInputStream.readByte() & 0xFF) != MAGIC3) {
+      throw new IllegalArgumentException("Invalid Zstandard magic number.");
+    }
+    final int descriptor = bitInputStream.readByte() & 0xFF;
+    if ((descriptor & 0x08) != 0) {
+      throw new IllegalArgumentException("Reserved Zstandard frame header bit is set.");
+    }
+    final int fcsFlag = (descriptor >>> 6) & 3;
+    final boolean singleSegment = ((descriptor >>> 5) & 1) != 0;
+    if (((descriptor >>> 2) & 1) != 0) {
+      throw new IllegalArgumentException("Zstandard content checksum is not supported.");
+    }
+    final int dictionaryFlag = descriptor & 3;
+    if (!singleSegment) {
+      bitInputStream.readByte();
+    }
+    final int dictionaryBytes;
+    if (dictionaryFlag == 0) {
+      dictionaryBytes = 0;
+    } else if (dictionaryFlag == 1) {
+      dictionaryBytes = 1;
+    } else if (dictionaryFlag == 2) {
+      dictionaryBytes = 2;
+    } else {
+      dictionaryBytes = 4;
+    }
+    for (int index = 0; index < dictionaryBytes; index++) {
+      bitInputStream.readByte();
+    }
+    final int fcsBytes;
+    if (fcsFlag == 0) {
+      fcsBytes = singleSegment ? 1 : 0;
+    } else if (fcsFlag == 1) {
+      fcsBytes = 2;
+    } else if (fcsFlag == 2) {
+      fcsBytes = 4;
+    } else {
+      fcsBytes = 8;
+    }
+    long expectedLength = -1;
+    if (fcsBytes > 0) {
+      expectedLength = readLittleEndian(bitInputStream, fcsBytes);
+      if (fcsBytes == 2) {
+        expectedLength += FRAME_CONTENT_SIZE_TWO_BYTE_OFFSET;
+      }
+      if (expectedLength < 0 || expectedLength > Integer.MAX_VALUE) {
+        throw new IllegalArgumentException(
+            String.format("Zstandard content size out of range: %d", expectedLength));
+      }
+    }
+    final byte[] copyBuffer = new byte[8192];
+    final byte[] rleBuffer = new byte[8192];
+    long decodedBytes = 0;
+    boolean lastBlock = false;
+    while (!lastBlock) {
+      final int blockHeader =
+          (bitInputStream.readByte() & 0xFF)
+              | ((bitInputStream.readByte() & 0xFF) << 8)
+              | ((bitInputStream.readByte() & 0xFF) << 16);
+      lastBlock = (blockHeader & 1) != 0;
+      final int blockType = (blockHeader >>> BLOCK_LAST_FLAG_BITS) & BLOCK_TYPE_MASK;
+      final int blockSize = (blockHeader >>> BLOCK_SIZE_SHIFT) & BLOCK_SIZE_MASK;
+      if (blockSize > MAXIMUM_BLOCK_SIZE) {
+        throw new IllegalArgumentException(
+            String.format("Zstandard block size exceeds maximum: %d", blockSize));
+      }
+      if (blockType == BLOCK_TYPE_RAW) {
+        int remaining = blockSize;
+        while (remaining > 0) {
+          final int chunkSize = Math.min(copyBuffer.length, remaining);
+          bitInputStream.readBytes(copyBuffer, 0, chunkSize);
+          bitOutputStream.writeBytes(copyBuffer, 0, chunkSize);
+          remaining -= chunkSize;
+          decodedBytes += chunkSize;
+        }
+      } else if (blockType == BLOCK_TYPE_RLE) {
+        final byte value = (byte) bitInputStream.readByte();
+        final int fillSize = Math.min(rleBuffer.length, blockSize);
+        for (int index = 0; index < fillSize; index++) {
+          rleBuffer[index] = value;
+        }
+        int remaining = blockSize;
+        while (remaining > 0) {
+          final int chunkSize = Math.min(fillSize, remaining);
+          bitOutputStream.writeBytes(rleBuffer, 0, chunkSize);
+          remaining -= chunkSize;
+          decodedBytes += chunkSize;
+        }
+      } else if (blockType == 2) {
+        throw new IllegalArgumentException(
+            "Compressed Zstandard blocks are not supported by this codec subset.");
+      } else {
+        throw new IllegalArgumentException("Reserved Zstandard block type.");
+      }
+      if (decodedBytes > Integer.MAX_VALUE - 8) {
+        throw new IllegalArgumentException("Zstandard output too large.");
+      }
+    }
+    if (expectedLength >= 0 && decodedBytes != expectedLength) {
+      throw new IllegalArgumentException(
+          String.format(
+              "Zstandard content size mismatch. Expected: %d Actual: %d",
+              expectedLength, decodedBytes));
+    }
+    if (hint != null && hint != decodedBytes) {
+      throw new IllegalArgumentException(
+          String.format(
+              "Zstandard length hint mismatch. Expected: %d Actual: %d", hint, decodedBytes));
+    }
+  }
+
+  public static byte[] encode(final byte[] input) {
+    return BitStreamCodecSupport.encodeRaw(new ZstandardCodec(), input);
+  }
+
+  public static byte[] decode(final byte[] encoded) {
+    return BitStreamCodecSupport.decodeRaw(new ZstandardCodec(), encoded);
   }
 
   private static final int MAGIC0 = 0x28;
@@ -72,189 +224,29 @@ public final class ZstandardCodec implements BitStreamCodec<Integer> {
   private static final int BLOCK_TYPE_RAW = 0;
   private static final int BLOCK_TYPE_RLE = 1;
 
-  public static byte[] encode(final byte[] input) {
-    if (input == null) {
-      throw new IllegalArgumentException("Input must not be null.");
-    }
-    final ByteArrayOutputStream output = new ByteArrayOutputStream();
-    output.write(MAGIC0);
-    output.write(MAGIC1);
-    output.write(MAGIC2);
-    output.write(MAGIC3);
-    output.write(FRAME_HEADER_DESCRIPTOR);
-    writeLittleEndian(output, input.length, FRAME_HEADER_FCS_BYTES);
-    if (input.length == 0) {
-      writeBlockHeader(output, true, BLOCK_TYPE_RAW, 0);
-      return output.toByteArray();
-    }
-    int position = 0;
-    while (position < input.length) {
-      final int chunkSize = Math.min(ENCODE_BLOCK_SIZE, input.length - position);
-      final boolean lastBlock = position + chunkSize >= input.length;
-      final byte firstByte = input[position];
-      boolean uniform = true;
-      for (int index = 1; index < chunkSize; index++) {
-        if (input[position + index] != firstByte) {
-          uniform = false;
-          break;
-        }
-      }
-      if (uniform) {
-        writeBlockHeader(output, lastBlock, BLOCK_TYPE_RLE, chunkSize);
-        output.write(firstByte & 0xFF);
-      } else {
-        writeBlockHeader(output, lastBlock, BLOCK_TYPE_RAW, chunkSize);
-        output.write(input, position, chunkSize);
-      }
-      position += chunkSize;
-    }
-    return output.toByteArray();
-  }
-
-  public static byte[] decode(final byte[] encoded) {
-    if (encoded == null) {
-      throw new IllegalArgumentException("Encoded data must not be null.");
-    }
-    if (encoded.length < 9) {
-      throw new IllegalArgumentException("Encoded Zstandard frame is too short.");
-    }
-    if ((encoded[0] & 0xFF) != MAGIC0
-        || (encoded[1] & 0xFF) != MAGIC1
-        || (encoded[2] & 0xFF) != MAGIC2
-        || (encoded[3] & 0xFF) != MAGIC3) {
-      throw new IllegalArgumentException("Invalid Zstandard magic number.");
-    }
-    final int[] position = {4};
-    final int descriptor = encoded[position[0]++] & 0xFF;
-    if ((descriptor & 0x08) != 0) {
-      throw new IllegalArgumentException("Reserved Zstandard frame header bit is set.");
-    }
-    final int fcsFlag = (descriptor >>> 6) & 3;
-    final boolean singleSegment = ((descriptor >>> 5) & 1) != 0;
-    if (((descriptor >>> 2) & 1) != 0) {
-      throw new IllegalArgumentException("Zstandard content checksum is not supported.");
-    }
-    final int dictionaryFlag = descriptor & 3;
-    if (!singleSegment) {
-      if (position[0] >= encoded.length) {
-        throw new IllegalArgumentException("Zstandard window descriptor truncated.");
-      }
-      position[0]++;
-    }
-    final int dictionaryBytes;
-    if (dictionaryFlag == 0) {
-      dictionaryBytes = 0;
-    } else if (dictionaryFlag == 1) {
-      dictionaryBytes = 1;
-    } else if (dictionaryFlag == 2) {
-      dictionaryBytes = 2;
-    } else {
-      dictionaryBytes = 4;
-    }
-    if (position[0] + dictionaryBytes > encoded.length) {
-      throw new IllegalArgumentException("Zstandard dictionary id truncated.");
-    }
-    position[0] += dictionaryBytes;
-    final int fcsBytes;
-    if (fcsFlag == 0) {
-      fcsBytes = singleSegment ? 1 : 0;
-    } else if (fcsFlag == 1) {
-      fcsBytes = 2;
-    } else if (fcsFlag == 2) {
-      fcsBytes = 4;
-    } else {
-      fcsBytes = 8;
-    }
-    long expectedLength = -1;
-    if (fcsBytes > 0) {
-      if (position[0] + fcsBytes > encoded.length) {
-        throw new IllegalArgumentException("Zstandard frame content size truncated.");
-      }
-      expectedLength = readLittleEndian(encoded, position[0], fcsBytes);
-      position[0] += fcsBytes;
-      if (fcsBytes == 2) {
-        expectedLength += FRAME_CONTENT_SIZE_TWO_BYTE_OFFSET;
-      }
-      if (expectedLength < 0 || expectedLength > Integer.MAX_VALUE) {
-        throw new IllegalArgumentException(
-            String.format("Zstandard content size out of range: %d", expectedLength));
-      }
-    }
-    final ByteArrayOutputStream output = new ByteArrayOutputStream();
-    boolean lastBlock = false;
-    while (!lastBlock) {
-      if (position[0] + BLOCK_HEADER_BYTES > encoded.length) {
-        throw new IllegalArgumentException("Zstandard block header truncated.");
-      }
-      final int blockHeader =
-          (encoded[position[0]] & 0xFF)
-              | ((encoded[position[0] + 1] & 0xFF) << 8)
-              | ((encoded[position[0] + 2] & 0xFF) << 16);
-      position[0] += BLOCK_HEADER_BYTES;
-      lastBlock = (blockHeader & 1) != 0;
-      final int blockType = (blockHeader >>> BLOCK_LAST_FLAG_BITS) & BLOCK_TYPE_MASK;
-      final int blockSize = (blockHeader >>> BLOCK_SIZE_SHIFT) & BLOCK_SIZE_MASK;
-      if (blockSize > MAXIMUM_BLOCK_SIZE) {
-        throw new IllegalArgumentException(
-            String.format("Zstandard block size exceeds maximum: %d", blockSize));
-      }
-      if (blockType == BLOCK_TYPE_RAW) {
-        if (position[0] + blockSize > encoded.length) {
-          throw new IllegalArgumentException("Zstandard raw block truncated.");
-        }
-        output.write(encoded, position[0], blockSize);
-        position[0] += blockSize;
-      } else if (blockType == BLOCK_TYPE_RLE) {
-        if (position[0] >= encoded.length) {
-          throw new IllegalArgumentException("Zstandard RLE block truncated.");
-        }
-        final byte value = encoded[position[0]++];
-        for (int count = 0; count < blockSize; count++) {
-          output.write(value);
-        }
-      } else if (blockType == 2) {
-        throw new IllegalArgumentException(
-            "Compressed Zstandard blocks are not supported by this codec subset.");
-      } else {
-        throw new IllegalArgumentException("Reserved Zstandard block type.");
-      }
-      if (output.size() > Integer.MAX_VALUE - 8) {
-        throw new IllegalArgumentException("Zstandard output too large.");
-      }
-    }
-    final byte[] result = output.toByteArray();
-    if (expectedLength >= 0 && result.length != expectedLength) {
-      throw new IllegalArgumentException(
-          String.format(
-              "Zstandard content size mismatch. Expected: %d Actual: %d",
-              expectedLength, result.length));
-    }
-    return result;
-  }
-
   private static void writeBlockHeader(
-      final ByteArrayOutputStream output,
+      final BitOutputStream output,
       final boolean lastBlock,
       final int blockType,
       final int blockSize) {
     final int header =
         (lastBlock ? 1 : 0) | (blockType << BLOCK_LAST_FLAG_BITS) | (blockSize << BLOCK_SIZE_SHIFT);
-    output.write(header & 0xFF);
-    output.write((header >>> 8) & 0xFF);
-    output.write((header >>> 16) & 0xFF);
+    output.writeByte(header & 0xFF);
+    output.writeByte((header >>> 8) & 0xFF);
+    output.writeByte((header >>> 16) & 0xFF);
   }
 
   private static void writeLittleEndian(
-      final ByteArrayOutputStream output, final long value, final int byteCount) {
+      final BitOutputStream output, final long value, final int byteCount) {
     for (int byteIter = 0; byteIter < byteCount; byteIter++) {
-      output.write((int) ((value >>> (8 * byteIter)) & 0xFF));
+      output.writeByte((int) ((value >>> (8 * byteIter)) & 0xFF));
     }
   }
 
-  private static long readLittleEndian(final byte[] data, final int offset, final int byteCount) {
+  private static long readLittleEndian(final BitInputStream input, final int byteCount) {
     long value = 0;
     for (int byteIter = 0; byteIter < byteCount; byteIter++) {
-      value |= (long) (data[offset + byteIter] & 0xFF) << (8 * byteIter);
+      value |= (long) (input.readByte() & 0xFF) << (8 * byteIter);
     }
     return value;
   }
