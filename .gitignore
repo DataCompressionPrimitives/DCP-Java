@@ -67,6 +67,8 @@ Thumbs.db
 # YAML files
 *.yml
 *.yaml
+!.github/workflows/*.yml
+!.github/workflows/*.yaml
 
 # Others
 *.swp

@@ -1,0 +1,57 @@
+# DCP-Java examples
+
+Runnable examples with both `main` entry points and JUnit tests live here.
+The `examples` source set is compiled with the library and the example tests
+run as part of the normal `./gradlew test` task.
+
+## Inventory
+
+| Example | Main | Test | Notes |
+|---|---|---|---|
+| DNA | `org.dcp.examples.dna.DnaCompressionExample` | `org.dcp.examples.dna.DnaCompressionTest` | Real TP53 fragment `NM_000546.6:1-500`; unique DNA symbols via `SymbolMultiton`/`SymbolIterator` |
+| PNG decode | `org.dcp.examples.image.PngDecodingExample` | `org.dcp.examples.image.PngDecodingTest` | Supports non-interlaced 8-bit grayscale, RGB and RGBA PNG; validates CRC and all filters |
+| JPEG encode | `org.dcp.examples.image.JpegEncodingExample` | `org.dcp.examples.image.JpegEncodingTest` | Baseline grayscale JPEG with DCT, quantization, standard Huffman tables and bit stuffing |
+| LVQ image | `org.dcp.examples.image.LvqImageExample` | `org.dcp.examples.image.LvqImageTest` | MLL-style adaptive LVQ codebook and index stream |
+| MP3 audio | `org.dcp.examples.audio.Mp3AudioExample` | `org.dcp.examples.audio.Mp3AudioTest` | Simplified MP3-style 576-sample granules: DCT quantization + adaptive range coding |
+| MP4 video | `org.dcp.examples.video.Mp4BpFrameExample` | `org.dcp.examples.video.Mp4BpFrameTest` | I/B/P GOP with `MotionPredictor`, LZ/range residuals, display vs coding order |
+
+## Run
+
+```sh
+./gradlew examplesClasses
+./gradlew runExample -Pexample=org.dcp.examples.dna.DnaCompressionExample
+./gradlew runExample -Pexample=org.dcp.examples.image.PngDecodingExample
+./gradlew runExample -Pexample=org.dcp.examples.image.JpegEncodingExample
+./gradlew runExample -Pexample=org.dcp.examples.image.LvqImageExample
+./gradlew runExample -Pexample=org.dcp.examples.audio.Mp3AudioExample
+./gradlew runExample -Pexample=org.dcp.examples.video.Mp4BpFrameExample
+```
+
+On Windows use `gradlew.bat`.
+
+## Public datasets
+
+The tests include small fixtures under `src/test/resources/public/`:
+
+- PNGSuite `basn2c08.png` from the libpng project.
+- libjpeg-turbo `testorig.jpg`.
+- Google Speech Commands v2 `bed.wav`.
+- NCBI RefSeq TP53 transcript fragment `NM_000546.6:1-500` embedded in the DNA example.
+
+See `src/test/resources/public/README.md` for URLs and attribution.
+
+## Scope
+
+These examples are realistic, testable demonstrations of DCP usage rather than
+full replacements for production MP3/MP4/JPEG/PNG SDKs:
+
+- JPEG encoding is baseline 8-bit grayscale and validated by decoding with
+  `javax.imageio.ImageIO`.
+- PNG decoding covers the common non-interlaced 8-bit color types 0, 2 and 6;
+  DEFLATE uses `java.util.zip.Inflater`.
+- MP3 encoding is a simplified MP3-style spectral frame pipeline using DCP
+  `RangeCodec`, not a compliant MPEG Layer III bitstream encoder.
+- MP4 B/P frames demonstrate GOP ordering, motion prediction and residual
+  codecs, not an ISO BMFF/H.264/HEVC container encoder.
+- LVQ follows the adaptive codebook approach from the MLL project using DCP bit
+  stream primitives.

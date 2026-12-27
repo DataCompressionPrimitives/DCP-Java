@@ -3,6 +3,7 @@
 // =====================
 plugins {
     id 'java'
+    id 'maven-publish'
     id 'jacoco'
     id 'com.diffplug.spotless' version '6.25.0'
 }
@@ -11,10 +12,15 @@ plugins {
 // Project Metadata
 // =====================
 group = 'org.dcp'
-version = '1.0'
+version = providers.gradleProperty('releaseVersion').orElse('1.0.0').get()
+base {
+    archivesName = 'dcp-java'
+}
 java {
     sourceCompatibility = JavaVersion.VERSION_1_8
     targetCompatibility = JavaVersion.VERSION_1_8
+    withSourcesJar()
+    withJavadocJar()
 }
 
 // =====================
@@ -133,6 +139,19 @@ tasks.named('compileTestJava') {
     dependsOn 'format'
 }
 
+tasks.withType(Javadoc).configureEach {
+    options.encoding = 'UTF-8'
+    options.addStringOption('Xdoclint:none', '-quiet')
+}
+
+tasks.register('runExample', JavaExec) {
+    group = 'Examples'
+    description = 'Runs an example main class; pass -Pexample=<fully.qualified.Main>.'
+    dependsOn 'examplesClasses'
+    classpath = sourceSets.examples.runtimeClasspath
+    mainClass.set(providers.gradleProperty('example').orElse('org.dcp.examples.dna.DnaCompressionExample'))
+}
+
 // =====================
 // Testing & Coverage
 // =====================
@@ -151,5 +170,49 @@ jacocoTestReport {
         html.required = true
         xml.required = true
         csv.required = false
+    }
+}
+
+// =====================
+// Publishing
+// =====================
+publishing {
+    publications {
+        mavenJava(MavenPublication) {
+            from components.java
+            artifactId = 'dcp-java'
+            pom {
+                name = 'Data Compression Primitives (DCP) for Java'
+                description = 'Streaming bit primitives, variable-length integer codes and compression codecs for Java.'
+                url = 'https://github.com/DataCompressionPrimitives/DCP-Java'
+                licenses {
+                    license {
+                        name = 'Apache License, Version 2.0'
+                        url = 'https://www.apache.org/licenses/LICENSE-2.0'
+                    }
+                }
+                scm {
+                    connection = 'scm:git:https://github.com/DataCompressionPrimitives/DCP-Java.git'
+                    developerConnection = 'scm:git:ssh://git@github.com/DataCompressionPrimitives/DCP-Java.git'
+                    url = 'https://github.com/DataCompressionPrimitives/DCP-Java'
+                }
+                developers {
+                    developer {
+                        id = 'guilt'
+                        name = 'Karthik Kumar Viswanathan'
+                    }
+                }
+            }
+        }
+    }
+    repositories {
+        maven {
+            name = 'GitHubPackages'
+            url = uri('https://maven.pkg.github.com/DataCompressionPrimitives/DCP-Java')
+            credentials {
+                username = System.getenv('GITHUB_ACTOR') ?: project.findProperty('gpr.user') ?: ''
+                password = System.getenv('GITHUB_TOKEN') ?: project.findProperty('gpr.key') ?: ''
+            }
+        }
     }
 }

@@ -1,42 +1,298 @@
-# Data Compression Primitives - Java
+# Data Compression Primitives (DCP) for Java
 
-This repository is the Java implementation of the Data Compression Primitives (DCP) project. The goal of DCP is to map out and implement the fundamental data structures and algorithms in data compression, making them accessible, readable, and reusable for all developers.
+[![CI](https://github.com/DataCompressionPrimitives/DCP-Java/actions/workflows/ci.yml/badge.svg)](https://github.com/DataCompressionPrimitives/DCP-Java/actions/workflows/ci.yml)
+[![Release](https://github.com/DataCompressionPrimitives/DCP-Java/actions/workflows/release.yml/badge.svg)](https://github.com/DataCompressionPrimitives/DCP-Java/actions/workflows/release.yml)
+[![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE.md)
 
-## Project Philosophy
+**DCP-Java** is the Java implementation of the Data Compression Primitives
+project. It provides streaming bit primitives, variable-length integer codes,
+symbol and array containers, and a large family of compression codecs behind a
+small, consistent bit-stream API.
 
-Why isn't all the great data compression code in ONE usable library? DCP aims to provide a comprehensive, language-agnostic set of primitives so that anyone can build robust, efficient data systems from the ground up. We value readable and modifiable code over raw speed—making it easy for others to learn from, use, and extend.
+The library is designed to be readable, reusable, and extensible: every codec
+works on caller-provided `BitInputStream` and `BitOutputStream` instances, so
+it can sit inside a file pipeline, a network stream, a container format, or an
+in-memory buffer without forcing a particular byte-array representation.
 
-## Call for Volunteers
+[Developing](DEVELOP.md) ·
+[Implementations](IMPLEMENTATIONS.md) ·
+[Examples](examples/) ·
+[License](LICENSE.md)
 
-We request volunteers to implement the remaining primitives in this Java library. If you are interested in implementing these primitives in another language, fork the main [DataCompressionPrimitives repository](https://github.com/DataCompressionPrimitives/DataCompressionPrimitives), create your language-specific implementation, and link it back in a pull request. 
+## Quick start
 
-## List of Implementations
+```java
+import org.dcp.entities.bit.BitStreamCodec;
+import org.dcp.entities.codes.HuffmanCodec;
+import org.dcp.io.impl.ByteArrayBitInputStream;
+import org.dcp.io.impl.ByteArrayBitOutputStream;
 
-See [IMPLEMENTATIONS.md](IMPLEMENTATIONS.md) for a detailed, up-to-date status of all implemented Data Compression Primitives in this Java library.
+BitStreamCodec<Integer> codec = new HuffmanCodec();
+byte[] input = "compression primitives".getBytes(java.nio.charset.StandardCharsets.UTF_8);
 
-## Building and Testing
+ByteArrayBitOutputStream encoded = new ByteArrayBitOutputStream();
+codec.encodeTo(encoded, new ByteArrayBitInputStream(input), input.length);
+encoded.flushBits();
+byte[] compressed = encoded.toByteArray();
 
-This project is built with Gradle and targets Java 8 for maximum compatibility.The goal is to support as many developer environments as possible.
-
-To build the project:
-```bash
-./gradlew build
+ByteArrayBitOutputStream decoded = new ByteArrayBitOutputStream();
+codec.decodeFrom(new ByteArrayBitInputStream(compressed), decoded, input.length);
+decoded.flushBits();
+byte[] restored = decoded.toByteArray();
 ```
 
-To run tests:
-```bash
-./gradlew test
+The `Integer` hint is the number of bytes to encode and, for `decodeFrom`, the
+number of decoded bytes to produce. Other codec families can define their own
+hint type.
+
+For streaming I/O use `ChannelBitInputStream` / `ChannelBitOutputStream` around
+`java.nio.channels.ReadableByteChannel` / `WritableByteChannel`. Both provide
+buffered byte fast paths, emit no extra framing, and expose
+`BitStreamMetrics` for counting bits and bytes.
+
+## What is included
+
+| Area | Examples |
+|---|---|
+| Bit I/O | Bit, BitBuffer, BitInputStream, BitOutputStream, metrics, byte fast paths |
+| Variable-length integers | Elias, Golomb, Rice, Exponential Golomb, Fibonacci, Even-Rodeh, Levenshtein, Comma, Taboo, Escape, StartStop, Varint, big integers |
+| Arrays and containers | Array, IndexedArray, SparseArray, MapSerDe, ObjectSerDe, RoaringBitmap |
+| Prefix and statistical codecs | Huffman, Shannon-Fano, Tunstall, Arithmetic, Range, ANS, ACB, CABAC, DMC, CTW, PPM, N-gram |
+| Dictionary and transform codecs | RLE, MTF, BPE, LZ, Snappy, Zstandard subset, Brotli, BWT, Delta |
+| Symbol codecs | Morse, Varicode, Smaz, VariableName, DNA-style `SymbolSequenceCodec` |
+| Lossy primitives | Banding, clustering, vector/scalar quantizers, PCA-style sampling, LVQ example, Bloom filter, HyperLogLog |
+| Examples | DNA symbols, PNG decoding, baseline JPEG encoding, LVQ images, MP3-style audio, MP4-style I/P/B frames |
+
+See [IMPLEMENTATIONS.md](IMPLEMENTATIONS.md) for the full status table.
+
+## Use from another project
+
+Published artifacts use group `org.dcp`, artifact `dcp-java`, and the release
+version (`1.0.0` for the initial release). Releases are published to GitHub
+Packages and attached to GitHub Releases as `dcp-java-<version>.jar`, plus
+sources and Javadoc jars.
+
+### Gradle
+
+```groovy
+repositories {
+    mavenCentral()
+    maven {
+        url = uri("https://maven.pkg.github.com/DataCompressionPrimitives/DCP-Java")
+        credentials {
+            username = project.findProperty("gpr.user") ?: System.getenv("GITHUB_ACTOR")
+            password = project.findProperty("gpr.key") ?: System.getenv("GITHUB_TOKEN")
+        }
+    }
+}
+
+dependencies {
+    implementation("org.dcp:dcp-java:1.0.0")
+}
 ```
 
-To automatically format all source files:
-```bash
-./gradlew format
+Kotlin DSL:
+
+```kotlin
+repositories {
+    maven {
+        url = uri("https://maven.pkg.github.com/DataCompressionPrimitives/DCP-Java")
+        credentials {
+            username = providers.gradleProperty("gpr.user").orNull
+                ?: System.getenv("GITHUB_ACTOR")
+            password = providers.gradleProperty("gpr.key").orNull
+                ?: System.getenv("GITHUB_TOKEN")
+        }
+    }
+}
+
+dependencies {
+    implementation("org.dcp:dcp-java:1.0.0")
+}
 ```
+
+### Maven
+
+Add the GitHub Packages repository to `pom.xml`:
+
+```xml
+<repositories>
+  <repository>
+    <id>github</id>
+    <url>https://maven.pkg.github.com/DataCompressionPrimitives/DCP-Java</url>
+  </repository>
+</repositories>
+
+<dependencies>
+  <dependency>
+    <groupId>org.dcp</groupId>
+    <artifactId>dcp-java</artifactId>
+    <version>1.0.0</version>
+  </dependency>
+</dependencies>
+```
+
+Add credentials in `~/.m2/settings.xml` (use a GitHub token with
+`read:packages`):
+
+```xml
+<servers>
+  <server>
+    <id>github</id>
+    <username>YOUR_GITHUB_USERNAME</username>
+    <password>YOUR_GITHUB_TOKEN</password>
+  </server>
+</servers>
+```
+
+### Ivy
+
+`ivysettings.xml`:
+
+```xml
+<ivysettings>
+  <settings defaultResolver="github"/>
+  <credentials host="maven.pkg.github.com"
+               realm="GitHub Package Registry"
+               username="${github.actor}"
+               passwd="${github.token}"/>
+  <resolvers>
+    <ibiblio name="github" m2compatible="true"
+             root="https://maven.pkg.github.com/DataCompressionPrimitives/DCP-Java"/>
+  </resolvers>
+</ivysettings>
+```
+
+`ivy.xml`:
+
+```xml
+<dependencies>
+  <dependency org="org.dcp" name="dcp-java" rev="1.0.0"/>
+</dependencies>
+```
+
+### Direct jar
+
+Download `dcp-java-<version>.jar` from the
+[Releases](https://github.com/DataCompressionPrimitives/DCP-Java/releases) page
+and put it on the classpath:
+
+```sh
+javac -cp dcp-java-1.0.0.jar MyApp.java
+java -cp .:dcp-java-1.0.0.jar MyApp
+```
+
+On Windows use `;` instead of `:` in the classpath.
+
+### Local publishing
+
+Build and install into the local Maven repository without any remote account:
+
+```sh
+./gradlew publishToMavenLocal
+```
+
+Then consume `org.dcp:dcp-java:1.0.0` from `~/.m2/repository` as usual.
+
+## Streaming model
+
+Codecs implement:
+
+```java
+public interface BitStreamCodec<H> {
+  void encodeTo(BitOutputStream bitOutputStream, BitInputStream bitInputStream, H hint);
+  void decodeFrom(BitInputStream bitInputStream, BitOutputStream bitOutputStream, H hint);
+}
+```
+
+Important properties:
+
+- Output is written directly to the supplied `BitOutputStream`; input is read
+  directly from the supplied `BitInputStream`.
+- `encodeTo` never requires the input to be buffered by the caller. Some
+  codecs that need a frequency table internally buffer the hinted input, while
+  decode paths stream output.
+- Byte codecs use an `Integer` hint: input byte count for encoding and decoded
+  byte count for decoding. Self-describing formats such as Zstandard frames can
+  ignore or validate the decode hint.
+- The legacy `byte[] encode(...)` / `byte[] decode(...)` codec APIs were
+  removed; tests use the shared streaming test helper in
+  `examples/src/test` or the main library streams directly.
+
+## Symbols and DNA example
+
+`Symbol` is a derivable unique symbol type. `SymbolMultiton` gives a bidirectional
+key-to-symbol and symbol-to-key registry, and `SymbolIterator` lazily interns
+keys into canonical symbol instances. `SymbolSequenceCodec` compresses an
+`Iterable<Symbol>` directly, without converting symbols to bytes.
+
+```java
+SymbolSequenceCodec<DNASymbol> codec =
+    new SymbolSequenceCodec<>(DNASymbol::fromKey);
+ByteArrayBitOutputStream out = new ByteArrayBitOutputStream();
+codec.writeTo(out, new SymbolIterator<>(DNASymbol.alphabet(), dnaKeys));
+```
+
+The DNA example compresses a real 500-base TP53 transcript fragment
+(`NM_000546.6:1-500`) from 500 bases to 157 bytes and reconstructs it exactly.
+The `DNASymbol` test fixture deliberately gives A, C, G and T the same
+`indexValue` (0) to prove uniqueness comes from the multiton key, not the index.
+
+## Examples
+
+The repository includes runnable `main` classes and JUnit tests under
+`examples/`:
+
+| Example | Main class | What it demonstrates |
+|---|---|---|
+| DNA | `org.dcp.examples.dna.DnaCompressionExample` | Real TP53 sequence, unique DNA symbols, multiton reverse mapping |
+| PNG | `org.dcp.examples.image.PngDecodingExample` | Real PNG chunks, CRC validation, inflate, all five PNG filters |
+| JPEG | `org.dcp.examples.image.JpegEncodingExample` | Valid baseline grayscale JPEG readable by Java ImageIO |
+| LVQ | `org.dcp.examples.image.LvqImageExample` | MLL-style adaptive LVQ codebook for grayscale images |
+| MP3 | `org.dcp.examples.audio.Mp3AudioExample` | 576-sample granules, DCT quantization, adaptive range coding |
+| MP4 | `org.dcp.examples.video.Mp4BpFrameExample` | I/B/P GOP with motion prediction and LZ/range residuals |
+
+Run one from Gradle:
+
+```sh
+./gradlew runExample -Pexample=org.dcp.examples.image.JpegEncodingExample
+```
+
+Public dataset fixtures used by the tests live in
+`examples/src/test/resources/public/` with sources and attribution in its
+`README.md`.
+
+## Build and test
+
+Requirements: a JDK 17+ to run Gradle (the library is compiled for Java 8) and
+the Gradle wrapper.
+
+```sh
+./gradlew test                 # unit, codec, error, performance, example tests
+./gradlew clean build          # jars, sources jar, javadoc jar, checks
+./gradlew lint                 # license headers and spotless formatting
+./gradlew format               # auto-format and add license headers
+./gradlew publishToMavenLocal  # install org.dcp:dcp-java locally
+```
+
+On Windows use `gradlew.bat`.
+
+## Documentation
+
+| Document | Contents |
+|---|---|
+| [DEVELOP.md](DEVELOP.md) | Architecture, repository layout, streaming model, symbols, examples, tests, CI/CD, release process, credits |
+| [IMPLEMENTATIONS.md](IMPLEMENTATIONS.md) | Status of implemented primitives and codecs |
+| [examples/README.md](examples/README.md) | Example inventory, run commands and public dataset notes |
+
+## Contributing
+
+Issues and pull requests are welcome. Please run `./gradlew lint test` before
+submitting a change, add tests for new primitives or codecs, and keep new
+codecs streaming through `BitInputStream`/`BitOutputStream`.
 
 ## License
 
-Please see the included [LICENSE.md](LICENSE.md) in this repository.
+Apache License 2.0. See [LICENSE.md](LICENSE.md).
 
-## Feedback and Contributing
-
-Please file a GitHub issue if you find any bugs or have suggestions. Pull requests are very welcome!
+Copyright (c) 2026 Karthik Kumar Viswanathan.

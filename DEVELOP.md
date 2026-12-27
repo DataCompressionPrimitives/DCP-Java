@@ -1,0 +1,304 @@
+# Developing DCP-Java
+
+This document describes the architecture, repository layout, build and test
+workflow, examples, public dataset fixtures, CI/CD and release process.
+
+## Architecture
+
+DCP-Java is a small Java 8 library built around three ideas:
+
+1. **Everything is a bit stream.** Primitives implement
+   `BitStreamSerializable<T>` and codecs implement `BitStreamCodec<H>`; neither
+   requires the caller to materialize a `byte[]` for the whole payload.
+2. **One streaming contract for codecs.** `encodeTo` receives both the output
+   stream and the input stream; `decodeFrom` receives both input and output
+   streams. The hint carries only the framing information a codec needs.
+3. **Readable implementations over micro-optimized blobs.** Shared helpers
+   (`BitStreamCodecSupport`, `ArithmeticCodingEngine`, `PrefixCodecSupport`,
+   `LossyCodecSupport`) keep bit conventions and validation consistent.
+
+### Layer map
+
+```text
+org.dcp.io
+  BitInputStream / BitOutputStream       bit and byte access, flush, metrics
+  impl/ByteArrayBit*Stream               in-memory streams
+  impl/ChannelBit*Stream                 buffered NIO channel streams
+
+org.dcp.entities
+  primitives/                            variable-length and fixed-width integers
+  array/ object/                         structured serializers
+  bit/                                   Bit, BitBuffer, BitStreamCodec<H>
+  codes/                                 byte-stream compression codecs
+  symbol/                                Symbol, SymbolMultiton, SymbolSequenceCodec,
+                                         Morse/Varicode/Smaz/VariableName codecs
+  lossy/                                 quantization and sampler primitives
+  specialized/                           motion prediction, stream deltas, color/sample helpers
+
+examples/src/main                      runnable use-case examples
+examples/src/test                      example tests and public fixtures
+src/main                              library implementation
+src/test                              library tests
+```
+
+### Bit streams and metrics
+
+`BitInputStream` and `BitOutputStream` expose both bit operations (`readBit`,
+`writeBit`, `readByte`, `writeByte`, `readBytes`, `writeBytes`) and `flushBits`.
+The channel-backed implementations use an 8 KiB buffer and aligned byte fast
+paths; the byte-array implementations are growable in-memory streams.
+
+`BitStreamMetrics` counts bits/bytes read and written plus flushes, and is
+available via `metrics()` on the supplied stream. Codecs do not depend on the
+concrete stream implementation.
+
+### Codec hint contract
+
+Byte codecs use `BitStreamCodec<Integer>`:
+
+- `encodeTo(..., hint)` reads exactly `hint` input bytes and writes the codec
+  payload.
+- `decodeFrom(..., hint)` produces exactly `hint` decoded bytes when the format
+  does not carry its own length; self-describing formats may validate the hint
+  or ignore it when null.
+- No implicit 32-bit length header is written by the codec. Callers that need
+  length framing provide it in their own container or hint.
+
+Examples of payload decisions:
+
+- `RangeCodec`, `AnsCodec`, `ArithmeticCodec`, `PpmCodec`, `DmcCodec`,
+  `CabacCodec`, `CtwCodec`, `NgramCodec`, `HuffmanCodec`, `ShannonFanoCodec`,
+  `AcbCodec` decode using the supplied hint.
+- `SnappyCodec` and `ZstandardCodec` payloads are self-describing and validate
+  frame/content sizes where present.
+- `BpeCodec` and `TunstallCodec` read compact headers from the payload and
+  expand directly to the output stream.
+
+Legacy per-codec `byte[] encode(...)` and `byte[] decode(...)` methods were
+removed. Tests that need byte-array convenience use the streaming test helper
+`examples/src/test/java/org/dcp/test/entities/codes/CodecTestSupport.java` or
+call `BitStreamCodec` directly.
+
+### Symbol model
+
+`Symbol` is an abstract derivable symbol type:
+
+- `indexValue()` is a per-symbol metadata index, not the uniqueness key.
+- `key()` is the unique value key used by symbolic compression; subclasses
+  override it when needed.
+- Unique instances are obtained from `SymbolMultiton<K, S extends Symbol>`,
+  which maintains a bijection key -> symbol and symbol -> key (`keyOf`).
+- `SymbolIterator<K, S>` lazily interns keys through a multiton, so an
+  `Iterable<DNASymbol>` can be compressed without allocating one symbol object
+  per base.
+- `SymbolSequenceCodec<T extends Symbol>` builds a canonical Huffman code over
+  the distinct symbol keys and writes/reads sequences directly through
+  `BitOutputStream`/`BitInputStream`.
+
+The DNA example gives A, C, G and T the same `indexValue = 0` while keeping
+them distinct through multiton keys, and reverse-maps canonical symbols back to
+their base characters.
+
+## Repository layout
+
+| Path | Purpose |
+|---|---|
+| `src/main/java/org/dcp/` | Library source |
+| `src/test/java/org/dcp/` | Unit, integration, error coverage and performance tests |
+| `examples/src/main/java/org/dcp/examples/` | Example main classes |
+| `examples/src/test/java/org/dcp/examples/` | Example tests |
+| `examples/src/test/resources/public/` | Public dataset fixtures and attribution |
+| `code/License.tmpl` | License header template |
+| `IMPLEMENTATIONS.md` | Primitive/codec implementation status table |
+| `README.md` | User-facing overview and consumption instructions |
+| `DEVELOP.md` | This document |
+| `.github/workflows/ci.yml` | CI test matrix and lint checks |
+| `.github/workflows/release.yml` | Tag-driven jar release and GitHub Packages publish |
+
+## Build and test
+
+Requirements:
+
+- JDK 17+ to run Gradle 8.14.1 (the library itself targets Java 8 via
+  `options.release = 8` and `sourceCompatibility`/`targetCompatibility` 1.8).
+- No other system tools; examples use JDK classes (`javax.imageio`,
+  `java.util.zip`).
+
+Commands:
+
+```sh
+./gradlew test                 # all library and example tests
+./gradlew clean build          # compile, test, jar, sources jar, javadoc jar
+./gradlew lint                 # license header check + spotless check
+./gradlew format               # apply license headers + google-java-format
+./gradlew examplesClasses      # compile examples only
+./gradlew runExample -Pexample=org.dcp.examples.dna.DnaCompressionExample
+./gradlew publishToMavenLocal  # install org.dcp:dcp-java in ~/.m2
+```
+
+Windows uses `gradlew.bat` with the same task names. `build.gradle` encodes
+UTF-8 for compilation and tests and configures the Gradle daemon with
+`-Dfile.encoding=UTF-8` in `gradle.properties`.
+
+### Formatting and license checks
+
+- Spotless applies `google-java-format` 1.17.0.
+- `license` checks that every Java source under `src/` and `examples/src/`
+  starts with the license marker within its first 512 characters.
+- `licenseFormat` adds the header from `code/License.tmpl` only when missing.
+- `lint` runs both checks without rewriting files.
+
+## Examples
+
+See `examples/README.md` for the full inventory. Summary:
+
+- **DNA:** `SymbolSequenceCodec`, `SymbolMultiton`, `SymbolIterator` over a real
+  500-base TP53 TP53 RefSeq fragment (`NM_000546.6:1-500`); 157-byte output,
+  exact reconstruction.
+- **PNG:** `PngDecoder` parses real PNG signature/chunks, verifies CRC32,
+  inflates IDAT with `java.util.zip.Inflater`, validates IHDR and unfilters
+  None/Sub/Up/Average/Paeth scanlines for 8-bit grayscale, RGB and RGBA.
+- **JPEG:** `JpegEncoder` writes a baseline grayscale JPEG (APP0, DQT, SOF0,
+  DHT, SOS, entropy data, EOI) with standard luminance tables, DCT,
+  quantization and byte stuffing; tests decode the output with ImageIO.
+- **LVQ:** `LvqImageExample` adapts the MLL project's LVQ codebook update rule
+  for grayscale blocks and writes codebook and packed index payloads through
+  `BitOutputStream`.
+- **MP3-style audio:** `Mp3AudioExample` processes 576-sample granules with DCT,
+  per-frame adaptive quantization and `RangeCodec` payloads. Tests cover a
+  synthetic multi-tone signal and a real Google Speech Commands WAV clip.
+- **MP4-style B/P frames:** `Mp4BpFrameExample` encodes I/P/B GOPs in coding
+  order, uses `MotionPredictor` for translations, chooses the closer of past
+  and future references for B frames, and compresses residuals with
+  `RangeCodec` (I frames use `LzCodec`). Tests cover synthetic panning and
+  crops from a public JPEG image.
+
+### Public fixtures
+
+`examples/src/test/resources/public/` contains:
+
+- `pngsuite/basn2c08.png` from libpng's PNGSuite (non-interlaced 8-bit RGB).
+- `libjpeg-turbo/testorig.jpg` from libjpeg-turbo test images.
+- `speech-commands/bed.wav` from Google Speech Commands v2.
+- Attribution and source URLs are in `examples/src/test/resources/public/README.md`.
+
+Example tests are part of the normal `test` task via the custom `examples`
+source set; `test` has `examplesClasses` output and `examples/src/test/resources`
+on its classpath.
+
+## Testing strategy
+
+- `src/test/java/org/dcp/test/entities/codes/` — codec roundtrips, known vectors,
+  compression-ratio sanity checks, malformed-input rejection.
+- `src/test/java/org/dcp/test/entities/primitives/` — integer code families,
+  boundary and branch coverage.
+- `src/test/java/org/dcp/test/io/` — stream semantics, byte fast paths, metrics.
+- `src/test/java/org/dcp/test/entities/LargeDataPerformanceTest.java` —
+  MB-scale in-memory and file compression roundtrips with coarse timing limits.
+- `examples/src/test/` — real-world use-case tests with public datasets.
+
+Coverage is generated by JaCoCo (`jacocoTestReport` runs after `test`) and
+uploaded by CI. New codecs should include roundtrip, empty, single-symbol,
+all-byte-value, malformed-input and stream-decode tests where applicable.
+
+## CI / CD
+
+### Continuous integration
+
+`.github/workflows/ci.yml` runs on pushes to `master`/`main`/`develop`, pull
+requests and manual dispatch:
+
+- **test** matrix: `ubuntu-latest`, `windows-latest`, `macos-latest` with
+  Temurin JDK 17 and Gradle; runs `clean test`; on Linux also runs every example
+  main via `runExample` and uploads the JaCoCo report.
+- **lint**: Ubuntu, runs `lint` (license + Spotless).
+
+### Release
+
+`.github/workflows/release.yml` runs on `v*.*.*` tags and manual dispatch:
+
+1. Resolves the release version from the tag (`v1.2.3` -> `1.2.3`); manual
+   dispatch produces `0.0.0-dev-<short-sha>`.
+2. Runs `clean test build -PreleaseVersion=<version>`.
+3. On tags, publishes to GitHub Packages at
+   `https://maven.pkg.github.com/DataCompressionPrimitives/DCP-Java` using
+   `GITHUB_TOKEN` (`packages: write`).
+4. Stages `dcp-java-<version>.jar`, `-sources.jar`, `-javadoc.jar` and
+   `checksums.txt`, uploads them as a workflow artifact, and creates a GitHub
+   Release with those assets and generated release notes.
+
+Consumers can use GitHub Packages coordinates for Gradle/Maven/Ivy, or download
+the release jar directly; see `README.md` for scaffold snippets.
+
+## Publishing and consuming
+
+Coordinates:
+
+```text
+groupId:    org.dcp
+artifactId: dcp-java
+version:    <tag without leading v, or 1.0.0 default>
+```
+
+Artifacts:
+
+- `dcp-java-<version>.jar`
+- `dcp-java-<version>-sources.jar`
+- `dcp-java-<version>-javadoc.jar`
+- matching `.pom` when published to a Maven repository
+
+Local check:
+
+```sh
+./gradlew publishToMavenLocal
+# then add ~/.m2 to repositories and depend on org.dcp:dcp-java:1.0.0
+```
+
+Remote checks:
+
+- Gradle/Maven/Ivy snippets are in `README.md` under "Use from another project".
+- GitHub Packages requires a token with `read:packages` for consumers.
+- Direct release jars require no authentication.
+
+## Release checklist
+
+1. Update `README.md`, `DEVELOP.md`, `IMPLEMENTATIONS.md` and examples for
+   accuracy; run `./gradlew format` if needed.
+2. Run `./gradlew lint clean test build`.
+3. Optionally run `./gradlew publishToMavenLocal` and verify a tiny consumer
+   project resolves `org.dcp:dcp-java:<version>`.
+4. Commit on `master` with a clean message and push.
+5. Tag the release `vX.Y.Z` and push the tag.
+6. Watch CI and the Release workflow; verify the GitHub Release assets,
+   `checksums.txt`, and the GitHub Packages version.
+7. Verify the README consumption snippets still match the published artifact
+   and repository URL.
+
+## Scope and known limitations
+
+- `ZstandardCodec` implements the valid raw/RLE block subset of Zstandard
+  frames; compressed block decoding is intentionally rejected.
+- Example JPEG encoding is baseline 8-bit grayscale only; PNG decoding supports
+  non-interlaced 8-bit color types 0/2/6; MP3/MP4 examples are simplified
+  DCP-powered pipelines rather than full standards-compliant bitstream encoders.
+- The library targets Java 8 bytecode; CI runs on JDK 17 to build and test.
+- `SymbolSequenceCodec` buffers only the alphabet/frequency table and streams
+  canonical Huffman codes; it iterates the supplied `Iterable` twice.
+
+## Credits
+
+DCP-Java builds on the original Data Compression Primitives project and the
+following tools, specifications and public data:
+
+- **Gradle**, **Spotless**, **google-java-format**, **JUnit 4** and **JaCoCo**.
+- **Java standard library**: `java.nio.channels`, `java.util.zip`,
+  `javax.imageio`.
+- **libpng PNGSuite** (`basn2c08.png`), **libjpeg-turbo** test images
+  (`testorig.jpg`), **Google Speech Commands v2** (`bed.wav`) and **NCBI RefSeq**
+  TP53 (`NM_000546.6`) for example fixtures/tests.
+- **MLL** LVQ implementation by the same author as the reference for the LVQ
+  example.
+- **PNG**, **JPEG**, **Zstandard**, **Snappy**, **Brotli**, **MP3**, **MP4**
+  and compression algorithm specifications for format details and examples.
+
+DCP-Java is licensed under the Apache License 2.0.
