@@ -11,12 +11,10 @@ package org.dcp.entities.codes;
 import java.util.ArrayList;
 import java.util.List;
 import org.dcp.entities.bit.BitStreamCodec;
-import org.dcp.entities.bit.ByteArrayCodecAdapter;
+import org.dcp.entities.bit.BitStreamCodecSupport;
+import org.dcp.entities.primitives.UnsignedInteger;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
-import org.dcp.io.impl.ByteArrayBitInputStream;
-import org.dcp.io.impl.ByteArrayBitOutputStream;
-import org.dcp.util.BitUtil;
 
 /**
  * Dynamic Markov Compression (DMC) codec for byte arrays.
@@ -33,7 +31,30 @@ public final class DmcCodec implements BitStreamCodec<Integer> {
       final BitOutputStream bitOutputStream,
       final BitInputStream bitInputStream,
       final Integer hint) {
-    ByteArrayCodecAdapter.encodeTo(bitOutputStream, bitInputStream, hint, DmcCodec::encode);
+    if (hint == null || hint < 0) {
+      throw new IllegalArgumentException("DMC length hint must be non-negative.");
+    }
+    if (hint == 0) return;
+    final Model model = new Model();
+    final ArithmeticCodingEngine.Encoder encoder =
+        new ArithmeticCodingEngine.Encoder(bitOutputStream);
+    for (int index = 0; index < hint; index++) {
+      final int inputByte = bitInputStream.readByte() & 0xFF;
+      for (int bitIndex = 7; bitIndex >= 0; bitIndex--) {
+        final int bit = (inputByte >>> bitIndex) & 1;
+        final State state = model.current();
+        final long zeroCount = state.zeroCount;
+        final long total = state.zeroCount + state.oneCount;
+        if (bit == 0) {
+          encoder.encode(0, zeroCount, total);
+        } else {
+          encoder.encode(zeroCount, total, total);
+        }
+        model.afterBit(bit);
+      }
+    }
+    encoder.finish();
+    new UnsignedInteger(0, 32).writeTo(bitOutputStream);
   }
 
   @Override
@@ -41,7 +62,33 @@ public final class DmcCodec implements BitStreamCodec<Integer> {
       final BitInputStream bitInputStream,
       final BitOutputStream bitOutputStream,
       final Integer hint) {
-    ByteArrayCodecAdapter.decodeFrom(bitInputStream, bitOutputStream, hint, DmcCodec::decode);
+    if (hint == null || hint < 0) {
+      throw new IllegalArgumentException("DMC length hint must be non-negative.");
+    }
+    if (hint == 0) return;
+    final Model model = new Model();
+    final ArithmeticCodingEngine.Decoder decoder =
+        new ArithmeticCodingEngine.Decoder(bitInputStream);
+    for (int byteIndex = 0; byteIndex < hint; byteIndex++) {
+      int value = 0;
+      for (int bitIndex = 7; bitIndex >= 0; bitIndex--) {
+        final State state = model.current();
+        final long zeroCount = state.zeroCount;
+        final long total = state.zeroCount + state.oneCount;
+        final long symbolValue = decoder.value(total);
+        final int bit;
+        if (symbolValue < zeroCount) {
+          bit = 0;
+          decoder.update(0, zeroCount, total);
+        } else {
+          bit = 1;
+          decoder.update(zeroCount, total, total);
+        }
+        model.afterBit(bit);
+        value = (value << 1) | bit;
+      }
+      bitOutputStream.writeByte(value);
+    }
   }
 
   private static final int CLONE_THRESHOLD = 1 << 9;
@@ -108,78 +155,10 @@ public final class DmcCodec implements BitStreamCodec<Integer> {
   }
 
   public static byte[] encode(final byte[] input) {
-    if (input == null) {
-      throw new IllegalArgumentException("Input must not be null.");
-    }
-    final ByteArrayBitOutputStream bitOutputStream = new ByteArrayBitOutputStream();
-    BitUtil.writeUnsignedLong(bitOutputStream, input.length, 32);
-    if (input.length == 0) {
-      bitOutputStream.flushBits();
-      return bitOutputStream.toByteArray();
-    }
-    final Model model = new Model();
-    final ArithmeticCodingEngine.Encoder encoder =
-        new ArithmeticCodingEngine.Encoder(bitOutputStream);
-    for (final byte inputByte : input) {
-      for (int bitIndex = 7; bitIndex >= 0; bitIndex--) {
-        final int bit = (inputByte >>> bitIndex) & 1;
-        final State state = model.current();
-        final long zeroCount = state.zeroCount;
-        final long total = state.zeroCount + state.oneCount;
-        if (bit == 0) {
-          encoder.encode(0, zeroCount, total);
-        } else {
-          encoder.encode(zeroCount, total, total);
-        }
-        model.afterBit(bit);
-      }
-    }
-    encoder.finish();
-    BitUtil.writeUnsignedLong(bitOutputStream, 0, 32);
-    bitOutputStream.flushBits();
-    return bitOutputStream.toByteArray();
+    return BitStreamCodecSupport.encodeWithLengthHeader(new DmcCodec(), input);
   }
 
   public static byte[] decode(final byte[] encoded) {
-    if (encoded == null) {
-      throw new IllegalArgumentException("Encoded data must not be null.");
-    }
-    if (encoded.length < 4) {
-      throw new IllegalArgumentException("Encoded data is too short.");
-    }
-    final BitInputStream bitInputStream = new ByteArrayBitInputStream(encoded);
-    final long length = BitUtil.readUnsignedLong(bitInputStream, 32);
-    if (length < 0 || length > Integer.MAX_VALUE) {
-      throw new IllegalArgumentException(
-          String.format("Encoded length out of range. Length: %d", length));
-    }
-    if (length == 0) {
-      return new byte[0];
-    }
-    final Model model = new Model();
-    final ArithmeticCodingEngine.Decoder decoder =
-        new ArithmeticCodingEngine.Decoder(bitInputStream);
-    final byte[] output = new byte[(int) length];
-    for (int byteIndex = 0; byteIndex < output.length; byteIndex++) {
-      int value = 0;
-      for (int bitIndex = 7; bitIndex >= 0; bitIndex--) {
-        final State state = model.current();
-        final long zeroCount = state.zeroCount;
-        final long total = state.zeroCount + state.oneCount;
-        final long symbolValue = decoder.value(total);
-        final int bit;
-        if (symbolValue < zeroCount) {
-          bit = 0;
-          decoder.update(0, zeroCount, total);
-        } else {
-          bit = 1;
-          decoder.update(zeroCount, total, total);
-        }
-        model.afterBit(bit);
-        value = (value << 1) | bit;
-      }
-      output[byteIndex] = (byte) value;
-    }
-    return output;
+    return BitStreamCodecSupport.decodeWithLengthHeader(new DmcCodec(), encoded);
   }
 }

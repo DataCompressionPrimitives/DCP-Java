@@ -9,11 +9,9 @@
 package org.dcp.entities.codes;
 
 import org.dcp.entities.bit.BitStreamCodec;
-import org.dcp.entities.bit.ByteArrayCodecAdapter;
+import org.dcp.entities.bit.BitStreamCodecSupport;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
-import org.dcp.io.impl.ByteArrayBitInputStream;
-import org.dcp.io.impl.ByteArrayBitOutputStream;
 import org.dcp.util.BitUtil;
 
 /**
@@ -24,14 +22,55 @@ import org.dcp.util.BitUtil;
  */
 public final class CtwCodec implements BitStreamCodec<Integer> {
 
-  public CtwCodec() {}
+  private final int depth;
+
+  public CtwCodec() {
+    this(8);
+  }
+
+  public CtwCodec(final int depth) {
+    if (depth < 1 || depth > 12) {
+      throw new IllegalArgumentException(
+          String.format("CTW depth must be in range 1-12. Depth: %d", depth));
+    }
+    this.depth = depth;
+  }
 
   @Override
   public void encodeTo(
       final BitOutputStream bitOutputStream,
       final BitInputStream bitInputStream,
       final Integer hint) {
-    ByteArrayCodecAdapter.encodeTo(bitOutputStream, bitInputStream, hint, CtwCodec::encode);
+    if (hint == null || hint < 0) {
+      throw new IllegalArgumentException("CTW length hint must be non-negative.");
+    }
+    if (hint == 0) return;
+    BitUtil.writeUnsignedLong(bitOutputStream, depth, 8);
+    final Model model = new Model(depth);
+    final ArithmeticCodingEngine.Encoder encoder =
+        new ArithmeticCodingEngine.Encoder(bitOutputStream);
+    final long historyMask = (1L << depth) - 1;
+    long history = 0;
+    for (int index = 0; index < hint; index++) {
+      final int inputByte = bitInputStream.readByte() & 0xFF;
+      for (int bitIndex = 7; bitIndex >= 0; bitIndex--) {
+        final int bit = (inputByte >>> bitIndex) & 1;
+        model.preparePath(history);
+        final double before = model.root.logPw;
+        final double zeroAfter = model.candidateLogPw(0);
+        model.candidateLogPw(1);
+        final long zeroWeight = scaledZeroProbability(before, zeroAfter);
+        if (bit == 0) {
+          encoder.encode(0, zeroWeight, BINARY_TOTAL);
+        } else {
+          encoder.encode(zeroWeight, BINARY_TOTAL, BINARY_TOTAL);
+        }
+        model.commit(bit);
+        history = ((history << 1) | bit) & historyMask;
+      }
+    }
+    encoder.finish();
+    BitUtil.writeUnsignedLong(bitOutputStream, 0, 32);
   }
 
   @Override
@@ -39,7 +78,43 @@ public final class CtwCodec implements BitStreamCodec<Integer> {
       final BitInputStream bitInputStream,
       final BitOutputStream bitOutputStream,
       final Integer hint) {
-    ByteArrayCodecAdapter.decodeFrom(bitInputStream, bitOutputStream, hint, CtwCodec::decode);
+    if (hint == null || hint < 0) {
+      throw new IllegalArgumentException("CTW length hint must be non-negative.");
+    }
+    if (hint == 0) return;
+    final int streamDepth = (int) BitUtil.readUnsignedLong(bitInputStream, 8);
+    if (streamDepth < 1 || streamDepth > 12) {
+      throw new IllegalArgumentException(
+          String.format("CTW depth out of range. Depth: %d", streamDepth));
+    }
+    final Model model = new Model(streamDepth);
+    final ArithmeticCodingEngine.Decoder decoder =
+        new ArithmeticCodingEngine.Decoder(bitInputStream);
+    final long historyMask = (1L << streamDepth) - 1;
+    long history = 0;
+    for (int byteIndex = 0; byteIndex < hint; byteIndex++) {
+      int value = 0;
+      for (int bitIndex = 7; bitIndex >= 0; bitIndex--) {
+        model.preparePath(history);
+        final double before = model.root.logPw;
+        final double zeroAfter = model.candidateLogPw(0);
+        model.candidateLogPw(1);
+        final long zeroWeight = scaledZeroProbability(before, zeroAfter);
+        final long symbolValue = decoder.value(BINARY_TOTAL);
+        final int bit;
+        if (symbolValue < zeroWeight) {
+          bit = 0;
+          decoder.update(0, zeroWeight, BINARY_TOTAL);
+        } else {
+          bit = 1;
+          decoder.update(zeroWeight, BINARY_TOTAL, BINARY_TOTAL);
+        }
+        model.commit(bit);
+        history = ((history << 1) | bit) & historyMask;
+        value = (value << 1) | bit;
+      }
+      bitOutputStream.writeByte(value);
+    }
   }
 
   private static final double PROBABILITY_SCALE = 65536.0;
@@ -174,97 +249,10 @@ public final class CtwCodec implements BitStreamCodec<Integer> {
   }
 
   public static byte[] encode(final byte[] input, final int depth) {
-    if (input == null) {
-      throw new IllegalArgumentException("Input must not be null.");
-    }
-    if (depth < 1 || depth > 12) {
-      throw new IllegalArgumentException(
-          String.format("CTW depth must be in range 1-12. Depth: %d", depth));
-    }
-    final ByteArrayBitOutputStream bitOutputStream = new ByteArrayBitOutputStream();
-    BitUtil.writeUnsignedLong(bitOutputStream, input.length, 32);
-    if (input.length == 0) {
-      bitOutputStream.flushBits();
-      return bitOutputStream.toByteArray();
-    }
-    BitUtil.writeUnsignedLong(bitOutputStream, depth, 8);
-    final Model model = new Model(depth);
-    final ArithmeticCodingEngine.Encoder encoder =
-        new ArithmeticCodingEngine.Encoder(bitOutputStream);
-    final long historyMask = (1L << depth) - 1;
-    long history = 0;
-    for (final byte inputByte : input) {
-      for (int bitIndex = 7; bitIndex >= 0; bitIndex--) {
-        final int bit = (inputByte >>> bitIndex) & 1;
-        model.preparePath(history);
-        final double before = model.root.logPw;
-        final double zeroAfter = model.candidateLogPw(0);
-        model.candidateLogPw(1);
-        final long zeroWeight = scaledZeroProbability(before, zeroAfter);
-        if (bit == 0) {
-          encoder.encode(0, zeroWeight, BINARY_TOTAL);
-        } else {
-          encoder.encode(zeroWeight, BINARY_TOTAL, BINARY_TOTAL);
-        }
-        model.commit(bit);
-        history = ((history << 1) | bit) & historyMask;
-      }
-    }
-    encoder.finish();
-    BitUtil.writeUnsignedLong(bitOutputStream, 0, 32);
-    bitOutputStream.flushBits();
-    return bitOutputStream.toByteArray();
+    return BitStreamCodecSupport.encodeWithLengthHeader(new CtwCodec(depth), input);
   }
 
   public static byte[] decode(final byte[] encoded) {
-    if (encoded == null) {
-      throw new IllegalArgumentException("Encoded data must not be null.");
-    }
-    if (encoded.length < 4) {
-      throw new IllegalArgumentException("Encoded data is too short.");
-    }
-    final BitInputStream bitInputStream = new ByteArrayBitInputStream(encoded);
-    final long length = BitUtil.readUnsignedLong(bitInputStream, 32);
-    if (length < 0 || length > Integer.MAX_VALUE) {
-      throw new IllegalArgumentException(
-          String.format("Encoded length out of range. Length: %d", length));
-    }
-    if (length == 0) {
-      return new byte[0];
-    }
-    final int depth = (int) BitUtil.readUnsignedLong(bitInputStream, 8);
-    if (depth < 1 || depth > 12) {
-      throw new IllegalArgumentException(String.format("CTW depth out of range. Depth: %d", depth));
-    }
-    final Model model = new Model(depth);
-    final ArithmeticCodingEngine.Decoder decoder =
-        new ArithmeticCodingEngine.Decoder(bitInputStream);
-    final byte[] output = new byte[(int) length];
-    final long historyMask = (1L << depth) - 1;
-    long history = 0;
-    for (int byteIndex = 0; byteIndex < output.length; byteIndex++) {
-      int value = 0;
-      for (int bitIndex = 7; bitIndex >= 0; bitIndex--) {
-        model.preparePath(history);
-        final double before = model.root.logPw;
-        final double zeroAfter = model.candidateLogPw(0);
-        model.candidateLogPw(1);
-        final long zeroWeight = scaledZeroProbability(before, zeroAfter);
-        final long symbolValue = decoder.value(BINARY_TOTAL);
-        final int bit;
-        if (symbolValue < zeroWeight) {
-          bit = 0;
-          decoder.update(0, zeroWeight, BINARY_TOTAL);
-        } else {
-          bit = 1;
-          decoder.update(zeroWeight, BINARY_TOTAL, BINARY_TOTAL);
-        }
-        model.commit(bit);
-        history = ((history << 1) | bit) & historyMask;
-        value = (value << 1) | bit;
-      }
-      output[byteIndex] = (byte) value;
-    }
-    return output;
+    return BitStreamCodecSupport.decodeWithLengthHeader(new CtwCodec(), encoded);
   }
 }

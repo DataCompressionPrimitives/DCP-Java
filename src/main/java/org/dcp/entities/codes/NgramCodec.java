@@ -8,47 +8,46 @@
  */
 package org.dcp.entities.codes;
 
+import static org.dcp.entities.Constants.BITS_IN_AN_INT;
+import static org.dcp.entities.Constants.BITS_IN_A_BYTE;
+import static org.dcp.entities.Constants.SYMBOL_COUNT;
+
 import java.util.HashMap;
 import org.dcp.entities.bit.BitStreamCodec;
-import org.dcp.entities.bit.ByteArrayCodecAdapter;
+import org.dcp.entities.bit.BitStreamCodecSupport;
+import org.dcp.entities.primitives.UnsignedInteger;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
-import org.dcp.io.impl.ByteArrayBitInputStream;
-import org.dcp.io.impl.ByteArrayBitOutputStream;
-import org.dcp.util.BitUtil;
 
 /**
- * Fixed-order N-gram (order-N Markov context) codec for byte arrays.
+ * Fixed-order N-gram (order-N Markov context) codec for byte streams.
  *
  * <p>Each context of up to {@code order} preceding bytes maintains smoothed symbol counts (count +
- * 1 for every symbol 0..255). Symbols are arithmetic coded using that distribution and counts are
- * rescaled when they grow large.
+ * 1 for every symbol 0..255). Symbols are arithmetic coded and the decoder needs only the hint of
+ * how many bytes to decode.
  */
 public final class NgramCodec implements BitStreamCodec<Integer> {
 
-  public NgramCodec() {}
-
-  @Override
-  public void encodeTo(
-      final BitOutputStream bitOutputStream,
-      final BitInputStream bitInputStream,
-      final Integer hint) {
-    ByteArrayCodecAdapter.encodeTo(bitOutputStream, bitInputStream, hint, NgramCodec::encode);
-  }
-
-  @Override
-  public void decodeFrom(
-      final BitInputStream bitInputStream,
-      final BitOutputStream bitOutputStream,
-      final Integer hint) {
-    ByteArrayCodecAdapter.decodeFrom(bitInputStream, bitOutputStream, hint, NgramCodec::decode);
-  }
-
   private static final int MAXIMUM_ORDER = 6;
+  private static final int DEFAULT_ORDER = 4;
   private static final int RESCALE_THRESHOLD = 1 << 14;
 
+  private final int order;
+
+  public NgramCodec() {
+    this(DEFAULT_ORDER);
+  }
+
+  public NgramCodec(final int order) {
+    if (order < 1 || order > MAXIMUM_ORDER) {
+      throw new IllegalArgumentException(
+          String.format("N-gram order must be in range 1-6. Order: %d", order));
+    }
+    this.order = order;
+  }
+
   private static final class Context {
-    final int[] counts = new int[256];
+    final int[] counts = new int[SYMBOL_COUNT];
     int total = 0;
 
     void increment(final int symbol) {
@@ -56,7 +55,7 @@ public final class NgramCodec implements BitStreamCodec<Integer> {
       total++;
       if (total >= RESCALE_THRESHOLD) {
         total = 0;
-        for (int index = 0; index < 256; index++) {
+        for (int index = 0; index < SYMBOL_COUNT; index++) {
           counts[index] = (counts[index] + 1) >>> 1;
           total += counts[index];
         }
@@ -67,44 +66,34 @@ public final class NgramCodec implements BitStreamCodec<Integer> {
   private static long contextKey(final long history, final int historyLength, final int order) {
     final int boundedLength = Math.min(order, historyLength);
     if (boundedLength == 0) return 0L;
-    final long mask = (1L << (boundedLength * 8)) - 1;
+    final long mask = (1L << (boundedLength * BITS_IN_A_BYTE)) - 1;
     return ((long) boundedLength << 56) | (history & mask);
   }
 
-  public static byte[] encode(final byte[] input) {
-    return encode(input, 4);
-  }
-
-  public static byte[] encode(final byte[] input, final int order) {
-    if (input == null) {
-      throw new IllegalArgumentException("Input must not be null.");
+  @Override
+  public void encodeTo(
+      final BitOutputStream bitOutputStream,
+      final BitInputStream bitInputStream,
+      final Integer hint) {
+    if (hint == null || hint < 0) {
+      throw new IllegalArgumentException("N-gram length hint must be non-negative.");
     }
-    if (order < 1 || order > MAXIMUM_ORDER) {
-      throw new IllegalArgumentException(
-          String.format("N-gram order must be in range 1-6. Order: %d", order));
-    }
-    final ByteArrayBitOutputStream bitOutputStream = new ByteArrayBitOutputStream();
-    BitUtil.writeUnsignedLong(bitOutputStream, input.length, 32);
-    if (input.length == 0) {
-      bitOutputStream.flushBits();
-      return bitOutputStream.toByteArray();
-    }
-    BitUtil.writeUnsignedLong(bitOutputStream, order, 8);
+    new UnsignedInteger(order, BITS_IN_A_BYTE).writeTo(bitOutputStream);
     final HashMap<Long, Context> contexts = new HashMap<>();
     final ArithmeticCodingEngine.Encoder encoder =
         new ArithmeticCodingEngine.Encoder(bitOutputStream);
-    final long historyMask = (1L << (MAXIMUM_ORDER * 8)) - 1;
+    final long historyMask = (1L << (MAXIMUM_ORDER * BITS_IN_A_BYTE)) - 1;
     long history = 0;
     int historyLength = 0;
-    for (final byte inputByte : input) {
-      final int symbol = inputByte & 0xFF;
+    for (int index = 0; index < hint; index++) {
+      final int symbol = bitInputStream.readByte() & 0xFF;
       final long key = contextKey(history, historyLength, order);
       Context context = contexts.get(key);
       if (context == null) {
         context = new Context();
         contexts.put(key, context);
       }
-      final long totalWeight = context.total + 256L;
+      final long totalWeight = context.total + SYMBOL_COUNT;
       long cumulative = 0;
       for (int candidate = 0; candidate < symbol; candidate++) {
         cumulative += context.counts[candidate] + 1L;
@@ -112,55 +101,45 @@ public final class NgramCodec implements BitStreamCodec<Integer> {
       final long weight = context.counts[symbol] + 1L;
       encoder.encode(cumulative, cumulative + weight, totalWeight);
       context.increment(symbol);
-      history = ((history << 8) | symbol) & historyMask;
+      history = ((history << BITS_IN_A_BYTE) | symbol) & historyMask;
       if (historyLength < MAXIMUM_ORDER) historyLength++;
     }
     encoder.finish();
-    BitUtil.writeUnsignedLong(bitOutputStream, 0, 32);
-    bitOutputStream.flushBits();
-    return bitOutputStream.toByteArray();
+    new UnsignedInteger(0, BITS_IN_AN_INT).writeTo(bitOutputStream);
   }
 
-  public static byte[] decode(final byte[] encoded) {
-    if (encoded == null) {
-      throw new IllegalArgumentException("Encoded data must not be null.");
+  @Override
+  public void decodeFrom(
+      final BitInputStream bitInputStream,
+      final BitOutputStream bitOutputStream,
+      final Integer hint) {
+    if (hint == null || hint < 0) {
+      throw new IllegalArgumentException("N-gram length hint must be non-negative.");
     }
-    if (encoded.length < 4) {
-      throw new IllegalArgumentException("Encoded data is too short.");
-    }
-    final BitInputStream bitInputStream = new ByteArrayBitInputStream(encoded);
-    final long length = BitUtil.readUnsignedLong(bitInputStream, 32);
-    if (length < 0 || length > Integer.MAX_VALUE) {
+    final int decodedOrder =
+        (int) new UnsignedInteger(BITS_IN_A_BYTE).readFrom(bitInputStream).value();
+    if (decodedOrder < 1 || decodedOrder > MAXIMUM_ORDER) {
       throw new IllegalArgumentException(
-          String.format("Encoded length out of range. Length: %d", length));
-    }
-    if (length == 0) {
-      return new byte[0];
-    }
-    final int order = (int) BitUtil.readUnsignedLong(bitInputStream, 8);
-    if (order < 1 || order > MAXIMUM_ORDER) {
-      throw new IllegalArgumentException(
-          String.format("N-gram order out of range. Order: %d", order));
+          String.format("N-gram order out of range. Order: %d", decodedOrder));
     }
     final HashMap<Long, Context> contexts = new HashMap<>();
     final ArithmeticCodingEngine.Decoder decoder =
         new ArithmeticCodingEngine.Decoder(bitInputStream);
-    final byte[] output = new byte[(int) length];
-    final long historyMask = (1L << (MAXIMUM_ORDER * 8)) - 1;
+    final long historyMask = (1L << (MAXIMUM_ORDER * BITS_IN_A_BYTE)) - 1;
     long history = 0;
     int historyLength = 0;
-    for (int index = 0; index < output.length; index++) {
-      final long key = contextKey(history, historyLength, order);
+    for (int index = 0; index < hint; index++) {
+      final long key = contextKey(history, historyLength, decodedOrder);
       Context context = contexts.get(key);
       if (context == null) {
         context = new Context();
         contexts.put(key, context);
       }
-      final long totalWeight = context.total + 256L;
+      final long totalWeight = context.total + SYMBOL_COUNT;
       final long value = decoder.value(totalWeight);
       long cumulative = 0;
       int symbol = -1;
-      for (int candidate = 0; candidate < 256; candidate++) {
+      for (int candidate = 0; candidate < SYMBOL_COUNT; candidate++) {
         final long weight = context.counts[candidate] + 1L;
         if (value < cumulative + weight) {
           symbol = candidate;
@@ -173,10 +152,21 @@ public final class NgramCodec implements BitStreamCodec<Integer> {
         throw new IllegalArgumentException("N-gram decoded symbol out of range.");
       }
       context.increment(symbol);
-      output[index] = (byte) symbol;
-      history = ((history << 8) | symbol) & historyMask;
+      bitOutputStream.writeByte(symbol);
+      history = ((history << BITS_IN_A_BYTE) | symbol) & historyMask;
       if (historyLength < MAXIMUM_ORDER) historyLength++;
     }
-    return output;
+  }
+
+  public static byte[] encode(final byte[] input) {
+    return encode(input, DEFAULT_ORDER);
+  }
+
+  public static byte[] encode(final byte[] input, final int order) {
+    return BitStreamCodecSupport.encodeWithLengthHeader(new NgramCodec(order), input);
+  }
+
+  public static byte[] decode(final byte[] encoded) {
+    return BitStreamCodecSupport.decodeWithLengthHeader(new NgramCodec(), encoded);
   }
 }

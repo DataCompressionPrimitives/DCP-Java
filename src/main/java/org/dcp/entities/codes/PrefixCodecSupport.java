@@ -13,11 +13,9 @@ import static org.dcp.entities.Constants.MAXIMUM_SYMBOL_VALUE;
 import static org.dcp.entities.Constants.SYMBOL_COUNT;
 
 import org.dcp.entities.bit.Bit;
+import org.dcp.entities.primitives.UnsignedInteger;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
-import org.dcp.io.impl.ByteArrayBitInputStream;
-import org.dcp.io.impl.ByteArrayBitOutputStream;
-import org.dcp.util.BitUtil;
 
 final class PrefixCodecSupport {
 
@@ -59,16 +57,9 @@ final class PrefixCodecSupport {
     }
   }
 
-  static byte[] encode(final byte[] input, final Node root) {
-    if (input == null) {
-      throw new IllegalArgumentException("Input must not be null.");
-    }
-    final ByteArrayBitOutputStream bitOutputStream = new ByteArrayBitOutputStream();
-    BitUtil.writeUnsignedLong(bitOutputStream, input.length, 32);
-    if (input.length == 0) {
-      bitOutputStream.flushBits();
-      return bitOutputStream.toByteArray();
-    }
+  static void encodePayload(
+      final BitOutputStream bitOutputStream, final byte[] input, final Node root) {
+    if (input.length == 0) return;
     if (root == null) {
       throw new IllegalArgumentException("Tree must not be null for non-empty input.");
     }
@@ -84,32 +75,17 @@ final class PrefixCodecSupport {
         bitOutputStream.writeBit(codePath.charAt(pathIter) == '1' ? Bit.TRUE : Bit.FALSE);
       }
     }
-    bitOutputStream.flushBits();
-    return bitOutputStream.toByteArray();
   }
 
-  static byte[] decode(final byte[] encoded) {
-    if (encoded == null) {
-      throw new IllegalArgumentException("Encoded data must not be null.");
-    }
-    if (encoded.length < 4) {
-      throw new IllegalArgumentException("Encoded data is too short to contain length.");
-    }
-    final BitInputStream bitInputStream = new ByteArrayBitInputStream(encoded);
-    final long length = BitUtil.readUnsignedLong(bitInputStream, 32);
-    if (length < 0 || length > Integer.MAX_VALUE) {
-      throw new IllegalArgumentException(
-          String.format("Encoded length out of range. Length: %d", length));
-    }
-    if (length == 0) {
-      return new byte[0];
-    }
+  static void decodePayload(
+      final BitInputStream bitInputStream,
+      final BitOutputStream bitOutputStream,
+      final int length) {
+    if (length == 0) return;
     final Node root = readTree(bitInputStream, 0);
-    final byte[] result = new byte[(int) length];
-    for (int index = 0; index < result.length; index++) {
-      result[index] = (byte) decodeSymbol(bitInputStream, root);
+    for (int index = 0; index < length; index++) {
+      bitOutputStream.writeByte(decodeSymbol(bitInputStream, root));
     }
-    return result;
   }
 
   private static void writeTree(
@@ -119,7 +95,7 @@ final class PrefixCodecSupport {
     }
     if (node.isLeaf()) {
       bitOutputStream.writeBit(Bit.FALSE);
-      BitUtil.writeUnsignedLong(bitOutputStream, node.symbol, BITS_IN_A_BYTE);
+      new UnsignedInteger(node.symbol, BITS_IN_A_BYTE).writeTo(bitOutputStream);
     } else {
       bitOutputStream.writeBit(Bit.TRUE);
       writeTree(bitOutputStream, node.left, depth + 1);
@@ -133,7 +109,7 @@ final class PrefixCodecSupport {
     }
     final boolean isInternal = bitInputStream.readBit().value();
     if (!isInternal) {
-      final int symbol = (int) BitUtil.readUnsignedLong(bitInputStream, BITS_IN_A_BYTE);
+      final int symbol = (int) new UnsignedInteger(BITS_IN_A_BYTE).readFrom(bitInputStream).value();
       return Node.leaf(symbol, 0);
     }
     final Node left = readTree(bitInputStream, depth + 1);
@@ -168,11 +144,7 @@ final class PrefixCodecSupport {
   private static int decodeSymbol(final BitInputStream bitInputStream, final Node root) {
     Node node = root;
     while (!node.isLeaf()) {
-      if (bitInputStream.readBit().value()) {
-        node = node.right;
-      } else {
-        node = node.left;
-      }
+      node = bitInputStream.readBit().value() ? node.right : node.left;
       if (node == null) {
         throw new IllegalArgumentException("Invalid prefix code in stream.");
       }

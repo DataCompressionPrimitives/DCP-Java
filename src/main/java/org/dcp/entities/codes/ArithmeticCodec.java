@@ -10,12 +10,9 @@ package org.dcp.entities.codes;
 
 import org.dcp.entities.bit.Bit;
 import org.dcp.entities.bit.BitStreamCodec;
-import org.dcp.entities.bit.ByteArrayCodecAdapter;
+import org.dcp.entities.bit.BitStreamCodecSupport;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
-import org.dcp.io.impl.ByteArrayBitInputStream;
-import org.dcp.io.impl.ByteArrayBitOutputStream;
-import org.dcp.util.BitUtil;
 
 /**
  * Adaptive order-0 arithmetic codec for byte arrays.
@@ -33,7 +30,21 @@ public final class ArithmeticCodec implements BitStreamCodec<Integer> {
       final BitOutputStream bitOutputStream,
       final BitInputStream bitInputStream,
       final Integer hint) {
-    ByteArrayCodecAdapter.encodeTo(bitOutputStream, bitInputStream, hint, ArithmeticCodec::encode);
+    if (hint == null || hint < 0) {
+      throw new IllegalArgumentException("Arithmetic length hint must be non-negative.");
+    }
+    if (hint == 0) return;
+    final AdaptiveModel model = new AdaptiveModel();
+    final Encoder encoder = new Encoder(bitOutputStream);
+    for (int index = 0; index < hint; index++) {
+      final int symbol = bitInputStream.readByte() & 0xFF;
+      final long symbolLow = model.cumulative(symbol);
+      final long symbolHigh = symbolLow + model.frequencies[symbol];
+      encoder.encode(symbolLow, symbolHigh, model.total);
+      model.update(symbol);
+    }
+    encoder.finish();
+    new org.dcp.entities.primitives.UnsignedInteger(0, 32).writeTo(bitOutputStream);
   }
 
   @Override
@@ -41,8 +52,17 @@ public final class ArithmeticCodec implements BitStreamCodec<Integer> {
       final BitInputStream bitInputStream,
       final BitOutputStream bitOutputStream,
       final Integer hint) {
-    ByteArrayCodecAdapter.decodeFrom(
-        bitInputStream, bitOutputStream, hint, ArithmeticCodec::decode);
+    if (hint == null || hint < 0) {
+      throw new IllegalArgumentException("Arithmetic length hint must be non-negative.");
+    }
+    if (hint == 0) return;
+    final AdaptiveModel model = new AdaptiveModel();
+    final Decoder decoder = new Decoder(bitInputStream);
+    for (int index = 0; index < hint; index++) {
+      final int symbol = decoder.decode(model);
+      model.update(symbol);
+      bitOutputStream.writeByte(symbol);
+    }
   }
 
   private static final int SYMBOL_COUNT = 256;
@@ -202,54 +222,10 @@ public final class ArithmeticCodec implements BitStreamCodec<Integer> {
   }
 
   public static byte[] encode(final byte[] input) {
-    if (input == null) {
-      throw new IllegalArgumentException("Input must not be null.");
-    }
-    final ByteArrayBitOutputStream bitOutputStream = new ByteArrayBitOutputStream();
-    BitUtil.writeUnsignedLong(bitOutputStream, input.length, 32);
-    if (input.length == 0) {
-      bitOutputStream.flushBits();
-      return bitOutputStream.toByteArray();
-    }
-    final AdaptiveModel model = new AdaptiveModel();
-    final Encoder encoder = new Encoder(bitOutputStream);
-    for (final byte inputByte : input) {
-      final int symbol = inputByte & 0xFF;
-      final long symbolLow = model.cumulative(symbol);
-      final long symbolHigh = symbolLow + model.frequencies[symbol];
-      encoder.encode(symbolLow, symbolHigh, model.total);
-      model.update(symbol);
-    }
-    encoder.finish();
-    BitUtil.writeUnsignedLong(bitOutputStream, 0, 32); // decoder look-ahead padding
-    bitOutputStream.flushBits();
-    return bitOutputStream.toByteArray();
+    return BitStreamCodecSupport.encodeWithLengthHeader(new ArithmeticCodec(), input);
   }
 
   public static byte[] decode(final byte[] encoded) {
-    if (encoded == null) {
-      throw new IllegalArgumentException("Encoded data must not be null.");
-    }
-    if (encoded.length < 4) {
-      throw new IllegalArgumentException("Encoded data is too short.");
-    }
-    final BitInputStream bitInputStream = new ByteArrayBitInputStream(encoded);
-    final long length = BitUtil.readUnsignedLong(bitInputStream, 32);
-    if (length < 0 || length > Integer.MAX_VALUE) {
-      throw new IllegalArgumentException(
-          String.format("Encoded length out of range. Length: %d", length));
-    }
-    if (length == 0) {
-      return new byte[0];
-    }
-    final AdaptiveModel model = new AdaptiveModel();
-    final Decoder decoder = new Decoder(bitInputStream);
-    final byte[] output = new byte[(int) length];
-    for (int index = 0; index < output.length; index++) {
-      final int symbol = decoder.decode(model);
-      output[index] = (byte) symbol;
-      model.update(symbol);
-    }
-    return output;
+    return BitStreamCodecSupport.decodeWithLengthHeader(new ArithmeticCodec(), encoded);
   }
 }

@@ -12,13 +12,11 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import org.dcp.entities.bit.Bit;
 import org.dcp.entities.bit.BitStreamCodec;
-import org.dcp.entities.bit.ByteArrayCodecAdapter;
+import org.dcp.entities.bit.BitStreamCodecSupport;
 import org.dcp.entities.primitives.UnaryInteger;
+import org.dcp.entities.primitives.UnsignedInteger;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
-import org.dcp.io.impl.ByteArrayBitInputStream;
-import org.dcp.io.impl.ByteArrayBitOutputStream;
-import org.dcp.util.BitUtil;
 
 /**
  * Associative context coder (ACB style) for byte arrays.
@@ -36,40 +34,14 @@ public final class AcbCodec implements BitStreamCodec<Integer> {
       final BitOutputStream bitOutputStream,
       final BitInputStream bitInputStream,
       final Integer hint) {
-    ByteArrayCodecAdapter.encodeTo(bitOutputStream, bitInputStream, hint, AcbCodec::encode);
-  }
-
-  @Override
-  public void decodeFrom(
-      final BitInputStream bitInputStream,
-      final BitOutputStream bitOutputStream,
-      final Integer hint) {
-    ByteArrayCodecAdapter.decodeFrom(bitInputStream, bitOutputStream, hint, AcbCodec::decode);
-  }
-
-  private static final int CONTEXT_ORDER = 4;
-  private static final long CONTEXT_MASK = 0xFFFFFFFFL;
-
-  private static long contextKey(final long history, final int historyLength) {
-    final int boundedLength = Math.min(CONTEXT_ORDER, historyLength);
-    return ((long) boundedLength << 32) | (history & CONTEXT_MASK);
-  }
-
-  public static byte[] encode(final byte[] input) {
-    if (input == null) {
-      throw new IllegalArgumentException("Input must not be null.");
-    }
-    final ByteArrayBitOutputStream bitOutputStream = new ByteArrayBitOutputStream();
-    BitUtil.writeUnsignedLong(bitOutputStream, input.length, 32);
-    if (input.length == 0) {
-      bitOutputStream.flushBits();
-      return bitOutputStream.toByteArray();
+    if (hint == null || hint < 0) {
+      throw new IllegalArgumentException("ACB length hint must be non-negative.");
     }
     final HashMap<Long, ArrayList<Integer>> contexts = new HashMap<>();
     long history = 0;
     int historyLength = 0;
-    for (final byte inputByte : input) {
-      final int symbol = inputByte & 0xFF;
+    for (int index = 0; index < hint; index++) {
+      final int symbol = bitInputStream.readByte() & 0xFF;
       final long key = contextKey(history, historyLength);
       ArrayList<Integer> predictions = contexts.get(key);
       int position = -1;
@@ -83,7 +55,7 @@ public final class AcbCodec implements BitStreamCodec<Integer> {
         predictions.add(0, symbol);
       } else {
         bitOutputStream.writeBit(Bit.FALSE);
-        BitUtil.writeUnsignedLong(bitOutputStream, symbol, 8);
+        new UnsignedInteger(symbol, 8).writeTo(bitOutputStream);
         if (predictions == null) {
           predictions = new ArrayList<>();
           contexts.put(key, predictions);
@@ -95,31 +67,20 @@ public final class AcbCodec implements BitStreamCodec<Integer> {
       history = ((history << 8) | symbol) & CONTEXT_MASK;
       historyLength++;
     }
-    bitOutputStream.flushBits();
-    return bitOutputStream.toByteArray();
   }
 
-  public static byte[] decode(final byte[] encoded) {
-    if (encoded == null) {
-      throw new IllegalArgumentException("Encoded data must not be null.");
-    }
-    if (encoded.length < 4) {
-      throw new IllegalArgumentException("Encoded data is too short.");
-    }
-    final BitInputStream bitInputStream = new ByteArrayBitInputStream(encoded);
-    final long length = BitUtil.readUnsignedLong(bitInputStream, 32);
-    if (length < 0 || length > Integer.MAX_VALUE) {
-      throw new IllegalArgumentException(
-          String.format("Encoded length out of range. Length: %d", length));
-    }
-    if (length == 0) {
-      return new byte[0];
+  @Override
+  public void decodeFrom(
+      final BitInputStream bitInputStream,
+      final BitOutputStream bitOutputStream,
+      final Integer hint) {
+    if (hint == null || hint < 0) {
+      throw new IllegalArgumentException("ACB length hint must be non-negative.");
     }
     final HashMap<Long, ArrayList<Integer>> contexts = new HashMap<>();
     long history = 0;
     int historyLength = 0;
-    final byte[] output = new byte[(int) length];
-    for (int index = 0; index < output.length; index++) {
+    for (int index = 0; index < hint; index++) {
       final long key = contextKey(history, historyLength);
       ArrayList<Integer> predictions = contexts.get(key);
       final int symbol;
@@ -136,8 +97,7 @@ public final class AcbCodec implements BitStreamCodec<Integer> {
         symbol = predictions.remove(position);
         predictions.add(0, symbol);
       } else {
-        final long literal = BitUtil.readUnsignedLong(bitInputStream, 8);
-        symbol = (int) literal;
+        symbol = (int) new UnsignedInteger(8).readFrom(bitInputStream).value();
         if (predictions == null) {
           predictions = new ArrayList<>();
           contexts.put(key, predictions);
@@ -146,10 +106,25 @@ public final class AcbCodec implements BitStreamCodec<Integer> {
           predictions.add(0, symbol);
         }
       }
-      output[index] = (byte) symbol;
+      bitOutputStream.writeByte(symbol);
       history = ((history << 8) | symbol) & CONTEXT_MASK;
       historyLength++;
     }
-    return output;
+  }
+
+  public static byte[] encode(final byte[] input) {
+    return BitStreamCodecSupport.encodeWithLengthHeader(new AcbCodec(), input);
+  }
+
+  public static byte[] decode(final byte[] encoded) {
+    return BitStreamCodecSupport.decodeWithLengthHeader(new AcbCodec(), encoded);
+  }
+
+  private static final int CONTEXT_ORDER = 4;
+  private static final long CONTEXT_MASK = 0xFFFFFFFFL;
+
+  private static long contextKey(final long history, final int historyLength) {
+    final int boundedLength = Math.min(CONTEXT_ORDER, historyLength);
+    return ((long) boundedLength << 32) | (history & CONTEXT_MASK);
   }
 }

@@ -8,47 +8,33 @@
  */
 package org.dcp.entities.codes;
 
+import static org.dcp.entities.Constants.BITS_IN_AN_INT;
+import static org.dcp.entities.Constants.BITS_IN_A_BYTE;
+import static org.dcp.entities.Constants.SYMBOL_COUNT;
+
 import java.util.HashMap;
 import org.dcp.entities.bit.BitStreamCodec;
-import org.dcp.entities.bit.ByteArrayCodecAdapter;
+import org.dcp.entities.bit.BitStreamCodecSupport;
+import org.dcp.entities.primitives.UnsignedInteger;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
-import org.dcp.io.impl.ByteArrayBitInputStream;
-import org.dcp.io.impl.ByteArrayBitOutputStream;
-import org.dcp.util.BitUtil;
 
 /**
- * Prediction by Partial Matching (PPM) codec for byte arrays.
+ * Prediction by Partial Matching (PPM) codec for byte streams.
  *
- * <p>Uses contexts up to order 5 with escape method C (escape weight equals the number of distinct
- * symbols in the context) and a uniform order -1 model. Counts are rescaled when they grow large.
+ * <p>Uses contexts up to order 5 with escape method C and a uniform order -1 model. The streaming
+ * decoder needs only the hint of how many bytes to decode.
  */
 public final class PpmCodec implements BitStreamCodec<Integer> {
 
-  public PpmCodec() {}
-
-  @Override
-  public void encodeTo(
-      final BitOutputStream bitOutputStream,
-      final BitInputStream bitInputStream,
-      final Integer hint) {
-    ByteArrayCodecAdapter.encodeTo(bitOutputStream, bitInputStream, hint, PpmCodec::encode);
-  }
-
-  @Override
-  public void decodeFrom(
-      final BitInputStream bitInputStream,
-      final BitOutputStream bitOutputStream,
-      final Integer hint) {
-    ByteArrayCodecAdapter.decodeFrom(bitInputStream, bitOutputStream, hint, PpmCodec::decode);
-  }
-
   private static final int MAXIMUM_ORDER = 5;
   private static final int RESCALE_THRESHOLD = 1 << 14;
-  private static final long HISTORY_MASK = (1L << (MAXIMUM_ORDER * 8)) - 1;
+  private static final long HISTORY_MASK = (1L << (MAXIMUM_ORDER * BITS_IN_A_BYTE)) - 1;
+
+  public PpmCodec() {}
 
   private static final class Context {
-    final int[] counts = new int[256];
+    final int[] counts = new int[SYMBOL_COUNT];
     int total = 0;
     int distinct = 0;
 
@@ -59,7 +45,7 @@ public final class PpmCodec implements BitStreamCodec<Integer> {
       if (total >= RESCALE_THRESHOLD) {
         total = 0;
         distinct = 0;
-        for (int index = 0; index < 256; index++) {
+        for (int index = 0; index < SYMBOL_COUNT; index++) {
           if (counts[index] > 0) {
             counts[index] = (counts[index] + 1) >>> 1;
             total += counts[index];
@@ -72,27 +58,25 @@ public final class PpmCodec implements BitStreamCodec<Integer> {
 
   private static long contextKey(final long history, final int order) {
     if (order == 0) return 0L;
-    final long mask = (1L << (order * 8)) - 1;
+    final long mask = (1L << (order * BITS_IN_A_BYTE)) - 1;
     return ((long) order << 56) | (history & mask);
   }
 
-  public static byte[] encode(final byte[] input) {
-    if (input == null) {
-      throw new IllegalArgumentException("Input must not be null.");
-    }
-    final ByteArrayBitOutputStream bitOutputStream = new ByteArrayBitOutputStream();
-    BitUtil.writeUnsignedLong(bitOutputStream, input.length, 32);
-    if (input.length == 0) {
-      bitOutputStream.flushBits();
-      return bitOutputStream.toByteArray();
+  @Override
+  public void encodeTo(
+      final BitOutputStream bitOutputStream,
+      final BitInputStream bitInputStream,
+      final Integer hint) {
+    if (hint == null || hint < 0) {
+      throw new IllegalArgumentException("PPM length hint must be non-negative.");
     }
     final HashMap<Long, Context> contexts = new HashMap<>();
     final ArithmeticCodingEngine.Encoder encoder =
         new ArithmeticCodingEngine.Encoder(bitOutputStream);
     long history = 0;
     int historyLength = 0;
-    for (final byte inputByte : input) {
-      final int symbol = inputByte & 0xFF;
+    for (int index = 0; index < hint; index++) {
+      final int symbol = bitInputStream.readByte() & 0xFF;
       boolean found = false;
       for (int order = Math.min(MAXIMUM_ORDER, historyLength); order >= 0; order--) {
         final Context context = contexts.get(contextKey(history, order));
@@ -102,8 +86,8 @@ public final class PpmCodec implements BitStreamCodec<Integer> {
         final int symbolCount = context.counts[symbol];
         if (symbolCount > 0) {
           long cumulative = 0;
-          for (int index = 0; index < symbol; index++) {
-            cumulative += context.counts[index];
+          for (int candidate = 0; candidate < symbol; candidate++) {
+            cumulative += context.counts[candidate];
           }
           encoder.encode(cumulative, cumulative + symbolCount, totalWeight);
           found = true;
@@ -113,41 +97,30 @@ public final class PpmCodec implements BitStreamCodec<Integer> {
         }
       }
       if (!found) {
-        encoder.encode(symbol, symbol + 1, 256);
+        encoder.encode(symbol, symbol + 1, SYMBOL_COUNT);
       }
       updateContexts(contexts, history, historyLength, symbol);
-      history = ((history << 8) | symbol) & HISTORY_MASK;
+      history = ((history << BITS_IN_A_BYTE) | symbol) & HISTORY_MASK;
       if (historyLength < MAXIMUM_ORDER) historyLength++;
     }
     encoder.finish();
-    BitUtil.writeUnsignedLong(bitOutputStream, 0, 32);
-    bitOutputStream.flushBits();
-    return bitOutputStream.toByteArray();
+    new UnsignedInteger(0, BITS_IN_AN_INT).writeTo(bitOutputStream);
   }
 
-  public static byte[] decode(final byte[] encoded) {
-    if (encoded == null) {
-      throw new IllegalArgumentException("Encoded data must not be null.");
-    }
-    if (encoded.length < 4) {
-      throw new IllegalArgumentException("Encoded data is too short.");
-    }
-    final BitInputStream bitInputStream = new ByteArrayBitInputStream(encoded);
-    final long length = BitUtil.readUnsignedLong(bitInputStream, 32);
-    if (length < 0 || length > Integer.MAX_VALUE) {
-      throw new IllegalArgumentException(
-          String.format("Encoded length out of range. Length: %d", length));
-    }
-    if (length == 0) {
-      return new byte[0];
+  @Override
+  public void decodeFrom(
+      final BitInputStream bitInputStream,
+      final BitOutputStream bitOutputStream,
+      final Integer hint) {
+    if (hint == null || hint < 0) {
+      throw new IllegalArgumentException("PPM length hint must be non-negative.");
     }
     final HashMap<Long, Context> contexts = new HashMap<>();
     final ArithmeticCodingEngine.Decoder decoder =
         new ArithmeticCodingEngine.Decoder(bitInputStream);
-    final byte[] output = new byte[(int) length];
     long history = 0;
     int historyLength = 0;
-    for (int outputIndex = 0; outputIndex < output.length; outputIndex++) {
+    for (int index = 0; index < hint; index++) {
       int symbol = -1;
       for (int order = Math.min(MAXIMUM_ORDER, historyLength); order >= 0; order--) {
         final Context context = contexts.get(contextKey(history, order));
@@ -157,7 +130,7 @@ public final class PpmCodec implements BitStreamCodec<Integer> {
         final long value = decoder.value(totalWeight);
         if (value < context.total) {
           long cumulative = 0;
-          for (int candidate = 0; candidate < 256; candidate++) {
+          for (int candidate = 0; candidate < SYMBOL_COUNT; candidate++) {
             final long next = cumulative + context.counts[candidate];
             if (value < next) {
               symbol = candidate;
@@ -175,19 +148,26 @@ public final class PpmCodec implements BitStreamCodec<Integer> {
         }
       }
       if (symbol < 0) {
-        final long value = decoder.value(256);
-        if (value < 0 || value >= 256) {
+        final long value = decoder.value(SYMBOL_COUNT);
+        if (value < 0 || value >= SYMBOL_COUNT) {
           throw new IllegalArgumentException("PPM order -1 value out of range.");
         }
         symbol = (int) value;
-        decoder.update(symbol, symbol + 1, 256);
+        decoder.update(symbol, symbol + 1, SYMBOL_COUNT);
       }
-      output[outputIndex] = (byte) symbol;
+      bitOutputStream.writeByte(symbol);
       updateContexts(contexts, history, historyLength, symbol);
-      history = ((history << 8) | symbol) & HISTORY_MASK;
+      history = ((history << BITS_IN_A_BYTE) | symbol) & HISTORY_MASK;
       if (historyLength < MAXIMUM_ORDER) historyLength++;
     }
-    return output;
+  }
+
+  public static byte[] encode(final byte[] input) {
+    return BitStreamCodecSupport.encodeWithLengthHeader(new PpmCodec(), input);
+  }
+
+  public static byte[] decode(final byte[] encoded) {
+    return BitStreamCodecSupport.decodeWithLengthHeader(new PpmCodec(), encoded);
   }
 
   private static void updateContexts(

@@ -11,7 +11,7 @@ package org.dcp.entities.codes;
 import java.util.ArrayList;
 import java.util.List;
 import org.dcp.entities.bit.BitStreamCodec;
-import org.dcp.entities.bit.ByteArrayCodecAdapter;
+import org.dcp.entities.bit.BitStreamCodecSupport;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
 
@@ -31,7 +31,12 @@ public final class ShannonFanoCodec implements BitStreamCodec<Integer> {
       final BitOutputStream bitOutputStream,
       final BitInputStream bitInputStream,
       final Integer hint) {
-    ByteArrayCodecAdapter.encodeTo(bitOutputStream, bitInputStream, hint, ShannonFanoCodec::encode);
+    if (hint == null || hint < 0) {
+      throw new IllegalArgumentException("ShannonFanoCodec length hint must be non-negative.");
+    }
+    if (hint == 0) return;
+    final byte[] input = BitStreamCodecSupport.readBytes(bitInputStream, hint);
+    PrefixCodecSupport.encodePayload(bitOutputStream, input, buildTree(input));
   }
 
   @Override
@@ -39,8 +44,18 @@ public final class ShannonFanoCodec implements BitStreamCodec<Integer> {
       final BitInputStream bitInputStream,
       final BitOutputStream bitOutputStream,
       final Integer hint) {
-    ByteArrayCodecAdapter.decodeFrom(
-        bitInputStream, bitOutputStream, hint, ShannonFanoCodec::decode);
+    if (hint == null || hint < 0) {
+      throw new IllegalArgumentException("ShannonFanoCodec length hint must be non-negative.");
+    }
+    PrefixCodecSupport.decodePayload(bitInputStream, bitOutputStream, hint);
+  }
+
+  public static byte[] encode(final byte[] input) {
+    return BitStreamCodecSupport.encodeWithLengthHeader(new ShannonFanoCodec(), input);
+  }
+
+  public static byte[] decode(final byte[] encoded) {
+    return BitStreamCodecSupport.decodeWithLengthHeader(new ShannonFanoCodec(), encoded);
   }
 
   private static final class SymbolFrequency {
@@ -51,20 +66,6 @@ public final class ShannonFanoCodec implements BitStreamCodec<Integer> {
       this.symbol = symbol;
       this.frequency = frequency;
     }
-  }
-
-  public static byte[] encode(final byte[] input) {
-    if (input == null) {
-      throw new IllegalArgumentException("Input must not be null.");
-    }
-    if (input.length == 0) {
-      return PrefixCodecSupport.encode(input, null);
-    }
-    return PrefixCodecSupport.encode(input, buildTree(input));
-  }
-
-  public static byte[] decode(final byte[] encoded) {
-    return PrefixCodecSupport.decode(encoded);
   }
 
   private static PrefixCodecSupport.Node buildTree(final byte[] input) {
