@@ -151,6 +151,10 @@ public class Decimal implements BitStreamSerializable<Decimal> {
       this(new DecimalIntegral(0.0));
     }
 
+    public Number value() {
+      return decimalValue;
+    }
+
     @Override
     public boolean equals(final Object other) {
       if (decimalValue != null) return decimalValue.equals(other);
@@ -180,6 +184,14 @@ public class Decimal implements BitStreamSerializable<Decimal> {
 
   public Decimal() {
     this(0.0);
+  }
+
+  public double doubleValue() {
+    final Number value = new IntegralDecimal(decimalIntegral).value();
+    if (value != null) {
+      return value.doubleValue();
+    }
+    throw new IllegalArgumentException("Decoded decimal format does not have a double value.");
   }
 
   @Override

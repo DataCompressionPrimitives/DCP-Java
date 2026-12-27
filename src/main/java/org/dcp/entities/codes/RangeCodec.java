@@ -9,6 +9,10 @@
 package org.dcp.entities.codes;
 
 import java.io.ByteArrayOutputStream;
+import org.dcp.entities.bit.BitStreamCodec;
+import org.dcp.entities.bit.ByteArrayCodecAdapter;
+import org.dcp.io.BitInputStream;
+import org.dcp.io.BitOutputStream;
 
 /**
  * Adaptive order-0 range codec for byte arrays.
@@ -16,15 +20,31 @@ import java.io.ByteArrayOutputStream;
  * <p>Uses a 32-bit range coder with byte renormalization and an adapting frequency model shared
  * with the encoder and decoder.
  */
-public final class RangeCodec {
+public final class RangeCodec implements BitStreamCodec<Integer> {
+
+  public RangeCodec() {}
+
+  @Override
+  public void encodeTo(
+      final BitOutputStream bitOutputStream,
+      final BitInputStream bitInputStream,
+      final Integer hint) {
+    ByteArrayCodecAdapter.encodeTo(bitOutputStream, bitInputStream, hint, RangeCodec::encode);
+  }
+
+  @Override
+  public void decodeFrom(
+      final BitInputStream bitInputStream,
+      final BitOutputStream bitOutputStream,
+      final Integer hint) {
+    ByteArrayCodecAdapter.decodeFrom(bitInputStream, bitOutputStream, hint, RangeCodec::decode);
+  }
 
   private static final int SYMBOL_COUNT = 256;
   private static final int RESCALE_THRESHOLD = 1 << 15;
   private static final long TOP = 1L << 24;
   private static final long BOT = 1L << 16;
   private static final long MASK = 0xFFFFFFFFL;
-
-  private RangeCodec() {}
 
   private static final class AdaptiveModel {
     final int[] frequencies = new int[SYMBOL_COUNT];

@@ -12,6 +12,10 @@ import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import org.dcp.entities.bit.BitStreamCodec;
+import org.dcp.entities.bit.ByteArrayCodecAdapter;
+import org.dcp.io.BitInputStream;
+import org.dcp.io.BitOutputStream;
 
 /**
  * Smaz-style dictionary codec for short text strings.
@@ -19,14 +23,30 @@ import java.util.List;
  * <p>Uses a small built-in dictionary of common byte substrings (codes below 254). Code 254 is
  * followed by a one-byte literal run length and the raw literal bytes.
  */
-public final class SmazCodec {
+public final class SmazCodec implements BitStreamCodec<Integer> {
+
+  public SmazCodec() {}
+
+  @Override
+  public void encodeTo(
+      final BitOutputStream bitOutputStream,
+      final BitInputStream bitInputStream,
+      final Integer hint) {
+    ByteArrayCodecAdapter.encodeTo(bitOutputStream, bitInputStream, hint, SmazCodec::encode);
+  }
+
+  @Override
+  public void decodeFrom(
+      final BitInputStream bitInputStream,
+      final BitOutputStream bitOutputStream,
+      final Integer hint) {
+    ByteArrayCodecAdapter.decodeFrom(bitInputStream, bitOutputStream, hint, SmazCodec::decode);
+  }
 
   private static final int LITERAL_ESCAPE = 254;
   private static final int MAXIMUM_LITERAL_RUN = 255;
 
   private static final byte[][] DICTIONARY = buildDictionary();
-
-  private SmazCodec() {}
 
   private static byte[][] buildDictionary() {
     final String[] entries = {

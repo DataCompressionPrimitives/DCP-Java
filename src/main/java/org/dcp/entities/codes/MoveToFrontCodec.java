@@ -8,15 +8,57 @@
  */
 package org.dcp.entities.codes;
 
+import org.dcp.entities.bit.BitStreamCodec;
+import org.dcp.entities.primitives.UnsignedInteger;
+import org.dcp.io.BitInputStream;
+import org.dcp.io.BitOutputStream;
+
 /**
  * Move-to-front transform and inverse for byte arrays.
  *
  * <p>Maintains a list of all 256 byte values in their current order. Each symbol is replaced by its
  * current index in the list and then moved to the front.
+ *
+ * <p>Streaming hint: the number of input bytes for {@link #encodeTo} and the number of decoded
+ * output bytes for {@link #decodeFrom}.
  */
-public final class MoveToFrontCodec {
+public final class MoveToFrontCodec implements BitStreamCodec<Integer> {
 
-  private MoveToFrontCodec() {}
+  public MoveToFrontCodec() {}
+
+  @Override
+  public void encodeTo(
+      final BitOutputStream bitOutputStream,
+      final BitInputStream bitInputStream,
+      final Integer hint) {
+    if (hint == null || hint < 0) {
+      throw new IllegalArgumentException("MTF length hint must be non-negative.");
+    }
+    final int[] list = initialList();
+    for (int index = 0; index < hint; index++) {
+      final int symbol = (int) new UnsignedInteger(8).readFrom(bitInputStream).value();
+      final int position = findPosition(list, symbol);
+      new UnsignedInteger(position, 8).writeTo(bitOutputStream);
+      moveToFront(list, position);
+    }
+  }
+
+  @Override
+  public void decodeFrom(
+      final BitInputStream bitInputStream,
+      final BitOutputStream bitOutputStream,
+      final Integer hint) {
+    if (hint == null || hint < 0) {
+      throw new IllegalArgumentException("MTF length hint must be non-negative.");
+    }
+    final int[] list = initialList();
+    for (int index = 0; index < hint; index++) {
+      final int position = (int) new UnsignedInteger(8).readFrom(bitInputStream).value();
+      final int symbol = list[position];
+      new UnsignedInteger(symbol, 8).writeTo(bitOutputStream);
+      moveToFront(list, position);
+    }
+  }
 
   public static byte[] encode(final byte[] input) {
     if (input == null) {

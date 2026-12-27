@@ -9,11 +9,33 @@
 package org.dcp.entities.codes;
 
 import java.io.ByteArrayOutputStream;
+import org.dcp.entities.bit.BitStreamCodec;
+import org.dcp.entities.bit.ByteArrayCodecAdapter;
+import org.dcp.io.BitInputStream;
+import org.dcp.io.BitOutputStream;
 
 /** Burrows-Wheeler Transform (regular cyclic rotations) and inverse, with binary serialization. */
-public final class BurrowsWheelerCodec {
+public final class BurrowsWheelerCodec implements BitStreamCodec<Integer> {
 
-  private BurrowsWheelerCodec() {}
+  public BurrowsWheelerCodec() {}
+
+  @Override
+  public void encodeTo(
+      final BitOutputStream bitOutputStream,
+      final BitInputStream bitInputStream,
+      final Integer hint) {
+    ByteArrayCodecAdapter.encodeTo(
+        bitOutputStream, bitInputStream, hint, BurrowsWheelerCodec::encode);
+  }
+
+  @Override
+  public void decodeFrom(
+      final BitInputStream bitInputStream,
+      final BitOutputStream bitOutputStream,
+      final Integer hint) {
+    ByteArrayCodecAdapter.decodeFrom(
+        bitInputStream, bitOutputStream, hint, BurrowsWheelerCodec::decode);
+  }
 
   public static final class Result {
     public final byte[] lastColumn;

@@ -11,12 +11,15 @@ package org.dcp.entities.lossy;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.nio.channels.Channels;
+import org.dcp.entities.primitives.Decimal;
+import org.dcp.entities.primitives.Integer;
+import org.dcp.entities.primitives.UnsignedInteger;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
 import org.dcp.io.impl.ChannelBitInputStream;
 import org.dcp.io.impl.ChannelBitOutputStream;
-import org.dcp.util.BitUtil;
 
+/** Shared bit-stream helpers built on the core serializable primitives. */
 final class LossyCodecSupport {
 
   private LossyCodecSupport() {}
@@ -29,31 +32,31 @@ final class LossyCodecSupport {
     return new ChannelBitInputStream(Channels.newChannel(new ByteArrayInputStream(encoded)));
   }
 
-  static void writeInt32(final BitOutputStream bitOutputStream, final int value) {
-    BitUtil.writeUnsignedLong(bitOutputStream, value & 0xFFFFFFFFL, 32);
+  static void writeInt(final BitOutputStream bitOutputStream, final int value) {
+    new Integer(value, 32).writeTo(bitOutputStream);
   }
 
-  static int readInt32(final BitInputStream bitInputStream) {
-    return (int) BitUtil.readUnsignedLong(bitInputStream, 32);
+  static int readInt(final BitInputStream bitInputStream) {
+    return (int) new Integer(32).readFrom(bitInputStream).value();
   }
 
   static void writeDouble(final BitOutputStream bitOutputStream, final double value) {
-    BitUtil.writeUnsignedLong(bitOutputStream, Double.doubleToRawLongBits(value), 64);
+    new Decimal(value).writeTo(bitOutputStream);
   }
 
   static double readDouble(final BitInputStream bitInputStream) {
-    return Double.longBitsToDouble(BitUtil.readUnsignedLong(bitInputStream, 64));
+    return new Decimal().readFrom(bitInputStream).doubleValue();
   }
 
   static void writeDoubles(final BitOutputStream bitOutputStream, final double[] values) {
-    writeInt32(bitOutputStream, values.length);
+    writeInt(bitOutputStream, values.length);
     for (final double value : values) {
       writeDouble(bitOutputStream, value);
     }
   }
 
   static double[] readDoubles(final BitInputStream bitInputStream) {
-    final int count = readInt32(bitInputStream);
+    final int count = readInt(bitInputStream);
     if (count < 0) {
       throw new IllegalArgumentException(String.format("Negative value count: %d", count));
     }
@@ -62,6 +65,15 @@ final class LossyCodecSupport {
       values[index] = readDouble(bitInputStream);
     }
     return values;
+  }
+
+  static void writeUnsigned(
+      final BitOutputStream bitOutputStream, final long value, final int sizeInBits) {
+    new UnsignedInteger(value, sizeInBits).writeTo(bitOutputStream);
+  }
+
+  static long readUnsigned(final BitInputStream bitInputStream, final int sizeInBits) {
+    return new UnsignedInteger(sizeInBits).readFrom(bitInputStream).value();
   }
 
   static byte[] finish(final ByteArrayOutputStream output, final BitOutputStream bitOutputStream) {

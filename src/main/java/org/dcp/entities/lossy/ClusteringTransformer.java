@@ -11,7 +11,6 @@ package org.dcp.entities.lossy;
 import java.io.ByteArrayOutputStream;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
-import org.dcp.util.BitUtil;
 
 /** One-dimensional k-means clustering transformer storing centroids and cluster assignments. */
 public final class ClusteringTransformer {
@@ -68,14 +67,14 @@ public final class ClusteringTransformer {
         actualClusters <= 1 ? 1 : 32 - Integer.numberOfLeadingZeros(actualClusters - 1);
     final ByteArrayOutputStream output = new ByteArrayOutputStream();
     final BitOutputStream out = LossyCodecSupport.outputStream(output);
-    LossyCodecSupport.writeInt32(out, values.length);
-    LossyCodecSupport.writeInt32(out, actualClusters);
-    LossyCodecSupport.writeInt32(out, bitsPerCluster);
+    LossyCodecSupport.writeInt(out, values.length);
+    LossyCodecSupport.writeInt(out, actualClusters);
+    LossyCodecSupport.writeInt(out, bitsPerCluster);
     for (final double centroid : centroids) {
       LossyCodecSupport.writeDouble(out, centroid);
     }
     for (int index = 0; index < values.length; index++) {
-      BitUtil.writeUnsignedLong(out, assignments[index], bitsPerCluster);
+      LossyCodecSupport.writeUnsigned(out, assignments[index], bitsPerCluster);
     }
     return LossyCodecSupport.finish(output, out);
   }
@@ -95,9 +94,9 @@ public final class ClusteringTransformer {
 
   public static double[] decode(final byte[] encoded) {
     final BitInputStream in = LossyCodecSupport.inputStream(encoded);
-    final int count = LossyCodecSupport.readInt32(in);
-    final int clusterCount = LossyCodecSupport.readInt32(in);
-    final int bitsPerCluster = LossyCodecSupport.readInt32(in);
+    final int count = LossyCodecSupport.readInt(in);
+    final int clusterCount = LossyCodecSupport.readInt(in);
+    final int bitsPerCluster = LossyCodecSupport.readInt(in);
     if (count < 0
         || clusterCount < 1
         || clusterCount > 256
@@ -111,7 +110,7 @@ public final class ClusteringTransformer {
     }
     final double[] result = new double[count];
     for (int index = 0; index < count; index++) {
-      final int cluster = (int) BitUtil.readUnsignedLong(in, bitsPerCluster);
+      final int cluster = (int) LossyCodecSupport.readUnsigned(in, bitsPerCluster);
       if (cluster < 0 || cluster >= clusterCount) {
         throw new IllegalArgumentException(
             String.format("Cluster index out of range: %d", cluster));

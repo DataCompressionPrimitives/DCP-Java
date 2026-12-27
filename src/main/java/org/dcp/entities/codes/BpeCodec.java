@@ -8,6 +8,10 @@
  */
 package org.dcp.entities.codes;
 
+import static org.dcp.entities.Constants.BITS_IN_A_BYTE;
+import static org.dcp.entities.Constants.BITS_IN_A_SHORT;
+import static org.dcp.entities.Constants.SYMBOL_COUNT;
+
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.nio.channels.Channels;
@@ -15,6 +19,8 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import org.dcp.entities.bit.BitStreamCodec;
+import org.dcp.entities.bit.ByteArrayCodecAdapter;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
 import org.dcp.io.impl.ChannelBitInputStream;
@@ -28,12 +34,35 @@ import org.dcp.util.BitUtil;
  * smaller token pair) until no pair repeats or a maximum merge count is reached. The merge table
  * and token stream are serialized in the header.
  */
-public final class BpeCodec {
+public final class BpeCodec implements BitStreamCodec<Integer> {
 
-  private static final int MAXIMUM_MERGES = 256;
-  private static final int BASE_TOKEN_COUNT = 256;
+  public BpeCodec() {}
 
-  private BpeCodec() {}
+  @Override
+  public void encodeTo(
+      final BitOutputStream bitOutputStream,
+      final BitInputStream bitInputStream,
+      final Integer hint) {
+    ByteArrayCodecAdapter.encodeTo(bitOutputStream, bitInputStream, hint, BpeCodec::encode);
+  }
+
+  @Override
+  public void decodeFrom(
+      final BitInputStream bitInputStream,
+      final BitOutputStream bitOutputStream,
+      final Integer hint) {
+    ByteArrayCodecAdapter.decodeFrom(bitInputStream, bitOutputStream, hint, BpeCodec::decode);
+  }
+
+  private static final int BASE_TOKEN_COUNT = SYMBOL_COUNT;
+  private static final int SMALL_TOKEN_BITS = BITS_IN_A_BYTE;
+  private static final int LARGE_TOKEN_BITS = BITS_IN_A_SHORT;
+  private static final int SMALL_TOKEN_CAPACITY = 1 << SMALL_TOKEN_BITS;
+  private static final int LARGE_TOKEN_CAPACITY = 1 << LARGE_TOKEN_BITS;
+  private static final int TUNED_MAXIMUM_MERGES = 256;
+  private static final int MAXIMUM_MERGES =
+      Math.min(TUNED_MAXIMUM_MERGES, LARGE_TOKEN_CAPACITY - BASE_TOKEN_COUNT);
+  private static final int MAXIMUM_EXPANSION_BYTES = 4 * 1024 * 1024;
 
   public static byte[] encode(final byte[] input) {
     if (input == null) {
@@ -87,12 +116,15 @@ public final class BpeCodec {
     }
 
     BitUtil.writeUnsignedLong(bitOutputStream, sequence.length, 32);
-    final int tokenBits = (BASE_TOKEN_COUNT + merges.size() > 256) ? 16 : 8;
-    BitUtil.writeUnsignedLong(bitOutputStream, tokenBits, 8);
-    BitUtil.writeUnsignedLong(bitOutputStream, merges.size(), 16);
+    final int tokenBits =
+        (BASE_TOKEN_COUNT + merges.size() > SMALL_TOKEN_CAPACITY)
+            ? LARGE_TOKEN_BITS
+            : SMALL_TOKEN_BITS;
+    BitUtil.writeUnsignedLong(bitOutputStream, tokenBits, BITS_IN_A_BYTE);
+    BitUtil.writeUnsignedLong(bitOutputStream, merges.size(), BITS_IN_A_SHORT);
     for (final int[] merge : merges) {
-      BitUtil.writeUnsignedLong(bitOutputStream, merge[0], 16);
-      BitUtil.writeUnsignedLong(bitOutputStream, merge[1], 16);
+      BitUtil.writeUnsignedLong(bitOutputStream, merge[0], BITS_IN_A_SHORT);
+      BitUtil.writeUnsignedLong(bitOutputStream, merge[1], BITS_IN_A_SHORT);
     }
     for (final int token : sequence) {
       BitUtil.writeUnsignedLong(bitOutputStream, token, tokenBits);
@@ -118,15 +150,15 @@ public final class BpeCodec {
     if (tokenCount == 0) {
       return new byte[0];
     }
-    final int tokenBits = (int) BitUtil.readUnsignedLong(bitInputStream, 8);
-    if (tokenBits != 8 && tokenBits != 16) {
+    final int tokenBits = (int) BitUtil.readUnsignedLong(bitInputStream, BITS_IN_A_BYTE);
+    if (tokenBits != SMALL_TOKEN_BITS && tokenBits != LARGE_TOKEN_BITS) {
       throw new IllegalArgumentException(String.format("Unsupported token width: %d", tokenBits));
     }
-    final int mergeCount = (int) BitUtil.readUnsignedLong(bitInputStream, 16);
+    final int mergeCount = (int) BitUtil.readUnsignedLong(bitInputStream, BITS_IN_A_SHORT);
     final int[][] merges = new int[mergeCount][2];
     for (int mergeIter = 0; mergeIter < mergeCount; mergeIter++) {
-      merges[mergeIter][0] = (int) BitUtil.readUnsignedLong(bitInputStream, 16);
-      merges[mergeIter][1] = (int) BitUtil.readUnsignedLong(bitInputStream, 16);
+      merges[mergeIter][0] = (int) BitUtil.readUnsignedLong(bitInputStream, BITS_IN_A_SHORT);
+      merges[mergeIter][1] = (int) BitUtil.readUnsignedLong(bitInputStream, BITS_IN_A_SHORT);
     }
     final int[] tokens = new int[(int) tokenCount];
     final int totalTokens = BASE_TOKEN_COUNT + mergeCount;
@@ -142,7 +174,6 @@ public final class BpeCodec {
     for (int symbol = 0; symbol < BASE_TOKEN_COUNT; symbol++) {
       expansions[symbol] = new byte[] {(byte) symbol};
     }
-    int expandedSize = 0;
     for (int mergeIter = 0; mergeIter < mergeCount; mergeIter++) {
       final int leftToken = merges[mergeIter][0];
       final int rightToken = merges[mergeIter][1];
@@ -156,21 +187,22 @@ public final class BpeCodec {
       System.arraycopy(left, 0, combined, 0, left.length);
       System.arraycopy(right, 0, combined, left.length, right.length);
       expansions[newToken] = combined;
-      if (combined.length > 4 * 1024 * 1024) {
+      if (combined.length > MAXIMUM_EXPANSION_BYTES) {
         throw new IllegalArgumentException("BPE expansion too large.");
       }
     }
     final ByteArrayOutputStream output = new ByteArrayOutputStream();
+    long expandedSizeLong = 0;
     for (final int token : tokens) {
       final byte[] expansion = expansions[token];
       if (expansion == null) {
         throw new IllegalArgumentException("Token has no BPE expansion.");
       }
-      output.write(expansion, 0, expansion.length);
-      expandedSize += expansion.length;
-      if (expandedSize < 0 || expandedSize > Integer.MAX_VALUE - 8) {
+      expandedSizeLong += expansion.length;
+      if (expandedSizeLong > Integer.MAX_VALUE - 8) {
         throw new IllegalArgumentException("BPE decoded output too large.");
       }
+      output.write(expansion, 0, expansion.length);
     }
     return output.toByteArray();
   }

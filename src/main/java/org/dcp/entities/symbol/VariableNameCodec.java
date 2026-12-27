@@ -14,6 +14,10 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import org.dcp.entities.bit.BitStreamCodec;
+import org.dcp.entities.bit.ByteArrayCodecAdapter;
+import org.dcp.io.BitInputStream;
+import org.dcp.io.BitOutputStream;
 
 /**
  * Variable-name coded string codec.
@@ -22,13 +26,31 @@ import java.util.Map;
  * definition record; later occurrences write a name reference. Non-identifier bytes are written as
  * literal records.
  */
-public final class VariableNameCodec {
+public final class VariableNameCodec implements BitStreamCodec<Integer> {
+
+  public VariableNameCodec() {}
+
+  @Override
+  public void encodeTo(
+      final BitOutputStream bitOutputStream,
+      final BitInputStream bitInputStream,
+      final Integer hint) {
+    ByteArrayCodecAdapter.encodeTo(
+        bitOutputStream, bitInputStream, hint, VariableNameCodec::encode);
+  }
+
+  @Override
+  public void decodeFrom(
+      final BitInputStream bitInputStream,
+      final BitOutputStream bitOutputStream,
+      final Integer hint) {
+    ByteArrayCodecAdapter.decodeFrom(
+        bitInputStream, bitOutputStream, hint, VariableNameCodec::decode);
+  }
 
   private static final int RECORD_LITERAL = 0;
   private static final int RECORD_NAME_DEFINITION = 1;
   private static final int RECORD_NAME_REFERENCE = 2;
-
-  private VariableNameCodec() {}
 
   public static byte[] encode(final byte[] input) {
     if (input == null) {

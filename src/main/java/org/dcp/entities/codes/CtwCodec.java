@@ -11,6 +11,8 @@ package org.dcp.entities.codes;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.nio.channels.Channels;
+import org.dcp.entities.bit.BitStreamCodec;
+import org.dcp.entities.bit.ByteArrayCodecAdapter;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
 import org.dcp.io.impl.ChannelBitInputStream;
@@ -23,12 +25,28 @@ import org.dcp.util.BitUtil;
  * <p>Bits are coded MSB-first using an adaptive binary context tree of depth {@code depth}. Each
  * node mixes a Krichevsky-Trofimov estimator with the weighted probability of its two children.
  */
-public final class CtwCodec {
+public final class CtwCodec implements BitStreamCodec<Integer> {
+
+  public CtwCodec() {}
+
+  @Override
+  public void encodeTo(
+      final BitOutputStream bitOutputStream,
+      final BitInputStream bitInputStream,
+      final Integer hint) {
+    ByteArrayCodecAdapter.encodeTo(bitOutputStream, bitInputStream, hint, CtwCodec::encode);
+  }
+
+  @Override
+  public void decodeFrom(
+      final BitInputStream bitInputStream,
+      final BitOutputStream bitOutputStream,
+      final Integer hint) {
+    ByteArrayCodecAdapter.decodeFrom(bitInputStream, bitOutputStream, hint, CtwCodec::decode);
+  }
 
   private static final double PROBABILITY_SCALE = 65536.0;
   private static final long BINARY_TOTAL = 65536L;
-
-  private CtwCodec() {}
 
   private static final class Node {
     int zeroCount = 0;

@@ -11,7 +11,6 @@ package org.dcp.entities.lossy;
 import java.io.ByteArrayOutputStream;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
-import org.dcp.util.BitUtil;
 
 /** Vector quantizer using k-means codebook training and index assignment. */
 public final class VectorQuantizer {
@@ -24,9 +23,9 @@ public final class VectorQuantizer {
     if (vectors.length == 0) {
       final ByteArrayOutputStream output = new ByteArrayOutputStream();
       final BitOutputStream out = LossyCodecSupport.outputStream(output);
-      LossyCodecSupport.writeInt32(out, 0);
-      LossyCodecSupport.writeInt32(out, 0);
-      LossyCodecSupport.writeInt32(out, 1);
+      LossyCodecSupport.writeInt(out, 0);
+      LossyCodecSupport.writeInt(out, 0);
+      LossyCodecSupport.writeInt(out, 1);
       return LossyCodecSupport.finish(output, out);
     }
     final int dimension = vectors[0].length;
@@ -68,17 +67,17 @@ public final class VectorQuantizer {
         actualSize <= 1 ? 1 : 32 - Integer.numberOfLeadingZeros(actualSize - 1);
     final ByteArrayOutputStream output = new ByteArrayOutputStream();
     final BitOutputStream out = LossyCodecSupport.outputStream(output);
-    LossyCodecSupport.writeInt32(out, vectors.length);
-    LossyCodecSupport.writeInt32(out, dimension);
-    LossyCodecSupport.writeInt32(out, actualSize);
-    LossyCodecSupport.writeInt32(out, bitsPerIndex);
+    LossyCodecSupport.writeInt(out, vectors.length);
+    LossyCodecSupport.writeInt(out, dimension);
+    LossyCodecSupport.writeInt(out, actualSize);
+    LossyCodecSupport.writeInt(out, bitsPerIndex);
     for (final double[] centroid : centroids) {
       for (final double value : centroid) {
         LossyCodecSupport.writeDouble(out, value);
       }
     }
     for (int index = 0; index < vectors.length; index++) {
-      BitUtil.writeUnsignedLong(out, assignments[index], bitsPerIndex);
+      LossyCodecSupport.writeUnsigned(out, assignments[index], bitsPerIndex);
     }
     return LossyCodecSupport.finish(output, out);
   }
@@ -107,16 +106,16 @@ public final class VectorQuantizer {
 
   public static double[][] decode(final byte[] encoded) {
     final BitInputStream in = LossyCodecSupport.inputStream(encoded);
-    final int vectorCount = LossyCodecSupport.readInt32(in);
-    final int dimension = LossyCodecSupport.readInt32(in);
-    final int codebookSize = LossyCodecSupport.readInt32(in);
+    final int vectorCount = LossyCodecSupport.readInt(in);
+    final int dimension = LossyCodecSupport.readInt(in);
+    final int codebookSize = LossyCodecSupport.readInt(in);
     if (vectorCount == 0 && dimension == 0) {
       return new double[0][];
     }
     if (vectorCount < 0 || dimension < 1 || codebookSize < 1 || codebookSize > 256) {
       throw new IllegalArgumentException("Invalid vector quantizer header.");
     }
-    final int bitsPerIndex = LossyCodecSupport.readInt32(in);
+    final int bitsPerIndex = LossyCodecSupport.readInt(in);
     if (bitsPerIndex < 1 || bitsPerIndex > 8) {
       throw new IllegalArgumentException("Invalid vector index width.");
     }
@@ -128,7 +127,7 @@ public final class VectorQuantizer {
     }
     final double[][] result = new double[vectorCount][dimension];
     for (int index = 0; index < vectorCount; index++) {
-      final int cluster = (int) BitUtil.readUnsignedLong(in, bitsPerIndex);
+      final int cluster = (int) LossyCodecSupport.readUnsigned(in, bitsPerIndex);
       if (cluster < 0 || cluster >= codebookSize) {
         throw new IllegalArgumentException(String.format("Vector index out of range: %d", cluster));
       }

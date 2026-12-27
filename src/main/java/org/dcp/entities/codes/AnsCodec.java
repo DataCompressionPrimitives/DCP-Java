@@ -11,6 +11,10 @@ package org.dcp.entities.codes;
 import java.io.ByteArrayOutputStream;
 import java.util.ArrayList;
 import java.util.List;
+import org.dcp.entities.bit.BitStreamCodec;
+import org.dcp.entities.bit.ByteArrayCodecAdapter;
+import org.dcp.io.BitInputStream;
+import org.dcp.io.BitOutputStream;
 
 /**
  * Range Asymmetric Numeral Systems (rANS) codec for byte arrays.
@@ -18,13 +22,29 @@ import java.util.List;
  * <p>Builds an order-0 frequency table normalized to a total of 4096, serializes the table in the
  * header, encodes symbols in reverse with an rANS state, and decodes forward.
  */
-public final class AnsCodec {
+public final class AnsCodec implements BitStreamCodec<Integer> {
+
+  public AnsCodec() {}
+
+  @Override
+  public void encodeTo(
+      final BitOutputStream bitOutputStream,
+      final BitInputStream bitInputStream,
+      final Integer hint) {
+    ByteArrayCodecAdapter.encodeTo(bitOutputStream, bitInputStream, hint, AnsCodec::encode);
+  }
+
+  @Override
+  public void decodeFrom(
+      final BitInputStream bitInputStream,
+      final BitOutputStream bitOutputStream,
+      final Integer hint) {
+    ByteArrayCodecAdapter.decodeFrom(bitInputStream, bitOutputStream, hint, AnsCodec::decode);
+  }
 
   private static final int SCALE_BITS = 12;
   private static final int TOTAL_FREQUENCY = 1 << SCALE_BITS;
   private static final long RANS_L = 1L << 23;
-
-  private AnsCodec() {}
 
   public static byte[] encode(final byte[] input) {
     if (input == null) {

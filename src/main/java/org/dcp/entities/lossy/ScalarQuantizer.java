@@ -24,7 +24,7 @@ public final class ScalarQuantizer {
     }
     final ByteArrayOutputStream output = new ByteArrayOutputStream();
     final BitOutputStream out = LossyCodecSupport.outputStream(output);
-    LossyCodecSupport.writeInt32(out, values.length);
+    LossyCodecSupport.writeInt(out, values.length);
     LossyCodecSupport.writeDouble(out, stepSize);
     for (final double value : values) {
       final long quantized = Math.round(value / stepSize);
@@ -32,21 +32,21 @@ public final class ScalarQuantizer {
         throw new IllegalArgumentException(
             String.format("Quantized value out of range: %d", quantized));
       }
-      LossyCodecSupport.writeInt32(out, (int) quantized);
+      LossyCodecSupport.writeInt(out, (int) quantized);
     }
     return LossyCodecSupport.finish(output, out);
   }
 
   public static double[] decode(final byte[] encoded) {
     final BitInputStream in = LossyCodecSupport.inputStream(encoded);
-    final int count = LossyCodecSupport.readInt32(in);
+    final int count = LossyCodecSupport.readInt(in);
     final double stepSize = LossyCodecSupport.readDouble(in);
     if (count < 0 || !(stepSize > 0.0)) {
       throw new IllegalArgumentException("Invalid scalar quantizer header.");
     }
     final double[] result = new double[count];
     for (int index = 0; index < count; index++) {
-      result[index] = LossyCodecSupport.readInt32(in) * stepSize;
+      result[index] = LossyCodecSupport.readInt(in) * stepSize;
     }
     return result;
   }

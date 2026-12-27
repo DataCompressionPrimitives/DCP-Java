@@ -11,7 +11,6 @@ package org.dcp.entities.lossy;
 import java.io.ByteArrayOutputStream;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
-import org.dcp.util.BitUtil;
 
 /** Logarithmic/exponential range quantizer for strictly positive values spanning many decades. */
 public final class ExponentialRangeTransformer {
@@ -42,22 +41,22 @@ public final class ExponentialRangeTransformer {
     final double range = maximumLog - minimumLog;
     final ByteArrayOutputStream output = new ByteArrayOutputStream();
     final BitOutputStream out = LossyCodecSupport.outputStream(output);
-    LossyCodecSupport.writeInt32(out, values.length);
-    LossyCodecSupport.writeInt32(out, bits);
+    LossyCodecSupport.writeInt(out, values.length);
+    LossyCodecSupport.writeInt(out, bits);
     LossyCodecSupport.writeDouble(out, minimumLog);
     LossyCodecSupport.writeDouble(out, maximumLog);
     for (final double value : values) {
       final long quantized =
           range == 0.0 ? 0 : Math.round(((Math.log(value) - minimumLog) / range) * levels);
-      BitUtil.writeUnsignedLong(out, quantized, bits);
+      LossyCodecSupport.writeUnsigned(out, quantized, bits);
     }
     return LossyCodecSupport.finish(output, out);
   }
 
   public static double[] decode(final byte[] encoded) {
     final BitInputStream in = LossyCodecSupport.inputStream(encoded);
-    final int count = LossyCodecSupport.readInt32(in);
-    final int bits = LossyCodecSupport.readInt32(in);
+    final int count = LossyCodecSupport.readInt(in);
+    final int bits = LossyCodecSupport.readInt(in);
     if (count < 0 || bits < 1 || bits > 32) {
       throw new IllegalArgumentException("Invalid exponential range header.");
     }
@@ -66,7 +65,7 @@ public final class ExponentialRangeTransformer {
     final double levels = (1L << bits) - 1;
     final double[] result = new double[count];
     for (int index = 0; index < count; index++) {
-      final long quantized = BitUtil.readUnsignedLong(in, bits);
+      final long quantized = LossyCodecSupport.readUnsigned(in, bits);
       final double logarithm =
           levels == 0
               ? minimumLog

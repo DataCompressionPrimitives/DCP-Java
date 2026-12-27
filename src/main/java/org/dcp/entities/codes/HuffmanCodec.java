@@ -9,6 +9,10 @@
 package org.dcp.entities.codes;
 
 import java.util.PriorityQueue;
+import org.dcp.entities.bit.BitStreamCodec;
+import org.dcp.entities.bit.ByteArrayCodecAdapter;
+import org.dcp.io.BitInputStream;
+import org.dcp.io.BitOutputStream;
 
 /**
  * Huffman coding codec for byte arrays.
@@ -16,9 +20,25 @@ import java.util.PriorityQueue;
  * <p>Encoded bytes contain a 32-bit symbol count, a serialized prefix tree, and the Huffman coded
  * symbols padded to a byte boundary.
  */
-public final class HuffmanCodec {
+public final class HuffmanCodec implements BitStreamCodec<Integer> {
 
-  private HuffmanCodec() {}
+  public HuffmanCodec() {}
+
+  @Override
+  public void encodeTo(
+      final BitOutputStream bitOutputStream,
+      final BitInputStream bitInputStream,
+      final Integer hint) {
+    ByteArrayCodecAdapter.encodeTo(bitOutputStream, bitInputStream, hint, HuffmanCodec::encode);
+  }
+
+  @Override
+  public void decodeFrom(
+      final BitInputStream bitInputStream,
+      final BitOutputStream bitOutputStream,
+      final Integer hint) {
+    ByteArrayCodecAdapter.decodeFrom(bitInputStream, bitOutputStream, hint, HuffmanCodec::decode);
+  }
 
   public static byte[] encode(final byte[] input) {
     if (input == null) {

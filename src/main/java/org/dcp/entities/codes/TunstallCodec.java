@@ -15,6 +15,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.PriorityQueue;
 import org.dcp.entities.bit.Bit;
+import org.dcp.entities.bit.BitStreamCodec;
+import org.dcp.entities.bit.ByteArrayCodecAdapter;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
 import org.dcp.io.impl.ChannelBitInputStream;
@@ -29,11 +31,27 @@ import org.dcp.util.BitUtil;
  * codeBits}-bit code. A trailing partial phrase is padded with byte value 0 to complete a leaf; the
  * original length stored in the header trims padding during decoding.
  */
-public final class TunstallCodec {
+public final class TunstallCodec implements BitStreamCodec<Integer> {
+
+  public TunstallCodec() {}
+
+  @Override
+  public void encodeTo(
+      final BitOutputStream bitOutputStream,
+      final BitInputStream bitInputStream,
+      final Integer hint) {
+    ByteArrayCodecAdapter.encodeTo(bitOutputStream, bitInputStream, hint, TunstallCodec::encode);
+  }
+
+  @Override
+  public void decodeFrom(
+      final BitInputStream bitInputStream,
+      final BitOutputStream bitOutputStream,
+      final Integer hint) {
+    ByteArrayCodecAdapter.decodeFrom(bitInputStream, bitOutputStream, hint, TunstallCodec::decode);
+  }
 
   private static final int PADDING_SYMBOL = 0;
-
-  private TunstallCodec() {}
 
   private static final class Node {
     final int symbol;

@@ -41,8 +41,8 @@ public final class PolynomialEquationQuantizer {
     final double[] coefficients = solve(matrix);
     final ByteArrayOutputStream output = new ByteArrayOutputStream();
     final BitOutputStream out = LossyCodecSupport.outputStream(output);
-    LossyCodecSupport.writeInt32(out, values.length);
-    LossyCodecSupport.writeInt32(out, degree);
+    LossyCodecSupport.writeInt(out, values.length);
+    LossyCodecSupport.writeInt(out, degree);
     LossyCodecSupport.writeDoubles(out, coefficients);
     return LossyCodecSupport.finish(output, out);
   }
@@ -88,8 +88,8 @@ public final class PolynomialEquationQuantizer {
 
   public static double[] decode(final byte[] encoded) {
     final BitInputStream in = LossyCodecSupport.inputStream(encoded);
-    final int count = LossyCodecSupport.readInt32(in);
-    final int degree = LossyCodecSupport.readInt32(in);
+    final int count = LossyCodecSupport.readInt(in);
+    final int degree = LossyCodecSupport.readInt(in);
     final double[] coefficients = LossyCodecSupport.readDoubles(in);
     if (count < 0 || degree < 0 || degree > 8 || coefficients.length != degree + 1) {
       throw new IllegalArgumentException("Invalid polynomial header.");

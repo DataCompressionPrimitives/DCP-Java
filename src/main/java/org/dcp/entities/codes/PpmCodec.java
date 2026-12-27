@@ -12,6 +12,8 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.nio.channels.Channels;
 import java.util.HashMap;
+import org.dcp.entities.bit.BitStreamCodec;
+import org.dcp.entities.bit.ByteArrayCodecAdapter;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
 import org.dcp.io.impl.ChannelBitInputStream;
@@ -24,13 +26,29 @@ import org.dcp.util.BitUtil;
  * <p>Uses contexts up to order 5 with escape method C (escape weight equals the number of distinct
  * symbols in the context) and a uniform order -1 model. Counts are rescaled when they grow large.
  */
-public final class PpmCodec {
+public final class PpmCodec implements BitStreamCodec<Integer> {
+
+  public PpmCodec() {}
+
+  @Override
+  public void encodeTo(
+      final BitOutputStream bitOutputStream,
+      final BitInputStream bitInputStream,
+      final Integer hint) {
+    ByteArrayCodecAdapter.encodeTo(bitOutputStream, bitInputStream, hint, PpmCodec::encode);
+  }
+
+  @Override
+  public void decodeFrom(
+      final BitInputStream bitInputStream,
+      final BitOutputStream bitOutputStream,
+      final Integer hint) {
+    ByteArrayCodecAdapter.decodeFrom(bitInputStream, bitOutputStream, hint, PpmCodec::decode);
+  }
 
   private static final int MAXIMUM_ORDER = 5;
   private static final int RESCALE_THRESHOLD = 1 << 14;
   private static final long HISTORY_MASK = (1L << (MAXIMUM_ORDER * 8)) - 1;
-
-  private PpmCodec() {}
 
   private static final class Context {
     final int[] counts = new int[256];

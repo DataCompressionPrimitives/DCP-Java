@@ -14,6 +14,8 @@ import java.nio.channels.Channels;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
+import org.dcp.entities.bit.BitStreamCodec;
+import org.dcp.entities.primitives.UnsignedInteger;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
 import org.dcp.io.impl.ChannelBitInputStream;
@@ -25,8 +27,11 @@ import org.dcp.util.BitUtil;
  *
  * <p>Each Morse element is written as two bits: 1 = dot, 2 = dash, 3 = word space, 0 = end of
  * character. Decoding produces uppercase characters.
+ *
+ * <p>Streaming hint: the number of ASCII characters for {@link #encodeTo} and the number of decoded
+ * characters for {@link #decodeFrom}.
  */
-public final class MorseCodec {
+public final class MorseCodec implements BitStreamCodec<Integer> {
 
   private static final int DOT = 1;
   private static final int DASH = 2;
@@ -36,7 +41,72 @@ public final class MorseCodec {
   private static final Map<Character, String> ENCODE_TABLE = buildEncodeTable();
   private static final Map<String, Character> DECODE_TABLE = buildDecodeTable();
 
-  private MorseCodec() {}
+  public MorseCodec() {}
+
+  @Override
+  public void encodeTo(
+      final BitOutputStream bitOutputStream,
+      final BitInputStream bitInputStream,
+      final Integer hint) {
+    if (hint == null || hint < 0) {
+      throw new IllegalArgumentException("Morse length hint must be non-negative.");
+    }
+    for (int index = 0; index < hint; index++) {
+      final char character = (char) new UnsignedInteger(8).readFrom(bitInputStream).value();
+      if (character == ' ') {
+        writeToken(bitOutputStream, WORD_SPACE);
+        continue;
+      }
+      final String morse = ENCODE_TABLE.get(character);
+      if (morse == null) {
+        throw new IllegalArgumentException(
+            String.format("Unsupported Morse character: '%c'", character));
+      }
+      for (int morseIter = 0; morseIter < morse.length(); morseIter++) {
+        writeToken(bitOutputStream, morse.charAt(morseIter) == '.' ? DOT : DASH);
+      }
+      writeToken(bitOutputStream, END);
+    }
+  }
+
+  @Override
+  public void decodeFrom(
+      final BitInputStream bitInputStream,
+      final BitOutputStream bitOutputStream,
+      final Integer hint) {
+    if (hint == null || hint < 0) {
+      throw new IllegalArgumentException("Morse length hint must be non-negative.");
+    }
+    final StringBuilder currentMorse = new StringBuilder();
+    int produced = 0;
+    while (produced < hint) {
+      final int token = (int) new UnsignedInteger(2).readFrom(bitInputStream).value();
+      if (token == DOT) {
+        currentMorse.append('.');
+      } else if (token == DASH) {
+        currentMorse.append('-');
+      } else if (token == END) {
+        if (currentMorse.length() == 0) {
+          throw new IllegalArgumentException("Empty Morse character code.");
+        }
+        final Character character = DECODE_TABLE.get(currentMorse.toString());
+        if (character == null) {
+          throw new IllegalArgumentException(String.format("Unknown Morse code: %s", currentMorse));
+        }
+        new UnsignedInteger(character.charValue(), 8).writeTo(bitOutputStream);
+        currentMorse.setLength(0);
+        produced++;
+      } else if (token == WORD_SPACE) {
+        if (currentMorse.length() != 0) {
+          throw new IllegalArgumentException("Word space inside Morse character.");
+        }
+        new UnsignedInteger(' ', 8).writeTo(bitOutputStream);
+        produced++;
+      } else {
+        throw new IllegalArgumentException(String.format("Unknown Morse token: %d", token));
+      }
+    }
+  }
 
   private static Map<Character, String> buildEncodeTable() {
     final Map<Character, String> table = new HashMap<>();

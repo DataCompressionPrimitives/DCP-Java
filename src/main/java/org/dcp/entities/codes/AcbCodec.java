@@ -14,6 +14,8 @@ import java.nio.channels.Channels;
 import java.util.ArrayList;
 import java.util.HashMap;
 import org.dcp.entities.bit.Bit;
+import org.dcp.entities.bit.BitStreamCodec;
+import org.dcp.entities.bit.ByteArrayCodecAdapter;
 import org.dcp.entities.primitives.UnaryInteger;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
@@ -28,12 +30,28 @@ import org.dcp.util.BitUtil;
  * list of following symbols. A hit codes the list index with a unary code; a miss codes an escape
  * bit plus the literal byte.
  */
-public final class AcbCodec {
+public final class AcbCodec implements BitStreamCodec<Integer> {
+
+  public AcbCodec() {}
+
+  @Override
+  public void encodeTo(
+      final BitOutputStream bitOutputStream,
+      final BitInputStream bitInputStream,
+      final Integer hint) {
+    ByteArrayCodecAdapter.encodeTo(bitOutputStream, bitInputStream, hint, AcbCodec::encode);
+  }
+
+  @Override
+  public void decodeFrom(
+      final BitInputStream bitInputStream,
+      final BitOutputStream bitOutputStream,
+      final Integer hint) {
+    ByteArrayCodecAdapter.decodeFrom(bitInputStream, bitOutputStream, hint, AcbCodec::decode);
+  }
 
   private static final int CONTEXT_ORDER = 4;
   private static final long CONTEXT_MASK = 0xFFFFFFFFL;
-
-  private AcbCodec() {}
 
   private static long contextKey(final long history, final int historyLength) {
     final int boundedLength = Math.min(CONTEXT_ORDER, historyLength);

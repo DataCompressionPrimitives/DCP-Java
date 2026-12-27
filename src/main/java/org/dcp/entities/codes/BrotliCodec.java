@@ -13,6 +13,8 @@ import java.io.ByteArrayOutputStream;
 import java.nio.channels.Channels;
 import java.util.HashMap;
 import org.dcp.entities.bit.Bit;
+import org.dcp.entities.bit.BitStreamCodec;
+import org.dcp.entities.bit.ByteArrayCodecAdapter;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
 import org.dcp.io.impl.ChannelBitInputStream;
@@ -25,13 +27,33 @@ import org.dcp.util.BitUtil;
  * <p>This is an educational LZ77 codec with a 64 KiB window and up to 258-byte matches, sharing the
  * sliding-window design ideas of Brotli but not the full RFC 7932 wire format.
  */
-public final class BrotliCodec {
+public final class BrotliCodec implements BitStreamCodec<Integer> {
 
-  private static final int WINDOW_SIZE = 65536;
+  public BrotliCodec() {}
+
+  @Override
+  public void encodeTo(
+      final BitOutputStream bitOutputStream,
+      final BitInputStream bitInputStream,
+      final Integer hint) {
+    ByteArrayCodecAdapter.encodeTo(bitOutputStream, bitInputStream, hint, BrotliCodec::encode);
+  }
+
+  @Override
+  public void decodeFrom(
+      final BitInputStream bitInputStream,
+      final BitOutputStream bitOutputStream,
+      final Integer hint) {
+    ByteArrayCodecAdapter.decodeFrom(bitInputStream, bitOutputStream, hint, BrotliCodec::decode);
+  }
+
+  private static final int WINDOW_BITS = 16;
+  private static final int WINDOW_SIZE = 1 << WINDOW_BITS;
+  private static final int MAXIMUM_DISTANCE = WINDOW_SIZE - 1;
   private static final int MINIMUM_MATCH = 3;
-  private static final int MAXIMUM_MATCH = 258;
-
-  private BrotliCodec() {}
+  private static final int MATCH_LENGTH_BITS = 8;
+  private static final int MAXIMUM_MATCH = MINIMUM_MATCH + (1 << MATCH_LENGTH_BITS) - 1;
+  private static final int KEY_BYTES = 3;
 
   public static byte[] encode(final byte[] input) {
     if (input == null) {
@@ -50,12 +72,12 @@ public final class BrotliCodec {
     while (position < input.length) {
       int matchLength = 0;
       int matchDistance = 0;
-      if (position + MINIMUM_MATCH <= input.length) {
+      if (position + KEY_BYTES <= input.length) {
         final int key = keyAt(input, position);
         final Integer previousPosition = lastPosition.get(key);
         if (previousPosition != null) {
           final int distance = position - previousPosition;
-          if (distance > 0 && distance <= WINDOW_SIZE) {
+          if (distance > 0 && distance <= MAXIMUM_DISTANCE) {
             final int maximumLength = Math.min(MAXIMUM_MATCH, input.length - position);
             while (matchLength < maximumLength
                 && input[previousPosition + matchLength] == input[position + matchLength]) {
@@ -71,8 +93,8 @@ public final class BrotliCodec {
       }
       if (matchLength >= MINIMUM_MATCH) {
         bitOutputStream.writeBit(Bit.TRUE);
-        BitUtil.writeUnsignedLong(bitOutputStream, matchDistance, 16);
-        BitUtil.writeUnsignedLong(bitOutputStream, matchLength - MINIMUM_MATCH, 8);
+        BitUtil.writeUnsignedLong(bitOutputStream, matchDistance, WINDOW_BITS);
+        BitUtil.writeUnsignedLong(bitOutputStream, matchLength - MINIMUM_MATCH, MATCH_LENGTH_BITS);
         for (int offset = 0; offset < matchLength; offset++) {
           updateKey(lastPosition, input, position + offset);
         }
@@ -109,8 +131,9 @@ public final class BrotliCodec {
       if (!isMatch) {
         output[outputPosition++] = (byte) BitUtil.readUnsignedLong(bitInputStream, 8);
       } else {
-        final int distance = (int) BitUtil.readUnsignedLong(bitInputStream, 16);
-        final int matchLength = (int) BitUtil.readUnsignedLong(bitInputStream, 8) + MINIMUM_MATCH;
+        final int distance = (int) BitUtil.readUnsignedLong(bitInputStream, WINDOW_BITS);
+        final int matchLength =
+            (int) BitUtil.readUnsignedLong(bitInputStream, MATCH_LENGTH_BITS) + MINIMUM_MATCH;
         if (distance < 1 || distance > outputPosition) {
           throw new IllegalArgumentException(
               String.format(
@@ -130,14 +153,16 @@ public final class BrotliCodec {
   }
 
   private static int keyAt(final byte[] input, final int position) {
-    return ((input[position] & 0xFF) << 16)
-        | ((input[position + 1] & 0xFF) << 8)
-        | (input[position + 2] & 0xFF);
+    int key = 0;
+    for (int index = 0; index < KEY_BYTES; index++) {
+      key = (key << 8) | (input[position + index] & 0xFF);
+    }
+    return key;
   }
 
   private static void updateKey(
       final HashMap<Integer, Integer> lastPosition, final byte[] input, final int position) {
-    if (position + MINIMUM_MATCH <= input.length) {
+    if (position + KEY_BYTES <= input.length) {
       lastPosition.put(keyAt(input, position), position);
     }
   }

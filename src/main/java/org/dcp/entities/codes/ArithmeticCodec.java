@@ -12,6 +12,8 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.nio.channels.Channels;
 import org.dcp.entities.bit.Bit;
+import org.dcp.entities.bit.BitStreamCodec;
+import org.dcp.entities.bit.ByteArrayCodecAdapter;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
 import org.dcp.io.impl.ChannelBitInputStream;
@@ -25,7 +27,26 @@ import org.dcp.util.BitUtil;
  * count 1 for every byte value. Encoded data stores the original length followed by arithmetic
  * coded bits and zero padding for decoder look-ahead.
  */
-public final class ArithmeticCodec {
+public final class ArithmeticCodec implements BitStreamCodec<Integer> {
+
+  public ArithmeticCodec() {}
+
+  @Override
+  public void encodeTo(
+      final BitOutputStream bitOutputStream,
+      final BitInputStream bitInputStream,
+      final Integer hint) {
+    ByteArrayCodecAdapter.encodeTo(bitOutputStream, bitInputStream, hint, ArithmeticCodec::encode);
+  }
+
+  @Override
+  public void decodeFrom(
+      final BitInputStream bitInputStream,
+      final BitOutputStream bitOutputStream,
+      final Integer hint) {
+    ByteArrayCodecAdapter.decodeFrom(
+        bitInputStream, bitOutputStream, hint, ArithmeticCodec::decode);
+  }
 
   private static final int SYMBOL_COUNT = 256;
   private static final int RESCALE_THRESHOLD = 1 << 15;
@@ -34,8 +55,6 @@ public final class ArithmeticCodec {
   private static final long HALF = FULL_RANGE >>> 1;
   private static final long QUARTER = FULL_RANGE >>> 2;
   private static final long THREE_QUARTERS = QUARTER * 3;
-
-  private ArithmeticCodec() {}
 
   private static final class AdaptiveModel {
     final int[] frequencies = new int[SYMBOL_COUNT];

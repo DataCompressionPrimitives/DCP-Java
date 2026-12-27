@@ -14,7 +14,6 @@ import org.dcp.entities.bit.BitStreamSerializable;
 import org.dcp.entities.primitives.UnsignedInteger;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
-import org.dcp.util.BitUtil;
 
 /** String trie supporting insertion, exact lookup, prefix lookup and binary SerDe. */
 public class Trie implements BitStreamSerializable<Trie> {
@@ -78,14 +77,14 @@ public class Trie implements BitStreamSerializable<Trie> {
     }
     final Trie trie = new Trie();
     for (int wordIter = 0; wordIter < count; wordIter++) {
-      final long byteLength = BitUtil.readUnsignedLong(bitInputStream, 32);
+      final long byteLength = new UnsignedInteger(32).readFrom(bitInputStream).value();
       if (byteLength < 0 || byteLength > Integer.MAX_VALUE) {
         throw new IllegalArgumentException(
             String.format("Trie word byte length out of range: %d", byteLength));
       }
       final byte[] bytes = new byte[(int) byteLength];
       for (int byteIter = 0; byteIter < bytes.length; byteIter++) {
-        bytes[byteIter] = (byte) BitUtil.readUnsignedLong(bitInputStream, 8);
+        bytes[byteIter] = (byte) new UnsignedInteger(8).readFrom(bitInputStream).value();
       }
       trie.insert(new String(bytes, StandardCharsets.UTF_8));
     }
@@ -99,9 +98,9 @@ public class Trie implements BitStreamSerializable<Trie> {
     new UnsignedInteger(words.size(), 32).writeTo(bitOutputStream);
     for (final String word : words) {
       final byte[] bytes = word.getBytes(StandardCharsets.UTF_8);
-      BitUtil.writeUnsignedLong(bitOutputStream, bytes.length, 32);
+      new UnsignedInteger(bytes.length, 32).writeTo(bitOutputStream);
       for (final byte value : bytes) {
-        BitUtil.writeUnsignedLong(bitOutputStream, value & 0xFF, 8);
+        new UnsignedInteger(value & 0xFF, 8).writeTo(bitOutputStream);
       }
     }
   }

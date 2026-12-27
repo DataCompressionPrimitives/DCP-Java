@@ -35,16 +35,16 @@ public final class PeriodicWaveTransformer {
     }
     final ByteArrayOutputStream output = new ByteArrayOutputStream();
     final BitOutputStream out = LossyCodecSupport.outputStream(output);
-    LossyCodecSupport.writeInt32(out, values.length);
-    LossyCodecSupport.writeInt32(out, period);
+    LossyCodecSupport.writeInt(out, values.length);
+    LossyCodecSupport.writeInt(out, period);
     LossyCodecSupport.writeDoubles(out, pattern);
     return LossyCodecSupport.finish(output, out);
   }
 
   public static double[] decode(final byte[] encoded) {
     final BitInputStream in = LossyCodecSupport.inputStream(encoded);
-    final int length = LossyCodecSupport.readInt32(in);
-    final int period = LossyCodecSupport.readInt32(in);
+    final int length = LossyCodecSupport.readInt(in);
+    final int period = LossyCodecSupport.readInt(in);
     final double[] pattern = LossyCodecSupport.readDoubles(in);
     if (length < 0 || period < 1 || pattern.length != period) {
       throw new IllegalArgumentException("Invalid periodic wave header.");

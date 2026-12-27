@@ -28,9 +28,9 @@ public final class EigenvalueSampler {
     if (data.length == 0) {
       final ByteArrayOutputStream output = new ByteArrayOutputStream();
       final BitOutputStream out = LossyCodecSupport.outputStream(output);
-      LossyCodecSupport.writeInt32(out, 0);
-      LossyCodecSupport.writeInt32(out, 0);
-      LossyCodecSupport.writeInt32(out, 0);
+      LossyCodecSupport.writeInt(out, 0);
+      LossyCodecSupport.writeInt(out, 0);
+      LossyCodecSupport.writeInt(out, 0);
       return LossyCodecSupport.finish(output, out);
     }
     final int dimension = data[0].length;
@@ -93,9 +93,9 @@ public final class EigenvalueSampler {
     }
     final ByteArrayOutputStream output = new ByteArrayOutputStream();
     final BitOutputStream out = LossyCodecSupport.outputStream(output);
-    LossyCodecSupport.writeInt32(out, rows);
-    LossyCodecSupport.writeInt32(out, dimension);
-    LossyCodecSupport.writeInt32(out, components);
+    LossyCodecSupport.writeInt(out, rows);
+    LossyCodecSupport.writeInt(out, dimension);
+    LossyCodecSupport.writeInt(out, components);
     LossyCodecSupport.writeDoubles(out, mean);
     for (final double[] vector : basis) LossyCodecSupport.writeDoubles(out, vector);
     for (final double[] projection : projections) LossyCodecSupport.writeDoubles(out, projection);
@@ -104,9 +104,9 @@ public final class EigenvalueSampler {
 
   public static double[][] decode(final byte[] encoded) {
     final BitInputStream in = LossyCodecSupport.inputStream(encoded);
-    final int rows = LossyCodecSupport.readInt32(in);
-    final int dimension = LossyCodecSupport.readInt32(in);
-    final int components = LossyCodecSupport.readInt32(in);
+    final int rows = LossyCodecSupport.readInt(in);
+    final int dimension = LossyCodecSupport.readInt(in);
+    final int components = LossyCodecSupport.readInt(in);
     if (rows == 0 && dimension == 0) {
       return new double[0][];
     }

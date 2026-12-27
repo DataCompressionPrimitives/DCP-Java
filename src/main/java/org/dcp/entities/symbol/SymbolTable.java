@@ -15,10 +15,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.dcp.entities.bit.BitStreamSerializable;
+import org.dcp.entities.primitives.BigUnsignedInteger;
 import org.dcp.entities.primitives.UnsignedInteger;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
-import org.dcp.util.BitUtil;
 
 /** Symbol table mapping strings to dense numeric codes with occurrence statistics and SerDe. */
 public class SymbolTable implements BitStreamSerializable<SymbolTable> {
@@ -73,16 +73,17 @@ public class SymbolTable implements BitStreamSerializable<SymbolTable> {
     }
     final SymbolTable table = new SymbolTable();
     for (int index = 0; index < count; index++) {
-      final long byteLength = BitUtil.readUnsignedLong(bitInputStream, 32);
+      final long byteLength = new UnsignedInteger(32).readFrom(bitInputStream).value();
       if (byteLength < 0 || byteLength > Integer.MAX_VALUE) {
         throw new IllegalArgumentException(
             String.format("Symbol byte length out of range: %d", byteLength));
       }
       final byte[] bytes = new byte[(int) byteLength];
       for (int byteIter = 0; byteIter < bytes.length; byteIter++) {
-        bytes[byteIter] = (byte) BitUtil.readUnsignedLong(bitInputStream, 8);
+        bytes[byteIter] = (byte) new UnsignedInteger(8).readFrom(bitInputStream).value();
       }
-      final long occurrenceCount = BitUtil.readUnsignedLong(bitInputStream, 64);
+      final long occurrenceCount =
+          new BigUnsignedInteger(64).readFrom(bitInputStream).value().longValue();
       final String symbol = new String(bytes, StandardCharsets.UTF_8);
       final int code = table.add(symbol);
       table.occurrences.set(code, occurrenceCount);
@@ -95,11 +96,12 @@ public class SymbolTable implements BitStreamSerializable<SymbolTable> {
     new UnsignedInteger(symbolByCode.size(), 32).writeTo(bitOutputStream);
     for (int code = 0; code < symbolByCode.size(); code++) {
       final byte[] bytes = symbolByCode.get(code).getBytes(StandardCharsets.UTF_8);
-      BitUtil.writeUnsignedLong(bitOutputStream, bytes.length, 32);
+      new UnsignedInteger(bytes.length, 32).writeTo(bitOutputStream);
       for (final byte value : bytes) {
-        BitUtil.writeUnsignedLong(bitOutputStream, value & 0xFF, 8);
+        new UnsignedInteger(value & 0xFF, 8).writeTo(bitOutputStream);
       }
-      BitUtil.writeUnsignedLong(bitOutputStream, occurrences.get(code), 64);
+      new BigUnsignedInteger(java.math.BigInteger.valueOf(occurrences.get(code)), 64)
+          .writeTo(bitOutputStream);
     }
   }
 }

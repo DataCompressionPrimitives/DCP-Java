@@ -12,6 +12,8 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.nio.channels.Channels;
 import org.dcp.entities.bit.Bit;
+import org.dcp.entities.bit.BitStreamCodec;
+import org.dcp.entities.bit.ByteArrayCodecAdapter;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
 import org.dcp.io.impl.ChannelBitInputStream;
@@ -24,7 +26,25 @@ import org.dcp.util.BitUtil;
  * <p>Each byte is binarized as eight bits MSB-first. Every bit uses an adaptive binary context
  * indexed by its bit position within the byte and the previously coded bit.
  */
-public final class CabacCodec {
+public final class CabacCodec implements BitStreamCodec<Integer> {
+
+  public CabacCodec() {}
+
+  @Override
+  public void encodeTo(
+      final BitOutputStream bitOutputStream,
+      final BitInputStream bitInputStream,
+      final Integer hint) {
+    ByteArrayCodecAdapter.encodeTo(bitOutputStream, bitInputStream, hint, CabacCodec::encode);
+  }
+
+  @Override
+  public void decodeFrom(
+      final BitInputStream bitInputStream,
+      final BitOutputStream bitOutputStream,
+      final Integer hint) {
+    ByteArrayCodecAdapter.decodeFrom(bitInputStream, bitOutputStream, hint, CabacCodec::decode);
+  }
 
   private static final int CONTEXT_COUNT = 16;
   private static final long FULL_RANGE = 1L << 32;
@@ -33,8 +53,6 @@ public final class CabacCodec {
   private static final long QUARTER = FULL_RANGE >>> 2;
   private static final long THREE_QUARTERS = QUARTER * 3;
   private static final int RESCALE_THRESHOLD = 1 << 15;
-
-  private CabacCodec() {}
 
   private static final class BinaryModel {
     final int[] zeroCounts = new int[CONTEXT_COUNT];

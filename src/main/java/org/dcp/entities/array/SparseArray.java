@@ -14,7 +14,6 @@ import org.dcp.entities.bit.BitStreamSerializable;
 import org.dcp.entities.primitives.UnsignedInteger;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
-import org.dcp.util.BitUtil;
 
 /** Sparse fixed-length array with a default value and serialized non-default entries. */
 public class SparseArray<T extends BitStreamSerializable<T>>
@@ -97,7 +96,7 @@ public class SparseArray<T extends BitStreamSerializable<T>>
     }
     final TreeMap<Integer, T> decodedEntries = new TreeMap<>();
     for (int entryIter = 0; entryIter < count; entryIter++) {
-      final long indexLong = BitUtil.readUnsignedLong(bitInputStream, 32);
+      final long indexLong = new UnsignedInteger(32).readFrom(bitInputStream).value();
       if (indexLong < 0 || indexLong >= decodedLength) {
         throw new IllegalArgumentException(
             String.format("Sparse index out of range: %d", indexLong));
@@ -113,7 +112,7 @@ public class SparseArray<T extends BitStreamSerializable<T>>
     defaultValue.writeTo(bitOutputStream);
     new UnsignedInteger(entries.size(), 32).writeTo(bitOutputStream);
     for (final Map.Entry<Integer, T> entry : entries.entrySet()) {
-      BitUtil.writeUnsignedLong(bitOutputStream, entry.getKey(), 32);
+      new UnsignedInteger(entry.getKey(), 32).writeTo(bitOutputStream);
       entry.getValue().writeTo(bitOutputStream);
     }
   }

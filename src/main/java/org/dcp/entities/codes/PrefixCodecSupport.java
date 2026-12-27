@@ -8,6 +8,10 @@
  */
 package org.dcp.entities.codes;
 
+import static org.dcp.entities.Constants.BITS_IN_A_BYTE;
+import static org.dcp.entities.Constants.MAXIMUM_SYMBOL_VALUE;
+import static org.dcp.entities.Constants.SYMBOL_COUNT;
+
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.nio.channels.Channels;
@@ -19,6 +23,8 @@ import org.dcp.io.impl.ChannelBitOutputStream;
 import org.dcp.util.BitUtil;
 
 final class PrefixCodecSupport {
+
+  private static final int MAXIMUM_TREE_DEPTH = SYMBOL_COUNT;
 
   private PrefixCodecSupport() {}
 
@@ -114,12 +120,12 @@ final class PrefixCodecSupport {
 
   private static void writeTree(
       final BitOutputStream bitOutputStream, final Node node, final int depth) {
-    if (depth > 256) {
+    if (depth > MAXIMUM_TREE_DEPTH) {
       throw new IllegalArgumentException("Prefix tree is too deep.");
     }
     if (node.isLeaf()) {
       bitOutputStream.writeBit(Bit.FALSE);
-      BitUtil.writeUnsignedLong(bitOutputStream, node.symbol, 8);
+      BitUtil.writeUnsignedLong(bitOutputStream, node.symbol, BITS_IN_A_BYTE);
     } else {
       bitOutputStream.writeBit(Bit.TRUE);
       writeTree(bitOutputStream, node.left, depth + 1);
@@ -128,12 +134,12 @@ final class PrefixCodecSupport {
   }
 
   private static Node readTree(final BitInputStream bitInputStream, final int depth) {
-    if (depth > 256) {
+    if (depth > MAXIMUM_TREE_DEPTH) {
       throw new IllegalArgumentException("Prefix tree is too deep.");
     }
     final boolean isInternal = bitInputStream.readBit().value();
     if (!isInternal) {
-      final int symbol = (int) BitUtil.readUnsignedLong(bitInputStream, 8);
+      final int symbol = (int) BitUtil.readUnsignedLong(bitInputStream, BITS_IN_A_BYTE);
       return Node.leaf(symbol, 0);
     }
     final Node left = readTree(bitInputStream, depth + 1);
@@ -142,7 +148,7 @@ final class PrefixCodecSupport {
   }
 
   private static String[] buildCodePaths(final Node root) {
-    final String[] codePaths = new String[256];
+    final String[] codePaths = new String[SYMBOL_COUNT];
     buildCodePaths(root, new StringBuilder(), codePaths);
     return codePaths;
   }
@@ -150,7 +156,7 @@ final class PrefixCodecSupport {
   private static void buildCodePaths(
       final Node node, final StringBuilder prefix, final String[] codePaths) {
     if (node.isLeaf()) {
-      if (node.symbol < 0 || node.symbol > 255) {
+      if (node.symbol < 0 || node.symbol > MAXIMUM_SYMBOL_VALUE) {
         throw new IllegalArgumentException(
             String.format("Symbol out of range. Symbol: %d", node.symbol));
       }

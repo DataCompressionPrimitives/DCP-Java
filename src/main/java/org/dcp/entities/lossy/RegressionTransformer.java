@@ -35,7 +35,7 @@ public final class RegressionTransformer {
     final double intercept = meanY - slope * meanX;
     final ByteArrayOutputStream output = new ByteArrayOutputStream();
     final BitOutputStream out = LossyCodecSupport.outputStream(output);
-    LossyCodecSupport.writeInt32(out, count);
+    LossyCodecSupport.writeInt(out, count);
     LossyCodecSupport.writeDouble(out, intercept);
     LossyCodecSupport.writeDouble(out, slope);
     return LossyCodecSupport.finish(output, out);
@@ -43,7 +43,7 @@ public final class RegressionTransformer {
 
   public static double[] decode(final byte[] encoded) {
     final BitInputStream in = LossyCodecSupport.inputStream(encoded);
-    final int count = LossyCodecSupport.readInt32(in);
+    final int count = LossyCodecSupport.readInt(in);
     final double intercept = LossyCodecSupport.readDouble(in);
     final double slope = LossyCodecSupport.readDouble(in);
     if (count < 0) throw new IllegalArgumentException("Invalid regression count.");

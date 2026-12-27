@@ -31,19 +31,19 @@ public final class BandingTransformer {
     }
     final ByteArrayOutputStream output = new ByteArrayOutputStream();
     final BitOutputStream out = LossyCodecSupport.outputStream(output);
-    LossyCodecSupport.writeInt32(out, values.length);
+    LossyCodecSupport.writeInt(out, values.length);
     LossyCodecSupport.writeDouble(out, origin);
     LossyCodecSupport.writeDouble(out, bandWidth);
     for (final double value : values) {
       final long band = Math.round((value - origin) / bandWidth);
-      LossyCodecSupport.writeInt32(out, (int) band);
+      LossyCodecSupport.writeInt(out, (int) band);
     }
     return LossyCodecSupport.finish(output, out);
   }
 
   public static double[] decode(final byte[] encoded) {
     final BitInputStream in = LossyCodecSupport.inputStream(encoded);
-    final int count = LossyCodecSupport.readInt32(in);
+    final int count = LossyCodecSupport.readInt(in);
     final double origin = LossyCodecSupport.readDouble(in);
     final double bandWidth = LossyCodecSupport.readDouble(in);
     if (count < 0 || !(bandWidth > 0.0)) {
@@ -51,7 +51,7 @@ public final class BandingTransformer {
     }
     final double[] result = new double[count];
     for (int index = 0; index < count; index++) {
-      final int band = LossyCodecSupport.readInt32(in);
+      final int band = LossyCodecSupport.readInt(in);
       result[index] = origin + (band + 0.5) * bandWidth;
     }
     return result;

@@ -13,6 +13,8 @@ import java.io.ByteArrayOutputStream;
 import java.nio.channels.Channels;
 import java.util.ArrayList;
 import java.util.List;
+import org.dcp.entities.bit.BitStreamCodec;
+import org.dcp.entities.bit.ByteArrayCodecAdapter;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
 import org.dcp.io.impl.ChannelBitInputStream;
@@ -25,12 +27,28 @@ import org.dcp.util.BitUtil;
  * <p>An adaptive finite-state bit model is cloned when a state becomes sufficiently frequent, and
  * bits are arithmetic coded using the state's zero/one counts.
  */
-public final class DmcCodec {
+public final class DmcCodec implements BitStreamCodec<Integer> {
+
+  public DmcCodec() {}
+
+  @Override
+  public void encodeTo(
+      final BitOutputStream bitOutputStream,
+      final BitInputStream bitInputStream,
+      final Integer hint) {
+    ByteArrayCodecAdapter.encodeTo(bitOutputStream, bitInputStream, hint, DmcCodec::encode);
+  }
+
+  @Override
+  public void decodeFrom(
+      final BitInputStream bitInputStream,
+      final BitOutputStream bitOutputStream,
+      final Integer hint) {
+    ByteArrayCodecAdapter.decodeFrom(bitInputStream, bitOutputStream, hint, DmcCodec::decode);
+  }
 
   private static final int CLONE_THRESHOLD = 1 << 9;
   private static final int MAXIMUM_STATES = 1 << 16;
-
-  private DmcCodec() {}
 
   private static final class State {
     int zeroCount = 1;

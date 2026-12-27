@@ -41,10 +41,10 @@ public final class DimensionalSampler {
     final double[][] sampled = sample(points, dimensions);
     final ByteArrayOutputStream output = new ByteArrayOutputStream();
     final BitOutputStream out = LossyCodecSupport.outputStream(output);
-    LossyCodecSupport.writeInt32(out, sampled.length);
-    LossyCodecSupport.writeInt32(out, dimensions.length);
+    LossyCodecSupport.writeInt(out, sampled.length);
+    LossyCodecSupport.writeInt(out, dimensions.length);
     for (final int dimension : dimensions) {
-      LossyCodecSupport.writeInt32(out, dimension);
+      LossyCodecSupport.writeInt(out, dimension);
     }
     for (final double[] row : sampled) {
       for (final double value : row) {
@@ -56,13 +56,13 @@ public final class DimensionalSampler {
 
   public static double[][] decode(final byte[] encoded) {
     final BitInputStream in = LossyCodecSupport.inputStream(encoded);
-    final int rows = LossyCodecSupport.readInt32(in);
-    final int columns = LossyCodecSupport.readInt32(in);
+    final int rows = LossyCodecSupport.readInt(in);
+    final int columns = LossyCodecSupport.readInt(in);
     if (rows < 0 || columns < 0) {
       throw new IllegalArgumentException("Invalid sampled matrix dimensions.");
     }
     for (int index = 0; index < columns; index++) {
-      LossyCodecSupport.readInt32(in);
+      LossyCodecSupport.readInt(in);
     }
     final double[][] result = new double[rows][columns];
     for (int row = 0; row < rows; row++) {
@@ -75,11 +75,11 @@ public final class DimensionalSampler {
 
   public static int[] decodeDimensions(final byte[] encoded) {
     final BitInputStream in = LossyCodecSupport.inputStream(encoded);
-    LossyCodecSupport.readInt32(in);
-    final int columns = LossyCodecSupport.readInt32(in);
+    LossyCodecSupport.readInt(in);
+    final int columns = LossyCodecSupport.readInt(in);
     final int[] dimensions = new int[columns];
     for (int index = 0; index < columns; index++) {
-      dimensions[index] = LossyCodecSupport.readInt32(in);
+      dimensions[index] = LossyCodecSupport.readInt(in);
     }
     return dimensions;
   }

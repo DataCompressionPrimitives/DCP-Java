@@ -10,6 +10,10 @@ package org.dcp.entities.codes;
 
 import java.io.ByteArrayOutputStream;
 import java.util.HashMap;
+import org.dcp.entities.bit.BitStreamCodec;
+import org.dcp.entities.bit.ByteArrayCodecAdapter;
+import org.dcp.io.BitInputStream;
+import org.dcp.io.BitOutputStream;
 
 /**
  * Snappy block-format codec for byte arrays.
@@ -18,9 +22,25 @@ import java.util.HashMap;
  * elements (one-byte, two-byte and four-byte offset copies are decoded; the compressor emits
  * two-byte offset copies).
  */
-public final class SnappyCodec {
+public final class SnappyCodec implements BitStreamCodec<Integer> {
 
-  private SnappyCodec() {}
+  public SnappyCodec() {}
+
+  @Override
+  public void encodeTo(
+      final BitOutputStream bitOutputStream,
+      final BitInputStream bitInputStream,
+      final Integer hint) {
+    ByteArrayCodecAdapter.encodeTo(bitOutputStream, bitInputStream, hint, SnappyCodec::encode);
+  }
+
+  @Override
+  public void decodeFrom(
+      final BitInputStream bitInputStream,
+      final BitOutputStream bitOutputStream,
+      final Integer hint) {
+    ByteArrayCodecAdapter.decodeFrom(bitInputStream, bitOutputStream, hint, SnappyCodec::decode);
+  }
 
   public static byte[] encode(final byte[] input) {
     if (input == null) {

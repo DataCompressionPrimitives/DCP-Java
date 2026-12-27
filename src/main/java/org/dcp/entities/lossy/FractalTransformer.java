@@ -29,16 +29,16 @@ public final class FractalTransformer {
     }
     final ByteArrayOutputStream output = new ByteArrayOutputStream();
     final BitOutputStream out = LossyCodecSupport.outputStream(output);
-    LossyCodecSupport.writeInt32(out, values.length);
-    LossyCodecSupport.writeInt32(out, stride);
+    LossyCodecSupport.writeInt(out, values.length);
+    LossyCodecSupport.writeInt(out, stride);
     LossyCodecSupport.writeDoubles(out, coarse);
     return LossyCodecSupport.finish(output, out);
   }
 
   public static double[] decode(final byte[] encoded) {
     final BitInputStream in = LossyCodecSupport.inputStream(encoded);
-    final int length = LossyCodecSupport.readInt32(in);
-    final int stride = LossyCodecSupport.readInt32(in);
+    final int length = LossyCodecSupport.readInt(in);
+    final int stride = LossyCodecSupport.readInt(in);
     final double[] coarse = LossyCodecSupport.readDoubles(in);
     if (length < 0 || stride < 1) {
       throw new IllegalArgumentException("Invalid fractal transform header.");

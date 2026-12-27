@@ -10,6 +10,10 @@ package org.dcp.entities.codes;
 
 import java.util.ArrayList;
 import java.util.List;
+import org.dcp.entities.bit.BitStreamCodec;
+import org.dcp.entities.bit.ByteArrayCodecAdapter;
+import org.dcp.io.BitInputStream;
+import org.dcp.io.BitOutputStream;
 
 /**
  * Shannon-Fano coding codec for byte arrays.
@@ -18,9 +22,26 @@ import java.util.List;
  * close to equal as possible. The serialized format is shared with {@link HuffmanCodec}: a 32-bit
  * symbol count, a prefix tree, and the coded symbols padded to a byte boundary.
  */
-public final class ShannonFanoCodec {
+public final class ShannonFanoCodec implements BitStreamCodec<Integer> {
 
-  private ShannonFanoCodec() {}
+  public ShannonFanoCodec() {}
+
+  @Override
+  public void encodeTo(
+      final BitOutputStream bitOutputStream,
+      final BitInputStream bitInputStream,
+      final Integer hint) {
+    ByteArrayCodecAdapter.encodeTo(bitOutputStream, bitInputStream, hint, ShannonFanoCodec::encode);
+  }
+
+  @Override
+  public void decodeFrom(
+      final BitInputStream bitInputStream,
+      final BitOutputStream bitOutputStream,
+      final Integer hint) {
+    ByteArrayCodecAdapter.decodeFrom(
+        bitInputStream, bitOutputStream, hint, ShannonFanoCodec::decode);
+  }
 
   private static final class SymbolFrequency {
     final int symbol;
