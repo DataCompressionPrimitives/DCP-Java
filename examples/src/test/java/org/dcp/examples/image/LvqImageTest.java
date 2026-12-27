@@ -11,6 +11,8 @@ package org.dcp.examples.image;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
+import java.awt.image.BufferedImage;
+import org.dcp.examples.PublicDatasetSupport;
 import org.junit.Test;
 
 public class LvqImageTest {
@@ -26,5 +28,23 @@ public class LvqImageTest {
     final double psnr = LvqImageExample.psnr(pixels, decoded);
     assertTrue("PSNR too low: " + psnr, psnr > 20.0);
     assertTrue("Expected LVQ image compression", encoded.length < pixels.length / 2);
+  }
+
+  @Test
+  public void testLvqOnExistingPublicJpegImage() throws Exception {
+    final BufferedImage image =
+        PublicDatasetSupport.readImage(
+            PublicDatasetSupport.readResource("/public/libjpeg-turbo/testorig.jpg"));
+    final int[] gray = PublicDatasetSupport.grayscale(image);
+    final int width = 64;
+    final int height = 48;
+    final int[] pixels =
+        PublicDatasetSupport.sampleCrop(
+            gray, image.getWidth(), image.getHeight(), width, height, 20, 10);
+    final byte[] encoded = LvqImageExample.encode(width, height, pixels, 4, 32, 4);
+    final int[] decoded = LvqImageExample.decode(encoded);
+    final double psnr = LvqImageExample.psnr(pixels, decoded);
+    assertTrue("Public-image LVQ PSNR too low: " + psnr, psnr > 18.0);
+    assertTrue(encoded.length < pixels.length / 2);
   }
 }

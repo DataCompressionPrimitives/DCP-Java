@@ -15,6 +15,7 @@ import static org.junit.Assert.assertTrue;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import javax.imageio.ImageIO;
+import org.dcp.examples.PublicDatasetSupport;
 import org.junit.Test;
 
 public class JpegEncodingTest {
@@ -47,5 +48,27 @@ public class JpegEncodingTest {
     }
     final double meanError = (double) error / count;
     assertTrue("Mean absolute error too high: " + meanError, meanError < 12.0);
+  }
+
+  @Test
+  public void testEncodeExistingPublicJpegAsGrayscale() throws Exception {
+    final byte[] source = PublicDatasetSupport.readResource("/public/libjpeg-turbo/testorig.jpg");
+    final BufferedImage original = PublicDatasetSupport.readImage(source);
+    final int width = original.getWidth();
+    final int height = original.getHeight();
+    final int[] gray = PublicDatasetSupport.grayscale(original);
+    final byte[] jpeg = JpegEncoder.encode(width, height, gray);
+    final BufferedImage decoded = PublicDatasetSupport.readImage(jpeg);
+    assertEquals(width, decoded.getWidth());
+    assertEquals(height, decoded.getHeight());
+    long error = 0;
+    for (int y = 0; y < height; y++) {
+      for (int x = 0; x < width; x++) {
+        error += Math.abs(gray[y * width + x] - decoded.getRaster().getSample(x, y, 0));
+      }
+    }
+    final double meanError = (double) error / gray.length;
+    assertTrue("Existing-image JPEG error too high: " + meanError, meanError < 12.0);
+    assertTrue("Expected JPEG compression over raw grayscale", jpeg.length < gray.length);
   }
 }

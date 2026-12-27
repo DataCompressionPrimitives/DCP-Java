@@ -38,6 +38,7 @@ sourceSets {
     }
     test {
         java.srcDir 'examples/src/test/java'
+        resources.srcDir 'examples/src/test/resources'
         compileClasspath += sourceSets.examples.output
         runtimeClasspath += sourceSets.examples.output
     }

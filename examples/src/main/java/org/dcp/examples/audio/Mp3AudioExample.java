@@ -21,7 +21,6 @@ import org.dcp.io.impl.ByteArrayBitOutputStream;
 public final class Mp3AudioExample {
 
   private static final int FRAME_SIZE = 576;
-  private static final double QUANTIZATION_STEP = 4096.0;
   private static final byte[] MAGIC = {'D', 'C', 'P', 'M', 'P', '3', 1};
 
   private Mp3AudioExample() {}
@@ -56,13 +55,21 @@ public final class Mp3AudioExample {
           spectrum[k] += sample * cosine[n][k];
         }
       }
-      final byte[] quantized = new byte[FRAME_SIZE];
+      final double[] normalized = new double[FRAME_SIZE];
+      double peak = 0.0;
       for (int k = 0; k < FRAME_SIZE; k++) {
         final double scale = k == 0 ? Math.sqrt(1.0 / FRAME_SIZE) : Math.sqrt(2.0 / FRAME_SIZE);
-        final int value = (int) Math.round((spectrum[k] * scale) / QUANTIZATION_STEP);
+        normalized[k] = spectrum[k] * scale;
+        peak = Math.max(peak, Math.abs(normalized[k]));
+      }
+      final double step = peak > 0.0 ? peak / 127.0 : 1.0;
+      final byte[] quantized = new byte[FRAME_SIZE];
+      for (int k = 0; k < FRAME_SIZE; k++) {
+        final int value = (int) Math.round(normalized[k] / step);
         quantized[k] = (byte) Math.max(-128, Math.min(127, value));
       }
       final byte[] compressed = encodeFrame(quantized);
+      new UnsignedInteger(Float.floatToIntBits((float) step), 32).writeTo(output);
       new UnsignedInteger(compressed.length, 32).writeTo(output);
       output.writeBytes(compressed);
     }
@@ -82,13 +89,15 @@ public final class Mp3AudioExample {
     final short[] output = new short[sampleCount];
     int outputPosition = 0;
     while (outputPosition < sampleCount) {
+      final double step =
+          Float.intBitsToFloat((int) new UnsignedInteger(32).readFrom(input).value());
       final int payloadLength = (int) new UnsignedInteger(32).readFrom(input).value();
       final byte[] compressed = new byte[payloadLength];
       input.readBytes(compressed, 0, payloadLength);
       final byte[] quantized = decodeFrame(compressed);
       final double[] spectrum = new double[FRAME_SIZE];
       for (int k = 0; k < FRAME_SIZE; k++) {
-        spectrum[k] = quantized[k] * QUANTIZATION_STEP;
+        spectrum[k] = quantized[k] * step;
       }
       for (int n = 0; n < FRAME_SIZE && outputPosition < sampleCount; n++) {
         double sample = spectrum[0] * Math.sqrt(1.0 / FRAME_SIZE);

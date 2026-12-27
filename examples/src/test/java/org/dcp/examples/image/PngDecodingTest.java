@@ -11,6 +11,8 @@ package org.dcp.examples.image;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
+import java.awt.image.BufferedImage;
+import org.dcp.examples.PublicDatasetSupport;
 import org.junit.Test;
 
 public class PngDecodingTest {
@@ -38,6 +40,21 @@ public class PngDecodingTest {
       org.junit.Assert.fail("Should reject truncated PNG");
     } catch (IllegalArgumentException expected) {
       // Good
+    }
+  }
+
+  @Test
+  public void testDecodeExistingPublicPngSuiteImage() throws Exception {
+    final byte[] png = PublicDatasetSupport.readResource("/public/pngsuite/basn2c08.png");
+    final PngDecoder.Image decoded = PngDecoder.decode(png);
+    final BufferedImage reference = PublicDatasetSupport.readImage(png);
+    assertEquals(reference.getWidth(), decoded.width);
+    assertEquals(reference.getHeight(), decoded.height);
+    for (int y = 0; y < decoded.height; y++) {
+      for (int x = 0; x < decoded.width; x++) {
+        assertEquals(
+            reference.getRGB(x, y) & 0xFFFFFF, decoded.argb[y * decoded.width + x] & 0xFFFFFF);
+      }
     }
   }
 }
