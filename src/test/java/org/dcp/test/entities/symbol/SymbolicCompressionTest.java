@@ -1,0 +1,91 @@
+/**
+ * Copyright 2019-Present DataCompressionPrimitives.
+ *
+ * <p>Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file
+ * except in compliance with the License. You may obtain a copy of the License at
+ *
+ * <p>http://www.apache.org/licenses/LICENSE-2.0
+ */
+package org.dcp.test.entities.symbol;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+
+import java.util.Iterator;
+import java.util.List;
+import org.dcp.entities.symbol.SymbolSequenceCodec;
+import org.dcp.io.impl.ByteArrayBitInputStream;
+import org.dcp.io.impl.ByteArrayBitOutputStream;
+import org.junit.Test;
+
+public class SymbolicCompressionTest {
+
+  private static final String TP53_FRAGMENT =
+      "CTCAAAAGTCTAGAGCCACCGTCCAGGGAGCAGGTAGCTGCTGGGCTCCGGGGACACTTTGCGTTCGGGC"
+          + "TGGGAGCGTGCTTTCCACGACGGTGACACGCTTCCCTGGATTGGCAGCCAGACTGCCTTCCGGGTCACTG"
+          + "CCATGGAGGAGCCGCAGTCAGATCCTAGCGTCGAGCCCCCTCTGAGTCAGGAAACATTTTCAGACCTATG"
+          + "GAAACTACTTCCTGAAAACAACGTTCTGTCCCCCTTGCCGTCCCAAGCAATGGATGATTTGATGCTGTCC"
+          + "CCGGACGATATTGAACAATGGTTCACTGAAGACCCAGGTCCAGATGAAGCTCCCAGAATGCCAGAGGCTG"
+          + "CTCCCCCCGTGGCCCCTGCACCAGCAGCTCCTACACCGGCGGCCCCTGCACCAGCCCCCTCCTGGCCCCT"
+          + "GTCATCTTCTGTCCCTTCCCAGAAAACCTACCAGGGCAGCTACGGTTTCCGTCTGGGCTTCTTGCATTCT"
+          + "GGGACAGCCA";
+
+  private static Iterable<DNASymbol> strand(final String dna) {
+    return () ->
+        new Iterator<DNASymbol>() {
+          private int position = 0;
+
+          @Override
+          public boolean hasNext() {
+            return position < dna.length();
+          }
+
+          @Override
+          public DNASymbol next() {
+            if (!hasNext()) {
+              throw new java.util.NoSuchElementException();
+            }
+            return DNASymbol.fromBase(dna.charAt(position++));
+          }
+        };
+  }
+
+  private static String bases(final List<DNASymbol> symbols) {
+    final StringBuilder builder = new StringBuilder(symbols.size());
+    for (final DNASymbol symbol : symbols) {
+      builder.append(symbol.base());
+    }
+    return builder.toString();
+  }
+
+  @Test
+  public void testRealDnaStrandSymbolicCompression() {
+    final SymbolSequenceCodec<DNASymbol> codec = new SymbolSequenceCodec<>(DNASymbol::fromIndex);
+    final ByteArrayBitOutputStream output = new ByteArrayBitOutputStream();
+    codec.writeTo(output, strand(TP53_FRAGMENT));
+    output.flushBits();
+    final byte[] encoded = output.toByteArray();
+
+    final List<DNASymbol> decoded = codec.readFrom(new ByteArrayBitInputStream(encoded));
+    assertEquals(TP53_FRAGMENT, bases(decoded));
+    assertTrue(decoded.get(0) == DNASymbol.C);
+    assertTrue(encoded.length < TP53_FRAGMENT.length() / 2);
+  }
+
+  @Test
+  public void testEmptyAndSingleBaseStrands() {
+    final SymbolSequenceCodec<DNASymbol> codec = new SymbolSequenceCodec<>(DNASymbol::fromIndex);
+    final ByteArrayBitOutputStream emptyOutput = new ByteArrayBitOutputStream();
+    codec.writeTo(emptyOutput, strand(""));
+    emptyOutput.flushBits();
+    assertTrue(codec.readFrom(new ByteArrayBitInputStream(emptyOutput.toByteArray())).isEmpty());
+
+    final ByteArrayBitOutputStream singleOutput = new ByteArrayBitOutputStream();
+    codec.writeTo(singleOutput, strand("G"));
+    singleOutput.flushBits();
+    final List<DNASymbol> decoded =
+        codec.readFrom(new ByteArrayBitInputStream(singleOutput.toByteArray()));
+    assertEquals(1, decoded.size());
+    assertTrue(decoded.get(0) == DNASymbol.G);
+  }
+}
