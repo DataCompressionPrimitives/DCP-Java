@@ -10,13 +10,15 @@ package org.dcp.examples.audio;
 
 import java.util.Arrays;
 import org.dcp.entities.codes.RangeCodec;
+import org.dcp.entities.lossy.ScalarQuantizer;
 import org.dcp.entities.primitives.UnsignedInteger;
+import org.dcp.entities.signal.DiscreteCosineTransform;
 import org.dcp.io.impl.ByteArrayBitInputStream;
 import org.dcp.io.impl.ByteArrayBitOutputStream;
 
 /**
- * Simplified MP3-style audio encoder: 576-sample granules, DCT analysis, quantization and adaptive
- * range coding of spectral coefficients.
+ * Simplified MP3-style audio encoder: 576-sample granules, orthonormal DCT analysis, adaptive
+ * scalar quantization and range coding of spectral coefficients.
  */
 public final class Mp3AudioExample {
 
@@ -45,28 +47,24 @@ public final class Mp3AudioExample {
     final ByteArrayBitOutputStream output = new ByteArrayBitOutputStream();
     output.writeBytes(MAGIC);
     new UnsignedInteger(samples.length, 32).writeTo(output);
-    final double[][] cosine = cosineTable();
     for (int frame = 0; frame < frameCount; frame++) {
-      final double[] spectrum = new double[FRAME_SIZE];
+      final double[] samplesInFrame = new double[FRAME_SIZE];
       for (int n = 0; n < FRAME_SIZE; n++) {
         final int sampleIndex = frame * FRAME_SIZE + n;
-        final double sample = sampleIndex < samples.length ? samples[sampleIndex] : 0.0;
-        for (int k = 0; k < FRAME_SIZE; k++) {
-          spectrum[k] += sample * cosine[n][k];
-        }
+        samplesInFrame[n] = sampleIndex < samples.length ? samples[sampleIndex] : 0.0;
       }
-      final double[] normalized = new double[FRAME_SIZE];
+      final double[] normalized = DiscreteCosineTransform.forward(samplesInFrame);
       double peak = 0.0;
-      for (int k = 0; k < FRAME_SIZE; k++) {
-        final double scale = k == 0 ? Math.sqrt(1.0 / FRAME_SIZE) : Math.sqrt(2.0 / FRAME_SIZE);
-        normalized[k] = spectrum[k] * scale;
-        peak = Math.max(peak, Math.abs(normalized[k]));
-      }
+      for (final double value : normalized) peak = Math.max(peak, Math.abs(value));
       final double step = peak > 0.0 ? peak / 127.0 : 1.0;
+      final int[] quantizedValues = ScalarQuantizer.quantize(normalized, step);
       final byte[] quantized = new byte[FRAME_SIZE];
       for (int k = 0; k < FRAME_SIZE; k++) {
-        final int value = (int) Math.round(normalized[k] / step);
-        quantized[k] = (byte) Math.max(-128, Math.min(127, value));
+        final int value = quantizedValues[k];
+        if (value < -128 || value > 127) {
+          throw new IllegalStateException("Adaptive MP3 example quantization overflow.");
+        }
+        quantized[k] = (byte) value;
       }
       final byte[] compressed = encodeFrame(quantized);
       new UnsignedInteger(Float.floatToIntBits((float) step), 32).writeTo(output);
@@ -85,7 +83,6 @@ public final class Mp3AudioExample {
       throw new IllegalArgumentException("Invalid MP3 example frame stream.");
     }
     final int sampleCount = (int) new UnsignedInteger(32).readFrom(input).value();
-    final double[][] cosine = cosineTable();
     final short[] output = new short[sampleCount];
     int outputPosition = 0;
     while (outputPosition < sampleCount) {
@@ -95,17 +92,11 @@ public final class Mp3AudioExample {
       final byte[] compressed = new byte[payloadLength];
       input.readBytes(compressed, 0, payloadLength);
       final byte[] quantized = decodeFrame(compressed);
-      final double[] spectrum = new double[FRAME_SIZE];
-      for (int k = 0; k < FRAME_SIZE; k++) {
-        spectrum[k] = quantized[k] * step;
-      }
+      final double[] spectrum = ScalarQuantizer.dequantize(quantized, step);
+      final double[] samples = DiscreteCosineTransform.inverse(spectrum);
       for (int n = 0; n < FRAME_SIZE && outputPosition < sampleCount; n++) {
-        double sample = spectrum[0] * Math.sqrt(1.0 / FRAME_SIZE);
-        for (int k = 1; k < FRAME_SIZE; k++) {
-          sample += spectrum[k] * Math.sqrt(2.0 / FRAME_SIZE) * cosine[n][k];
-        }
         output[outputPosition++] =
-            (short) Math.max(Short.MIN_VALUE, Math.min(Short.MAX_VALUE, Math.round(sample)));
+            (short) Math.max(Short.MIN_VALUE, Math.min(Short.MAX_VALUE, Math.round(samples[n])));
       }
     }
     return output;
@@ -134,16 +125,6 @@ public final class Mp3AudioExample {
     new RangeCodec().decodeFrom(new ByteArrayBitInputStream(compressed), output, FRAME_SIZE);
     output.flushBits();
     return output.toByteArray();
-  }
-
-  private static double[][] cosineTable() {
-    final double[][] cosine = new double[FRAME_SIZE][FRAME_SIZE];
-    for (int n = 0; n < FRAME_SIZE; n++) {
-      for (int k = 0; k < FRAME_SIZE; k++) {
-        cosine[n][k] = Math.cos((Math.PI * (n + 0.5) * k) / FRAME_SIZE);
-      }
-    }
-    return cosine;
   }
 
   public static void main(final String[] args) {

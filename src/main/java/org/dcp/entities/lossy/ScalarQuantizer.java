@@ -16,23 +16,65 @@ public final class ScalarQuantizer {
 
   private ScalarQuantizer() {}
 
-  public static void writeTo(
-      final BitOutputStream out, final double[] values, final double stepSize) {
+  public static int quantize(final double value, final double stepSize) {
+    validateStep(stepSize);
+    final long quantized = Math.round(value / stepSize);
+    if (quantized < Integer.MIN_VALUE || quantized > Integer.MAX_VALUE) {
+      throw new IllegalArgumentException(
+          String.format("Quantized value out of range: %d", quantized));
+    }
+    return (int) quantized;
+  }
+
+  public static double dequantize(final int quantized, final double stepSize) {
+    validateStep(stepSize);
+    return quantized * stepSize;
+  }
+
+  public static int[] quantize(final double[] values, final double stepSize) {
     if (values == null) throw new IllegalArgumentException("Values must not be null.");
+    validateStep(stepSize);
+    final int[] result = new int[values.length];
+    for (int index = 0; index < values.length; index++) {
+      result[index] = quantize(values[index], stepSize);
+    }
+    return result;
+  }
+
+  public static double[] dequantize(final int[] quantized, final double stepSize) {
+    if (quantized == null) throw new IllegalArgumentException("Quantized values must not be null.");
+    validateStep(stepSize);
+    final double[] result = new double[quantized.length];
+    for (int index = 0; index < quantized.length; index++) {
+      result[index] = dequantize(quantized[index], stepSize);
+    }
+    return result;
+  }
+
+  public static double[] dequantize(final byte[] quantized, final double stepSize) {
+    if (quantized == null) throw new IllegalArgumentException("Quantized values must not be null.");
+    validateStep(stepSize);
+    final double[] result = new double[quantized.length];
+    for (int index = 0; index < quantized.length; index++) {
+      result[index] = quantized[index] * stepSize;
+    }
+    return result;
+  }
+
+  private static void validateStep(final double stepSize) {
     if (!(stepSize > 0.0) || Double.isInfinite(stepSize)) {
       throw new IllegalArgumentException("Step size must be positive and finite.");
     }
-    LossyCodecSupport.writeInt(out, values.length);
+  }
+
+  public static void writeTo(
+      final BitOutputStream out, final double[] values, final double stepSize) {
+    final int[] quantized = quantize(values, stepSize);
+    LossyCodecSupport.writeInt(out, quantized.length);
     LossyCodecSupport.writeDouble(out, stepSize);
-    for (final double value : values) {
-      final long quantized = Math.round(value / stepSize);
-      if (quantized < Integer.MIN_VALUE || quantized > Integer.MAX_VALUE) {
-        throw new IllegalArgumentException(
-            String.format("Quantized value out of range: %d", quantized));
-      }
-      LossyCodecSupport.writeInt(out, (int) quantized);
+    for (final int value : quantized) {
+      LossyCodecSupport.writeInt(out, value);
     }
-    return;
   }
 
   public static double[] readFrom(final BitInputStream in) {

@@ -9,6 +9,8 @@
 package org.dcp.examples.image;
 
 import java.io.ByteArrayOutputStream;
+import org.dcp.entities.lossy.ScalarQuantizer;
+import org.dcp.entities.signal.DiscreteCosineTransform;
 
 /** Minimal baseline-JPEG encoder for 8-bit grayscale images. */
 public final class JpegEncoder {
@@ -102,13 +104,10 @@ public final class JpegEncoder {
             block[y * 8 + x] = (pixels[py * width + px] & 0xFF) - 128.0;
           }
         }
-        forwardDct(block);
-        for (final int index : ZIGZAG) {
-          final int natural = index;
-          final int u = natural & 7;
-          final int v = natural >>> 3;
-          final double value = block[natural] / QUANTIZATION[natural];
-          coefficients[natural] = (int) Math.round(value);
+        final double[] transformed = DiscreteCosineTransform.forward2D(block, 8);
+        for (int natural = 0; natural < 64; natural++) {
+          coefficients[natural] =
+              ScalarQuantizer.quantize(transformed[natural], QUANTIZATION[natural]);
         }
         int dc = coefficients[0];
         encodeBlock(bits, dc - previousDc, coefficients);
@@ -155,32 +154,6 @@ public final class JpegEncoder {
       magnitude >>>= 1;
     }
     return category;
-  }
-
-  private static void forwardDct(final double[] block) {
-    final double[] cosine = new double[64];
-    for (int u = 0; u < 8; u++) {
-      for (int x = 0; x < 8; x++) {
-        cosine[u * 8 + x] = Math.cos(((2 * x + 1) * u * Math.PI) / 16.0);
-      }
-    }
-    final double[] temp = new double[64];
-    for (int y = 0; y < 8; y++) {
-      for (int u = 0; u < 8; u++) {
-        double sum = 0.0;
-        for (int x = 0; x < 8; x++) sum += block[y * 8 + x] * cosine[u * 8 + x];
-        temp[y * 8 + u] = sum;
-      }
-    }
-    for (int v = 0; v < 8; v++) {
-      final double cv = v == 0 ? 1.0 / Math.sqrt(2.0) : 1.0;
-      for (int u = 0; u < 8; u++) {
-        final double cu = u == 0 ? 1.0 / Math.sqrt(2.0) : 1.0;
-        double sum = 0.0;
-        for (int y = 0; y < 8; y++) sum += temp[y * 8 + u] * cosine[v * 8 + y];
-        block[v * 8 + u] = 0.25 * cu * cv * sum;
-      }
-    }
   }
 
   private static void writeMarker(final ByteArrayOutputStream out, final int marker) {

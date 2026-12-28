@@ -29,6 +29,7 @@ import org.dcp.entities.codes.CtwCodec;
 import org.dcp.entities.codes.DmcCodec;
 import org.dcp.entities.codes.HuffmanCodec;
 import org.dcp.entities.codes.LzCodec;
+import org.dcp.entities.codes.LzwCodec;
 import org.dcp.entities.codes.MoveToFrontCodec;
 import org.dcp.entities.codes.NgramCodec;
 import org.dcp.entities.codes.PpmCodec;
@@ -118,6 +119,7 @@ public class StreamingCodecTest {
             new DmcCodec(),
             new HuffmanCodec(),
             new LzCodec(),
+            new LzwCodec(),
             new MoveToFrontCodec(),
             new NgramCodec(),
             new PpmCodec(),

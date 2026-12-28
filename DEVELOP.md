@@ -31,9 +31,10 @@ org.dcp.entities
   bit/                                   Bit, BitBuffer, BitStreamCodec<H>
   codes/                                 byte-stream compression codecs
   symbol/                                Symbol, SymbolMultiton, SymbolSequenceCodec,
-                                         Morse/Varicode/Smaz/VariableName codecs
+                                         Trie<T>, StringTrie, Morse/Varicode/Smaz/VariableName codecs
   lossy/                                 quantization and sampler primitives
-  specialized/                           motion prediction, stream deltas, color/sample helpers
+  signal/                                FFT and DCT math
+  specialized/                           motion prediction, predictive filters, stream deltas, color/sample helpers
 
 examples/src/main                      runnable use-case examples
 examples/src/test                      example tests and public fixtures
@@ -69,6 +70,7 @@ Examples of payload decisions:
 - `RangeCodec`, `AnsCodec`, `ArithmeticCodec`, `PpmCodec`, `DmcCodec`,
   `CabacCodec`, `CtwCodec`, `NgramCodec`, `HuffmanCodec`, `ShannonFanoCodec`,
   `AcbCodec` decode using the supplied hint.
+- `LzwCodec` is a trie-backed LZW codec with 12-bit codes and dictionary reset; `LzCodec` is LZ77 with a 4 KiB sliding window.
 - `SnappyCodec` and `ZstandardCodec` payloads are self-describing and validate
   frame/content sizes where present.
 - `BpeCodec` and `TunstallCodec` read compact headers from the payload and
@@ -155,16 +157,16 @@ See `examples/README.md` for the full inventory. Summary:
 - **DNA:** `SymbolSequenceCodec`, `SymbolMultiton`, `SymbolIterator` over a real
   500-base TP53 TP53 RefSeq fragment (`NM_000546.6:1-500`); 157-byte output,
   exact reconstruction.
-- **PNG:** `PngDecoder` parses real PNG signature/chunks, verifies CRC32,
+- **PNG:** `PngDecoder` parses real PNG signature/chunks, verifies CRC32, uses core `PredictiveFilter` for unfiltering,
   inflates IDAT with `java.util.zip.Inflater`, validates IHDR and unfilters
   None/Sub/Up/Average/Paeth scanlines for 8-bit grayscale, RGB and RGBA.
-- **JPEG:** `JpegEncoder` writes a baseline grayscale JPEG (APP0, DQT, SOF0,
+- **JPEG:** `JpegEncoder` writes a baseline grayscale JPEG using core `DiscreteCosineTransform.forward2D` and `ScalarQuantizer` (APP0, DQT, SOF0,
   DHT, SOS, entropy data, EOI) with standard luminance tables, DCT,
   quantization and byte stuffing; tests decode the output with ImageIO.
 - **LVQ:** `LvqImageExample` adapts the MLL project's LVQ codebook update rule
   for grayscale blocks and writes codebook and packed index payloads through
   `BitOutputStream`.
-- **MP3-style audio:** `Mp3AudioExample` processes 576-sample granules with DCT,
+- **MP3-style audio:** `Mp3AudioExample` processes 576-sample granules with core `DiscreteCosineTransform` and `ScalarQuantizer`,
   per-frame adaptive quantization and `RangeCodec` payloads. Tests cover a
   synthetic multi-tone signal and a real Google Speech Commands WAV clip.
 - **MP4-style B/P frames:** `Mp4BpFrameExample` encodes I/P/B GOPs in coding

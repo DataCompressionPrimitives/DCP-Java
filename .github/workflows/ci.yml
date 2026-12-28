@@ -45,6 +45,19 @@ jobs:
         if: runner.os == 'Windows'
         run: .\gradlew.bat clean test --console=plain
 
+      - name: Build library jars (Linux)
+        if: runner.os == 'Linux'
+        run: bash ./gradlew assemble --console=plain
+
+      - name: Upload library jars
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: dcp-java-jars
+          path: build/libs/*.jar
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Run examples (Linux)
         if: runner.os == 'Linux'
         run: |

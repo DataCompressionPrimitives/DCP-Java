@@ -8,35 +8,52 @@
  */
 package org.dcp.entities.symbol;
 
-import java.nio.charset.StandardCharsets;
-import java.util.TreeMap;
-import org.dcp.entities.bit.BitStreamSerializable;
-import org.dcp.entities.primitives.UnsignedInteger;
-import org.dcp.io.BitInputStream;
-import org.dcp.io.BitOutputStream;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
-/** String trie supporting insertion, exact lookup, prefix lookup and binary SerDe. */
-public class Trie implements BitStreamSerializable<Trie> {
+/**
+ * Generic token trie supporting insertion, exact lookup, prefix lookup and longest-prefix search.
+ *
+ * <p>Tokens can be any type, such as {@link Character} for text or {@link Byte} for binary string
+ * matching. Terminal entries can optionally carry an integer code.
+ */
+public class Trie<T> {
 
-  private static final class Node {
-    final TreeMap<Character, Node> children = new TreeMap<>();
+  private static final class Node<T> {
+    final Map<T, Node<T>> children = new LinkedHashMap<>();
     boolean terminal = false;
+    int value = -1;
   }
 
-  private final Node root = new Node();
+  private final Node<T> root = new Node<>();
   private int size = 0;
 
   public Trie() {}
 
-  public void insert(final String value) {
+  public void insert(final T[] value) {
     if (value == null) throw new IllegalArgumentException("Value must not be null.");
-    Node node = root;
-    for (int index = 0; index < value.length(); index++) {
-      final char character = value.charAt(index);
-      Node child = node.children.get(character);
+    insert(value, value.length, -1);
+  }
+
+  public void insert(final T[] value, final int length) {
+    insert(value, length, -1);
+  }
+
+  public void insert(final T[] value, final int length, final int code) {
+    if (value == null) throw new IllegalArgumentException("Value must not be null.");
+    if (length < 0 || length > value.length) {
+      throw new IllegalArgumentException(String.format("Invalid sequence length: %d", length));
+    }
+    Node<T> node = root;
+    for (int index = 0; index < length; index++) {
+      final T token = value[index];
+      if (token == null) {
+        throw new IllegalArgumentException("Trie tokens must not be null.");
+      }
+      Node<T> child = node.children.get(token);
       if (child == null) {
-        child = new Node();
-        node.children.put(character, child);
+        child = new Node<>();
+        node.children.put(token, child);
       }
       node = child;
     }
@@ -44,76 +61,60 @@ public class Trie implements BitStreamSerializable<Trie> {
       node.terminal = true;
       size++;
     }
+    node.value = code;
   }
 
-  public boolean contains(final String value) {
-    final Node node = findNode(value);
+  public boolean contains(final T[] value) {
+    if (value == null) return false;
+    final Node<T> node = findNode(value, value.length);
     return node != null && node.terminal;
   }
 
-  public boolean startsWith(final String prefix) {
-    return findNode(prefix) != null;
+  public boolean startsWith(final T[] prefix) {
+    if (prefix == null) return false;
+    return findNode(prefix, prefix.length) != null;
   }
 
-  private Node findNode(final String value) {
-    if (value == null) return null;
-    Node node = root;
-    for (int index = 0; index < value.length(); index++) {
-      node = node.children.get(value.charAt(index));
+  public int codeFor(final T[] value, final int length) {
+    if (value == null) return -1;
+    final Node<T> node = findNode(value, length);
+    return node != null && node.terminal ? node.value : -1;
+  }
+
+  public int longestPrefixLength(final T[] input, final int offset) {
+    if (input == null || offset < 0 || offset > input.length) {
+      throw new IllegalArgumentException("Invalid input or offset.");
+    }
+    Node<T> node = root;
+    int length = 0;
+    while (offset + length < input.length) {
+      final T token = input[offset + length];
+      if (token == null) break;
+      node = node.children.get(token);
+      if (node == null) break;
+      length++;
+    }
+    return length;
+  }
+
+  private Node<T> findNode(final T[] value, final int length) {
+    if (value == null || length < 0 || length > value.length) return null;
+    Node<T> node = root;
+    for (int index = 0; index < length; index++) {
+      final T token = value[index];
+      if (token == null) return null;
+      node = node.children.get(token);
       if (node == null) return null;
     }
     return node;
   }
 
+  public void clear() {
+    root.children.clear();
+    size = 0;
+  }
+
   public int size() {
     return size;
-  }
-
-  @Override
-  public Trie readFrom(final BitInputStream bitInputStream) {
-    final long count = new UnsignedInteger(32).readFrom(bitInputStream).value();
-    if (count < 0 || count > Integer.MAX_VALUE) {
-      throw new IllegalArgumentException(String.format("Trie word count out of range: %d", count));
-    }
-    final Trie trie = new Trie();
-    for (int wordIter = 0; wordIter < count; wordIter++) {
-      final long byteLength = new UnsignedInteger(32).readFrom(bitInputStream).value();
-      if (byteLength < 0 || byteLength > Integer.MAX_VALUE) {
-        throw new IllegalArgumentException(
-            String.format("Trie word byte length out of range: %d", byteLength));
-      }
-      final byte[] bytes = new byte[(int) byteLength];
-      for (int byteIter = 0; byteIter < bytes.length; byteIter++) {
-        bytes[byteIter] = (byte) new UnsignedInteger(8).readFrom(bitInputStream).value();
-      }
-      trie.insert(new String(bytes, StandardCharsets.UTF_8));
-    }
-    return trie;
-  }
-
-  @Override
-  public void writeTo(final BitOutputStream bitOutputStream) {
-    final java.util.List<String> words = new java.util.ArrayList<>();
-    collectWords(root, new StringBuilder(), words);
-    new UnsignedInteger(words.size(), 32).writeTo(bitOutputStream);
-    for (final String word : words) {
-      final byte[] bytes = word.getBytes(StandardCharsets.UTF_8);
-      new UnsignedInteger(bytes.length, 32).writeTo(bitOutputStream);
-      for (final byte value : bytes) {
-        new UnsignedInteger(value & 0xFF, 8).writeTo(bitOutputStream);
-      }
-    }
-  }
-
-  private static void collectWords(
-      final Node node, final StringBuilder prefix, final java.util.List<String> words) {
-    if (node.terminal) {
-      words.add(prefix.toString());
-    }
-    for (final java.util.Map.Entry<Character, Node> entry : node.children.entrySet()) {
-      prefix.append(entry.getKey());
-      collectWords(entry.getValue(), prefix, words);
-      prefix.setLength(prefix.length() - 1);
-    }
   }
 }

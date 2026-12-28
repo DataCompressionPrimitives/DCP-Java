@@ -17,8 +17,8 @@ import static org.junit.Assert.fail;
 import java.nio.charset.StandardCharsets;
 import org.dcp.entities.symbol.MorseCodec;
 import org.dcp.entities.symbol.SmazCodec;
+import org.dcp.entities.symbol.StringTrie;
 import org.dcp.entities.symbol.SymbolTable;
-import org.dcp.entities.symbol.Trie;
 import org.dcp.entities.symbol.VariableNameCodec;
 import org.dcp.entities.symbol.VaricodeCodec;
 import org.dcp.io.BitOutputStream;
@@ -122,7 +122,7 @@ public class SymbolPrimitiveTest {
 
   @Test
   public void testTrie() {
-    final Trie trie = new Trie();
+    final StringTrie trie = new StringTrie();
     trie.insert("car");
     trie.insert("cat");
     trie.insert("cart");
@@ -139,7 +139,7 @@ public class SymbolPrimitiveTest {
 
     final BitOutputStream output = new MockBitOutputStream();
     trie.writeTo(output);
-    final Trie decoded = new Trie().readFrom(new MockBitInputStream(output.toString()));
+    final StringTrie decoded = new StringTrie().readFrom(new MockBitInputStream(output.toString()));
     assertEquals(4, decoded.size());
     assertTrue(decoded.contains("car"));
     assertTrue(decoded.contains("cat"));

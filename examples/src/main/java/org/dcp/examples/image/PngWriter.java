@@ -11,6 +11,7 @@ package org.dcp.examples.image;
 import java.io.ByteArrayOutputStream;
 import java.util.zip.CRC32;
 import java.util.zip.Deflater;
+import org.dcp.entities.specialized.PredictiveFilter;
 
 /** Writes minimal 8-bit RGB PNG files for PNG decoding examples and tests. */
 public final class PngWriter {
@@ -61,43 +62,15 @@ public final class PngWriter {
         final int upLeftR = (x > 0 && y > 0) ? (rgb[(y - 1) * width + x - 1] >>> 16) & 0xFF : 0;
         final int upLeftG = (x > 0 && y > 0) ? (rgb[(y - 1) * width + x - 1] >>> 8) & 0xFF : 0;
         final int upLeftB = (x > 0 && y > 0) ? rgb[(y - 1) * width + x - 1] & 0xFF : 0;
-        raw[rawPosition++] = (byte) filterByte(filter, r, leftR, upR, upLeftR);
-        raw[rawPosition++] = (byte) filterByte(filter, g, leftG, upG, upLeftG);
-        raw[rawPosition++] = (byte) filterByte(filter, b, leftB, upB, upLeftB);
+        raw[rawPosition++] = (byte) PredictiveFilter.encode(filter, r, leftR, upR, upLeftR);
+        raw[rawPosition++] = (byte) PredictiveFilter.encode(filter, g, leftG, upG, upLeftG);
+        raw[rawPosition++] = (byte) PredictiveFilter.encode(filter, b, leftB, upB, upLeftB);
       }
     }
     final byte[] compressed = deflate(raw);
     writeChunk(png, "IDAT", compressed);
     writeChunk(png, "IEND", new byte[0]);
     return png.toByteArray();
-  }
-
-  private static int filterByte(
-      final int filter, final int value, final int left, final int up, final int upLeft) {
-    switch (filter) {
-      case 0:
-        return value;
-      case 1:
-        return value - left;
-      case 2:
-        return value - up;
-      case 3:
-        return value - ((left + up) >>> 1);
-      case 4:
-        return value - paeth(left, up, upLeft);
-      default:
-        throw new IllegalArgumentException("Unsupported PNG filter: " + filter);
-    }
-  }
-
-  private static int paeth(final int left, final int up, final int upLeft) {
-    final int estimate = left + up - upLeft;
-    final int leftDistance = Math.abs(estimate - left);
-    final int upDistance = Math.abs(estimate - up);
-    final int upLeftDistance = Math.abs(estimate - upLeft);
-    if (leftDistance <= upDistance && leftDistance <= upLeftDistance) return left;
-    if (upDistance <= upLeftDistance) return up;
-    return upLeft;
   }
 
   private static byte[] deflate(final byte[] data) {

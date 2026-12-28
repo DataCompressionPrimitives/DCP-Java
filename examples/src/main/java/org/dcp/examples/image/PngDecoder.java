@@ -11,6 +11,7 @@ package org.dcp.examples.image;
 import java.io.ByteArrayOutputStream;
 import java.util.zip.CRC32;
 import java.util.zip.Inflater;
+import org.dcp.entities.specialized.PredictiveFilter;
 
 /** Minimal real PNG decoder for non-interlaced 8-bit grayscale, RGB and RGBA images. */
 public final class PngDecoder {
@@ -99,7 +100,7 @@ public final class PngDecoder {
         final int up = y > 0 ? pixels[rowStart - scanlineBytes + x] & 0xFF : 0;
         final int upLeft =
             (x >= channels && y > 0) ? pixels[rowStart - scanlineBytes + x - channels] & 0xFF : 0;
-        pixels[rowStart + x] = (byte) (value + unfilter(filter, left, up, upLeft));
+        pixels[rowStart + x] = (byte) PredictiveFilter.decode(filter, value, left, up, upLeft);
       }
     }
     final int[] argb = new int[width * height];
@@ -124,33 +125,6 @@ public final class PngDecoder {
       }
     }
     return new Image(width, height, argb);
-  }
-
-  private static int unfilter(final int filter, final int left, final int up, final int upLeft) {
-    switch (filter) {
-      case 0:
-        return 0;
-      case 1:
-        return left;
-      case 2:
-        return up;
-      case 3:
-        return (left + up) >>> 1;
-      case 4:
-        return paeth(left, up, upLeft);
-      default:
-        throw new IllegalArgumentException("Unsupported PNG filter: " + filter);
-    }
-  }
-
-  private static int paeth(final int left, final int up, final int upLeft) {
-    final int estimate = left + up - upLeft;
-    final int leftDistance = Math.abs(estimate - left);
-    final int upDistance = Math.abs(estimate - up);
-    final int upLeftDistance = Math.abs(estimate - upLeft);
-    if (leftDistance <= upDistance && leftDistance <= upLeftDistance) return left;
-    if (upDistance <= upLeftDistance) return up;
-    return upLeft;
   }
 
   private static byte[] inflate(final byte[] compressed, final int expectedSize) {

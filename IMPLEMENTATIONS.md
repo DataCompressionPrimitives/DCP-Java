@@ -107,6 +107,9 @@ This document will provide a list of various primitives and links to their imple
 |----------------------------:|:-----------:|--------------|:-----------------------------|
 | Byte Pair Encoding and SerDe   | ✅ | [BpeCodec](src/main/java/org/dcp/entities/codes/BpeCodec.java) | X |
 | N-Gram Coding and SerDe        | ✅ | [NgramCodec](src/main/java/org/dcp/entities/codes/NgramCodec.java) | X |
+| FFT / DCT Signal Math | ? | [FastFourierTransform](src/main/java/org/dcp/entities/signal/FastFourierTransform.java), [DiscreteCosineTransform](src/main/java/org/dcp/entities/signal/DiscreteCosineTransform.java) | X |
+| Predictive Filtering (None/Sub/Up/Average/Paeth) | ? | [PredictiveFilter](src/main/java/org/dcp/entities/specialized/PredictiveFilter.java) | X |
+| LZW Encoding and SerDe | ? | [LzwCodec](src/main/java/org/dcp/entities/codes/LzwCodec.java) | X |
 | LZ Encoding and SerDe          | ✅ | [LzCodec](src/main/java/org/dcp/entities/codes/LzCodec.java) | X |
 | ZStandard and SerDe            | ✅ | [ZstandardCodec](src/main/java/org/dcp/entities/codes/ZstandardCodec.java) | X |
 | Snappy Encoding and SerDe      | ✅ | [SnappyCodec](src/main/java/org/dcp/entities/codes/SnappyCodec.java) | X |
