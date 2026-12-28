@@ -13,6 +13,7 @@ import org.dcp.entities.codes.RangeCodec;
 import org.dcp.entities.lossy.ScalarQuantizer;
 import org.dcp.entities.primitives.UnsignedInteger;
 import org.dcp.entities.signal.DiscreteCosineTransform;
+import org.dcp.entities.specialized.WaveGenerator;
 import org.dcp.io.impl.ByteArrayBitInputStream;
 import org.dcp.io.impl.ByteArrayBitOutputStream;
 
@@ -28,15 +29,15 @@ public final class Mp3AudioExample {
   private Mp3AudioExample() {}
 
   public static short[] sampleAudio(final int sampleRate, final int sampleCount) {
+    final double[] fundamental = WaveGenerator.generateSine(sampleCount, 220.0, sampleRate, 0.55);
+    final double[] secondHarmonic =
+        WaveGenerator.generateSine(sampleCount, 440.0, sampleRate, 0.25);
+    final double[] thirdHarmonic = WaveGenerator.generateSine(sampleCount, 880.0, sampleRate, 0.12);
     final short[] samples = new short[sampleCount];
     for (int index = 0; index < sampleCount; index++) {
-      final double t = (double) index / sampleRate;
-      final double envelope = 0.25 + 0.75 * Math.exp(-3.0 * t);
+      final double envelope = 0.25 + 0.75 * Math.exp(-3.0 * index / sampleRate);
       final double value =
-          envelope
-              * (0.55 * Math.sin(2.0 * Math.PI * 220.0 * t)
-                  + 0.25 * Math.sin(2.0 * Math.PI * 440.0 * t)
-                  + 0.12 * Math.sin(2.0 * Math.PI * 880.0 * t));
+          envelope * (fundamental[index] + secondHarmonic[index] + thirdHarmonic[index]);
       samples[index] = (short) Math.round(value * 22000.0);
     }
     return samples;

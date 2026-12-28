@@ -10,12 +10,13 @@ package org.dcp.entities.iterator;
 
 import java.util.Iterator;
 import java.util.NoSuchElementException;
+import org.dcp.util.ZigZagUtil;
 
 /**
  * Iterator over signed integers in ZigZag order: 0, -1, 1, -2, 2, -3, 3, ...
  *
  * <p>The emitted signed value at sequence position {@code i} is exactly the unsigned ZigZag code
- * {@code i}; {@link #zigZagEncode(long)} and {@link #zigZagDecode(long)} expose the mapping.
+ * {@code i}; {@link ZigZagUtil#zigzagDecode(long)} exposes the mapping.
  */
 public class ZigZagIterator implements Iterator<Long> {
 
@@ -34,14 +35,6 @@ public class ZigZagIterator implements Iterator<Long> {
     this.limit = limit;
   }
 
-  public static long zigZagEncode(final long value) {
-    return (value << 1) ^ (value >> 63);
-  }
-
-  public static long zigZagDecode(final long encodedValue) {
-    return (encodedValue >>> 1) ^ -(encodedValue & 1L);
-  }
-
   @Override
   public boolean hasNext() {
     return index < limit;
@@ -53,6 +46,6 @@ public class ZigZagIterator implements Iterator<Long> {
       throw new NoSuchElementException("ZigZag iterator exhausted.");
     }
     final long encoded = index++;
-    return zigZagDecode(encoded);
+    return ZigZagUtil.zigzagDecode(encoded);
   }
 }

@@ -253,6 +253,7 @@ The repository includes runnable `main` classes and JUnit tests under
 | DNA | `org.dcp.examples.dna.DnaCompressionExample` | Real TP53 sequence, unique DNA symbols, multiton reverse mapping |
 | PNG | `org.dcp.examples.image.PngDecodingExample` | Real PNG chunks, CRC validation, inflate, all five PNG filters |
 | JPEG | `org.dcp.examples.image.JpegEncodingExample` | Valid baseline grayscale JPEG readable by Java ImageIO |
+| JPEG 2000 | `org.dcp.examples.image.Jpeg2000Example` | Simplified wavelet JPEG 2000-style codec using core 9/7 DWT, quantization and range coding |
 | LVQ | `org.dcp.examples.image.LvqImageExample` | MLL-style adaptive LVQ codebook for grayscale images |
 | MP3 | `org.dcp.examples.audio.Mp3AudioExample` | 576-sample granules, DCT quantization, adaptive range coding |
 | MP4 | `org.dcp.examples.video.Mp4BpFrameExample` | I/B/P GOP with motion prediction and LZ/range residuals |

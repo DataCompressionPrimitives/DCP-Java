@@ -169,10 +169,11 @@ See `examples/README.md` for the full inventory. Summary:
 - **JPEG:** `JpegEncoder` writes a baseline grayscale JPEG using core `DiscreteCosineTransform.forward2D` and `ScalarQuantizer` (APP0, DQT, SOF0,
   DHT, SOS, entropy data, EOI) with standard luminance tables, DCT,
   quantization and byte stuffing; tests decode the output with ImageIO.
+- **JPEG 2000:** `Jpeg2000Encoder` uses core CDF 9/7 lifting `DiscreteWaveletTransform`, `ScalarQuantizer`, `ZigZagUtil` and `RangeCodec` for a simplified wavelet image codec.
 - **LVQ:** `LvqImageExample` adapts the MLL project's LVQ codebook update rule
   for grayscale blocks and writes codebook and packed index payloads through
   `BitOutputStream`.
-- **MP3-style audio:** `Mp3AudioExample` processes 576-sample granules with core `DiscreteCosineTransform` and `ScalarQuantizer`,
+- **MP3-style audio:** `Mp3AudioExample` processes 576-sample granules with core `WaveGenerator`, `DiscreteCosineTransform` and `ScalarQuantizer`,
   per-frame adaptive quantization and `RangeCodec` payloads. Tests cover a
   synthetic multi-tone signal and a real Google Speech Commands WAV clip.
 - **MP4-style B/P frames:** `Mp4BpFrameExample` encodes I/P/B GOPs in coding

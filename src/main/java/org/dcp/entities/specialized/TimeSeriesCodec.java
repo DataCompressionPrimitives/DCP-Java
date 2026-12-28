@@ -13,6 +13,7 @@ import org.dcp.entities.primitives.UnsignedInteger;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
 import org.dcp.util.BitUtil;
+import org.dcp.util.ZigZagUtil;
 
 /**
  * Time-series primitives: delta-of-delta timestamp transforms and Gorilla-style XOR double coding.
@@ -58,7 +59,7 @@ public final class TimeSeriesCodec {
     final long[] encoded = deltaOfDelta(values);
     new UnsignedInteger(encoded.length, 32).writeTo(output);
     for (final long value : encoded) {
-      BitUtil.writeUnsignedLong(output, zigzagEncode(value), 64);
+      BitUtil.writeUnsignedLong(output, ZigZagUtil.zigzagEncode(value), 64);
     }
   }
 
@@ -70,7 +71,7 @@ public final class TimeSeriesCodec {
     }
     final long[] encoded = new long[(int) count];
     for (int index = 0; index < encoded.length; index++) {
-      encoded[index] = zigzagDecode(BitUtil.readUnsignedLong(input, 64));
+      encoded[index] = ZigZagUtil.zigzagDecode(BitUtil.readUnsignedLong(input, 64));
     }
     return inverseDeltaOfDelta(encoded);
   }
@@ -128,13 +129,5 @@ public final class TimeSeriesCodec {
       previous = bits;
     }
     return values;
-  }
-
-  private static long zigzagEncode(final long value) {
-    return (value << 1) ^ (value >> 63);
-  }
-
-  private static long zigzagDecode(final long value) {
-    return (value >>> 1) ^ -(value & 1L);
   }
 }

@@ -14,6 +14,7 @@ import org.dcp.entities.primitives.Decimal;
 import org.dcp.entities.primitives.UnsignedInteger;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
+import org.dcp.util.ZigZagUtil;
 
 /**
  * Minimal VAE-style latent residual coder: prediction residuals are scalar-quantized, zigzag-mapped
@@ -93,7 +94,7 @@ public final class LatentResidualCodec {
     new UnsignedInteger(residuals.length, 32).writeTo(output);
     final ArithmeticCodingEngine.Encoder encoder = new ArithmeticCodingEngine.Encoder(output);
     for (final int residual : residuals) {
-      final int symbol = zigzagEncode(residual);
+      final int symbol = ZigZagUtil.zigzagEncode(residual);
       if (symbol < 0 || symbol >= weights.length) {
         throw new IllegalArgumentException("Latent residual outside model alphabet: " + residual);
       }
@@ -134,7 +135,7 @@ public final class LatentResidualCodec {
       if (symbol < 0) {
         throw new IllegalArgumentException("Latent entropy model failed to decode symbol.");
       }
-      residuals[index] = zigzagDecode(symbol);
+      residuals[index] = ZigZagUtil.zigzagDecode(symbol);
     }
     return residuals;
   }
@@ -159,13 +160,5 @@ public final class LatentResidualCodec {
       throw new IllegalArgumentException("Latent model total weight out of range.");
     }
     return weights;
-  }
-
-  private static int zigzagEncode(final int value) {
-    return (value << 1) ^ (value >> 31);
-  }
-
-  private static int zigzagDecode(final int value) {
-    return (value >>> 1) ^ -(value & 1);
   }
 }

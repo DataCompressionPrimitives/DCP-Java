@@ -20,6 +20,7 @@ import java.util.Set;
 import org.dcp.entities.iterator.InterleavingIterator;
 import org.dcp.entities.iterator.SlurmIterator;
 import org.dcp.entities.iterator.ZigZagIterator;
+import org.dcp.util.ZigZagUtil;
 import org.junit.Test;
 
 public class IteratorTest {
@@ -38,12 +39,12 @@ public class IteratorTest {
       0, 1, -1, 2, -2, Long.MAX_VALUE, Long.MIN_VALUE, 123456789L, -123456789L
     };
     for (final long value : values) {
-      assertEquals(value, ZigZagIterator.zigZagDecode(ZigZagIterator.zigZagEncode(value)));
+      assertEquals(value, ZigZagUtil.zigzagDecode(ZigZagUtil.zigzagEncode(value)));
     }
-    assertEquals(0L, ZigZagIterator.zigZagEncode(0));
-    assertEquals(1L, ZigZagIterator.zigZagEncode(-1));
-    assertEquals(2L, ZigZagIterator.zigZagEncode(1));
-    assertEquals(3L, ZigZagIterator.zigZagEncode(-2));
+    assertEquals(0L, ZigZagUtil.zigzagEncode(0));
+    assertEquals(1L, ZigZagUtil.zigzagEncode(-1));
+    assertEquals(2L, ZigZagUtil.zigzagEncode(1));
+    assertEquals(3L, ZigZagUtil.zigzagEncode(-2));
   }
 
   private static List<Integer> drain(final java.util.Iterator<Integer> iterator) {

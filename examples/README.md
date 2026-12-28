@@ -11,8 +11,9 @@ run as part of the normal `./gradlew test` task.
 | DNA | `org.dcp.examples.dna.DnaCompressionExample` | `org.dcp.examples.dna.DnaCompressionTest` | Real TP53 fragment `NM_000546.6:1-500`; unique DNA symbols via `SymbolMultiton`/`SymbolIterator` |
 | PNG decode | `org.dcp.examples.image.PngDecodingExample` | `org.dcp.examples.image.PngDecodingTest` | Supports non-interlaced 8-bit grayscale, RGB and RGBA PNG; validates CRC and all filters |
 | JPEG encode | `org.dcp.examples.image.JpegEncodingExample` | `org.dcp.examples.image.JpegEncodingTest` | Baseline grayscale JPEG with DCT, quantization, standard Huffman tables and bit stuffing |
+| JPEG 2000 encode | `org.dcp.examples.image.Jpeg2000Example` | `org.dcp.examples.image.Jpeg2000EncodingTest` | Simplified JPEG 2000-style grayscale codec using core 9/7 lifting DWT, ScalarQuantizer and range coding |
 | LVQ image | `org.dcp.examples.image.LvqImageExample` | `org.dcp.examples.image.LvqImageTest` | MLL-style adaptive LVQ codebook and index stream |
-| MP3 audio | `org.dcp.examples.audio.Mp3AudioExample` | `org.dcp.examples.audio.Mp3AudioTest` | Simplified MP3-style 576-sample granules: DCT quantization + adaptive range coding |
+| MP3 audio | `org.dcp.examples.audio.Mp3AudioExample` | `org.dcp.examples.audio.Mp3AudioTest` | Simplified MP3-style 576-sample granules: core WaveGenerator, DCT, ScalarQuantizer + adaptive range coding |
 | MP4 video | `org.dcp.examples.video.Mp4BpFrameExample` | `org.dcp.examples.video.Mp4BpFrameTest` | I/B/P GOP with `MotionPredictor`, LZ/range residuals, display vs coding order |
 
 ## Run
@@ -22,6 +23,7 @@ run as part of the normal `./gradlew test` task.
 ./gradlew runExample -Pexample=org.dcp.examples.dna.DnaCompressionExample
 ./gradlew runExample -Pexample=org.dcp.examples.image.PngDecodingExample
 ./gradlew runExample -Pexample=org.dcp.examples.image.JpegEncodingExample
+./gradlew runExample -Pexample=org.dcp.examples.image.Jpeg2000Example
 ./gradlew runExample -Pexample=org.dcp.examples.image.LvqImageExample
 ./gradlew runExample -Pexample=org.dcp.examples.audio.Mp3AudioExample
 ./gradlew runExample -Pexample=org.dcp.examples.video.Mp4BpFrameExample
@@ -46,7 +48,8 @@ These examples are realistic, testable demonstrations of DCP usage rather than
 full replacements for production MP3/MP4/JPEG/PNG SDKs:
 
 - JPEG encoding is baseline 8-bit grayscale and validated by decoding with
-  `javax.imageio.ImageIO`.
+  `javax.imageio.ImageIO`; JPEG 2000 is a simplified wavelet-based example
+  codec, not a full ISO 15444 codestream encoder.
 - PNG decoding covers the common non-interlaced 8-bit color types 0, 2 and 6;
   DEFLATE uses `java.util.zip.Inflater`.
 - MP3 encoding is a simplified MP3-style spectral frame pipeline using DCP
