@@ -109,6 +109,12 @@ This document will provide a list of various primitives and links to their imple
 | N-Gram Coding and SerDe        | ✅ | [NgramCodec](src/main/java/org/dcp/entities/codes/NgramCodec.java) | X |
 | LZW Encoding and SerDe        | ✅ | [LzwCodec](src/main/java/org/dcp/entities/codes/LzwCodec.java) | X |
 | LZ Encoding and SerDe          | ✅ | [LzCodec](src/main/java/org/dcp/entities/codes/LzCodec.java) | X |
+| Discrete Wavelet Transform (Haar/5-3/9-7) | ✅ | [DiscreteWaveletTransform](src/main/java/org/dcp/entities/signal/DiscreteWaveletTransform.java) | X |
+| Modified DCT (MDCT) | ✅ | [ModifiedDiscreteCosineTransform](src/main/java/org/dcp/entities/signal/ModifiedDiscreteCosineTransform.java) | X |
+| Time-Series Codec (Delta-of-Delta / XOR Doubles) | ✅ | [TimeSeriesCodec](src/main/java/org/dcp/entities/specialized/TimeSeriesCodec.java) | X |
+| Rank/Select and Wavelet Tree | ✅ | [RankSelectBitVector](src/main/java/org/dcp/entities/succinct/RankSelectBitVector.java), [WaveletTree](src/main/java/org/dcp/entities/succinct/WaveletTree.java) | X |
+| Learned Latent Compression Interface | ✅ | [LatentResidualCodec](src/main/java/org/dcp/entities/learned/LatentResidualCodec.java), [LatentHyperprior](src/main/java/org/dcp/entities/learned/LatentHyperprior.java), [LaplaceLatentEntropyModel](src/main/java/org/dcp/entities/learned/LaplaceLatentEntropyModel.java) | X |
+| LZ77 Match Finder (hash chains) | ✅ | [Lz77MatchFinder](src/main/java/org/dcp/entities/codes/Lz77MatchFinder.java) | X |
 | ZStandard and SerDe            | ✅ | [ZstandardCodec](src/main/java/org/dcp/entities/codes/ZstandardCodec.java) | X |
 | Snappy Encoding and SerDe      | ✅ | [SnappyCodec](src/main/java/org/dcp/entities/codes/SnappyCodec.java) | X |
 | Brotli and SerDe               | ✅ | [BrotliCodec](src/main/java/org/dcp/entities/codes/BrotliCodec.java) | X |

@@ -13,7 +13,7 @@ import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
 
 /** Shared 32-bit arithmetic coding engine for multi-symbol and binary codecs. */
-final class ArithmeticCodingEngine {
+public final class ArithmeticCodingEngine {
 
   static final long MASK = (1L << 32) - 1;
   static final long HALF = 1L << 31;
@@ -22,17 +22,17 @@ final class ArithmeticCodingEngine {
 
   private ArithmeticCodingEngine() {}
 
-  static final class Encoder {
+  public static final class Encoder {
     private final BitOutputStream bitOutputStream;
     private long low = 0;
     private long high = MASK;
     private int pendingBits = 0;
 
-    Encoder(final BitOutputStream bitOutputStream) {
+    public Encoder(final BitOutputStream bitOutputStream) {
       this.bitOutputStream = bitOutputStream;
     }
 
-    void encode(final long symbolLow, final long symbolHigh, final long total) {
+    public void encode(final long symbolLow, final long symbolHigh, final long total) {
       final long range = high - low + 1;
       final long newLow = low + (range * symbolLow) / total;
       final long newHigh = low + (range * symbolHigh) / total - 1;
@@ -59,7 +59,7 @@ final class ArithmeticCodingEngine {
       }
     }
 
-    void finish() {
+    public void finish() {
       pendingBits++;
       if (low < QUARTER) {
         outputBit(false);
@@ -82,25 +82,25 @@ final class ArithmeticCodingEngine {
     }
   }
 
-  static final class Decoder {
+  public static final class Decoder {
     private final BitInputStream bitInputStream;
     private long low = 0;
     private long high = MASK;
     private long code = 0;
 
-    Decoder(final BitInputStream bitInputStream) {
+    public Decoder(final BitInputStream bitInputStream) {
       this.bitInputStream = bitInputStream;
       for (int bitIter = 0; bitIter < 32; bitIter++) {
         code = ((code << 1) | bitInputStream.readBit().intValue()) & MASK;
       }
     }
 
-    long value(final long total) {
+    public long value(final long total) {
       final long range = high - low + 1;
       return (((code - low + 1) * total) - 1) / range;
     }
 
-    void update(final long symbolLow, final long symbolHigh, final long total) {
+    public void update(final long symbolLow, final long symbolHigh, final long total) {
       final long range = high - low + 1;
       final long newLow = low + (range * symbolLow) / total;
       final long newHigh = low + (range * symbolHigh) / total - 1;

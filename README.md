@@ -58,8 +58,11 @@ buffered byte fast paths, emit no extra framing, and expose
 | Variable-length integers | Elias, Golomb, Rice, Exponential Golomb, Fibonacci, Even-Rodeh, Levenshtein, Comma, Taboo, Escape, StartStop, Varint, big integers |
 | Arrays and containers | Array, IndexedArray, SparseArray, MapSerDe, ObjectSerDe, RoaringBitmap |
 | Prefix and statistical codecs | Huffman, Shannon-Fano, Tunstall, Arithmetic, Range, ANS, ACB, CABAC, DMC, CTW, PPM, N-gram |
-| Dictionary and transform codecs | RLE, MTF, BPE, LZ77 (`LzCodec`), trie-backed LZW (`LzwCodec`), Snappy, Zstandard subset, Brotli, BWT, Delta |
+| Dictionary and transform codecs | RLE, MTF, BPE, LZ77 (`LzCodec`), trie-backed LZW (`LzwCodec`), hash-chain `Lz77MatchFinder`, Snappy, Zstandard subset, Brotli, BWT, Delta |
+| Signal math and time series | `FastFourierTransform`, `DiscreteCosineTransform`, `DiscreteWaveletTransform` (Haar/5-3/9-7 lifting), `ModifiedDiscreteCosineTransform`, `TimeSeriesCodec` (delta-of-delta, Gorilla XOR doubles) |
 | Signal math and filters | `FastFourierTransform`, `DiscreteCosineTransform` (1D/2D), scalar/vector quantization, `PredictiveFilter` (PNG-style predictors), `WaveGenerator` |
+| Succinct structures | `RankSelectBitVector`, `WaveletTree` |
+| Learned compression | `LatentHyperprior`, `LatentEntropyModel`, `LaplaceLatentEntropyModel`, `LatentResidualCodec` |
 | Symbol codecs | Morse, Varicode, Smaz, VariableName, DNA-style `SymbolSequenceCodec`, generic `Trie<T>` and string `StringTrie` |
 | Lossy primitives | Banding, clustering, vector/scalar quantizers, PCA-style sampling, LVQ example, Bloom filter, HyperLogLog |
 | Examples | DNA symbols, PNG decoding, baseline JPEG encoding, LVQ images, MP3-style audio, MP4-style I/P/B frames |
