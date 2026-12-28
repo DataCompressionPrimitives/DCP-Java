@@ -14,6 +14,7 @@ import java.util.Iterator;
 import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
 
+/** Fixed-size bit buffer backed by 64-bit segments; use for arbitrary bit lengths. */
 public class BitBuffer implements Iterable<Bit> {
 
   private final long[] bitSegments;

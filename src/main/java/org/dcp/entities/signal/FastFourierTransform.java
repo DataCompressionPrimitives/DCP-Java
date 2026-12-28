@@ -11,8 +11,9 @@ package org.dcp.entities.signal;
 /**
  * Radix-2 Cooley-Tukey Fast Fourier Transform for power-of-two real/imaginary arrays.
  *
- * <p>Arrays are transformed in place. {@link #forward} uses the negative exponent and {@link
- * #inverse} uses the positive exponent and normalizes by the transform length.
+ * <p>Twiddle factors are precomputed once per transform to avoid accumulated multiplicative drift.
+ * {@link #forward} uses the negative exponent and {@link #inverse} uses the positive exponent and
+ * normalizes by the transform length.
  */
 public final class FastFourierTransform {
 
@@ -57,25 +58,31 @@ public final class FastFourierTransform {
       }
       reversed ^= bit;
     }
+    final int halfLength = length >>> 1;
+    final double[] cosine = new double[halfLength];
+    final double[] sine = new double[halfLength];
+    final double direction = inverse ? 2.0 : -2.0;
+    for (int index = 0; index < halfLength; index++) {
+      final double angle = direction * Math.PI * index / length;
+      cosine[index] = Math.cos(angle);
+      sine[index] = Math.sin(angle);
+    }
     for (int span = 2; span <= length; span <<= 1) {
-      final double angle = (inverse ? 2.0 : -2.0) * Math.PI / span;
-      final double stepReal = Math.cos(angle);
-      final double stepImaginary = Math.sin(angle);
+      final int half = span >>> 1;
+      final int twiddleStep = length / span;
       for (int offset = 0; offset < length; offset += span) {
-        double twiddleReal = 1.0;
-        double twiddleImaginary = 0.0;
-        for (int half = 0; half < span / 2; half++) {
-          final int even = offset + half;
-          final int odd = even + span / 2;
+        for (int butterfly = 0; butterfly < half; butterfly++) {
+          final int even = offset + butterfly;
+          final int odd = even + half;
+          final int tableIndex = butterfly * twiddleStep;
+          final double twiddleReal = cosine[tableIndex];
+          final double twiddleImaginary = sine[tableIndex];
           final double oddReal = real[odd] * twiddleReal - imaginary[odd] * twiddleImaginary;
           final double oddImaginary = real[odd] * twiddleImaginary + imaginary[odd] * twiddleReal;
           real[odd] = real[even] - oddReal;
           imaginary[odd] = imaginary[even] - oddImaginary;
           real[even] += oddReal;
           imaginary[even] += oddImaginary;
-          final double nextTwiddleReal = twiddleReal * stepReal - twiddleImaginary * stepImaginary;
-          twiddleImaginary = twiddleReal * stepImaginary + twiddleImaginary * stepReal;
-          twiddleReal = nextTwiddleReal;
         }
       }
     }

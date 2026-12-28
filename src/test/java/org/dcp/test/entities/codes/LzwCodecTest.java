@@ -57,4 +57,16 @@ public class LzwCodecTest {
     trie.clear();
     assertEquals(-1, trie.codeFor(input, 2));
   }
+
+  @Test
+  public void testDictionaryFullResetRoundTrip() {
+    final byte[] input = new byte[20000];
+    int state = 17;
+    for (int index = 0; index < input.length; index++) {
+      state = (state * 1103515245 + 12345) & 0x7FFFFFFF;
+      input[index] = (byte) ((state >>> 16) & 0xFF);
+    }
+    final byte[] encoded = CodecTestSupport.encode(new LzwCodec(), input);
+    assertArrayEquals(input, CodecTestSupport.decode(new LzwCodec(), encoded, input.length));
+  }
 }

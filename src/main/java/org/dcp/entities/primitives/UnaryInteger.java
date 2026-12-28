@@ -13,13 +13,23 @@ import org.dcp.entities.bit.BitStreamSerializable;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
 
+/** Unary-coded non-negative integer: n one-bits followed by a terminating zero bit. */
 public class UnaryInteger implements BitStreamSerializable<UnaryInteger> {
+  /** Upper bound guarding against accidental multi-gigabit unary expansion. */
+  public static final long MAXIMUM_REASONABLE_VALUE = 1L << 20;
+
   private final long integralValue;
 
   public UnaryInteger(final long integralValue) {
     if (integralValue < 0) {
       throw new IllegalArgumentException(
           String.format("Unsigned numbers cannot be negative. Value: %d", integralValue));
+    }
+    if (integralValue > MAXIMUM_REASONABLE_VALUE) {
+      throw new IllegalArgumentException(
+          String.format(
+              "Unary value exceeds reasonable limit %d. Value: %d",
+              MAXIMUM_REASONABLE_VALUE, integralValue));
     }
     this.integralValue = integralValue;
   }
@@ -41,6 +51,10 @@ public class UnaryInteger implements BitStreamSerializable<UnaryInteger> {
     long count = 0;
     while (bitInputStream.readBit().value()) {
       count++;
+      if (count > MAXIMUM_REASONABLE_VALUE) {
+        throw new IllegalArgumentException(
+            String.format("Unary value exceeds reasonable limit %d.", MAXIMUM_REASONABLE_VALUE));
+      }
     }
     return new UnaryInteger(count);
   }

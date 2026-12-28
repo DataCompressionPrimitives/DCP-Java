@@ -10,6 +10,7 @@ package org.dcp.test.entities.signal;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import org.dcp.entities.lossy.ScalarQuantizer;
 import org.dcp.entities.signal.DiscreteCosineTransform;
@@ -93,6 +94,61 @@ public class SignalMathTest {
           assertEquals(173, PredictiveFilter.decode(filter, encoded, left, up, upLeft));
         }
       }
+    }
+  }
+
+  @Test
+  public void testFourierPrecisionOnLargePowerOfTwoAndRejection() {
+    final int length = 2048;
+    final double[] real = new double[length];
+    final double[] imaginary = new double[length];
+    final double[] original = new double[length];
+    for (int index = 0; index < length; index++) {
+      original[index] = Math.sin(0.017 * index) + 0.25 * Math.cos(0.31 * index);
+      real[index] = original[index];
+    }
+    FastFourierTransform.forward(real, imaginary);
+    FastFourierTransform.inverse(real, imaginary);
+    for (int index = 0; index < length; index++) {
+      assertEquals(original[index], real[index], 1e-9);
+      assertEquals(0.0, imaginary[index], 1e-9);
+    }
+    try {
+      FastFourierTransform.forward(new double[3], new double[3]);
+      fail("Should reject non-power-of-two FFT length");
+    } catch (IllegalArgumentException expected) {
+      // Good
+    }
+    try {
+      FastFourierTransform.forward(new double[4], new double[3]);
+      fail("Should reject mismatched FFT arrays");
+    } catch (IllegalArgumentException expected) {
+      // Good
+    }
+  }
+
+  @Test
+  public void testQuantizerInvalidInputsAndSignedByteDequantize() {
+    try {
+      ScalarQuantizer.quantize(new double[] {1.0}, 0.0);
+      fail("Should reject zero step");
+    } catch (IllegalArgumentException expected) {
+      // Good
+    }
+    try {
+      ScalarQuantizer.quantize((double[]) null, 1.0);
+      fail("Should reject null values");
+    } catch (IllegalArgumentException expected) {
+      // Good
+    }
+    final double[] signed = ScalarQuantizer.dequantize(new byte[] {(byte) -2, (byte) 3}, 0.5);
+    assertEquals(-1.0, signed[0], 0.0);
+    assertEquals(1.5, signed[1], 0.0);
+    try {
+      ScalarQuantizer.quantize(Double.NaN, 1.0);
+      fail("Should reject overflowing quantized value");
+    } catch (IllegalArgumentException expected) {
+      // Good
     }
   }
 }

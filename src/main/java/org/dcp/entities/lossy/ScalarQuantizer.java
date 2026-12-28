@@ -18,6 +18,9 @@ public final class ScalarQuantizer {
 
   public static int quantize(final double value, final double stepSize) {
     validateStep(stepSize);
+    if (Double.isNaN(value) || Double.isInfinite(value)) {
+      throw new IllegalArgumentException(String.format("Value must be finite: %s", value));
+    }
     final long quantized = Math.round(value / stepSize);
     if (quantized < Integer.MIN_VALUE || quantized > Integer.MAX_VALUE) {
       throw new IllegalArgumentException(

@@ -16,6 +16,12 @@ import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
 import org.dcp.util.EntropyUtil;
 
+/**
+ * Unsigned integer backed by a Java {@code long} for widths 0-63 bits.
+ *
+ * <p>Widths above 63 bits intentionally require {@link BigUnsignedInteger}; this avoids Java
+ * shift-mask pitfalls for 64-bit shifts and keeps the long-based path bounds-checked.
+ */
 public class UnsignedInteger implements BitStreamSerializable<UnsignedInteger>, Iterable<Bit> {
 
   private final int sizeInBits;

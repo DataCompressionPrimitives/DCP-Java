@@ -109,4 +109,51 @@ public class VarUnsignedIntegerTest {
     new VarUnsignedInteger(new UnsignedInteger(91, 13), 8).writeTo(bitOutputStreamSecond);
     assertEquals(bitOutputStreamSecond.toString(), "1000000001011011");
   }
+
+  @Test
+  public void testRoundTripOddChunkSizesExactMultiplesAndPadding() {
+    final int[] chunkSizes = {8, 9, 10, 11, 13, 16};
+    final int[] bitSizes = {12, 14, 17, 24, 31, 40};
+    for (final int chunkSize : chunkSizes) {
+      for (final int bits : bitSizes) {
+        if (chunkSize >= bits) continue;
+        final long maximum = (1L << bits) - 1;
+        final long[] values = {0, 1, maximum / 3, maximum};
+        for (final long value : values) {
+          final VarUnsignedInteger encoded =
+              new VarUnsignedInteger(new UnsignedInteger(value, bits), chunkSize);
+          final BitOutputStream output = new MockBitOutputStream();
+          encoded.writeTo(output);
+          final int chunkValueBits = chunkSize - 1;
+          final int totalChunks = (bits / chunkValueBits) + ((bits % chunkValueBits) == 0 ? 0 : 1);
+          assertEquals(
+              bits + " bits / " + chunkSize, totalChunks * chunkSize, output.toString().length());
+          final VarUnsignedInteger decoded =
+              new VarUnsignedInteger(new UnsignedInteger(0, bits), chunkSize)
+                  .readFrom(new MockBitInputStream(output.toString()));
+          assertEquals(bits + " bits / " + chunkSize, value, decoded.value());
+        }
+      }
+    }
+  }
+
+  @Test
+  public void testExactChunkMultipleAndSentinelError() {
+    final VarUnsignedInteger exact = new VarUnsignedInteger(new UnsignedInteger(91, 14), 8);
+    final BitOutputStream exactOutput = new MockBitOutputStream();
+    exact.writeTo(exactOutput);
+    assertEquals(16, exactOutput.toString().length());
+    final VarUnsignedInteger decoded =
+        new VarUnsignedInteger(new UnsignedInteger(0, 14), 8)
+            .readFrom(new MockBitInputStream(exactOutput.toString()));
+    assertEquals(91, decoded.value());
+
+    final BitInputStream invalid = new MockBitInputStream("1000000010000000");
+    try {
+      new VarUnsignedInteger(new UnsignedInteger(0, 14), 8).readFrom(invalid);
+      fail("Should reject missing end sentinel");
+    } catch (IllegalArgumentException expected) {
+      // Good
+    }
+  }
 }

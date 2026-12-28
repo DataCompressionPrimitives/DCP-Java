@@ -305,6 +305,10 @@ Documentation is part of every change, not a follow-up:
   non-interlaced 8-bit color types 0/2/6; MP3/MP4 examples are simplified
   DCP-powered pipelines rather than full standards-compliant bitstream encoders.
 - The library targets Java 8 bytecode; CI runs on JDK 17 to build and test.
+- `UnsignedInteger` long-backed constructors cover widths 0-63; use `BigUnsignedInteger` for 64-bit or wider values.
+- `UnaryInteger` rejects values or decoded streams above `UnaryInteger.MAXIMUM_REASONABLE_VALUE` (1,048,576) to avoid pathological unary expansion; Rice/Golomb inherit that bound on quotients.
+- `FastFourierTransform` supports power-of-two lengths and precomputes twiddle tables per transform to avoid multiplicative drift.
+- `LzwCodec` uses 12-bit codes and resets on CLEAR both on encode and decode; `VarUnsignedInteger` tests cover odd chunk sizes, exact chunk multiples, padding and missing-sentinel errors.
 - `SymbolSequenceCodec` buffers only the alphabet/frequency table and streams
   canonical Huffman codes; it iterates the supplied `Iterable` twice.
 

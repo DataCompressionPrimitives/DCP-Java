@@ -78,4 +78,34 @@ public class UnaryIntegerTest {
     new UnaryInteger(2).writeTo(out3);
     assertEquals("110", out3.toString());
   }
+
+  @Test
+  public void testReasonableSizeGuard() {
+    final UnaryInteger maximum = new UnaryInteger(UnaryInteger.MAXIMUM_REASONABLE_VALUE);
+    assertEquals(UnaryInteger.MAXIMUM_REASONABLE_VALUE + 1, maximum.getSizeInBits());
+    try {
+      new UnaryInteger(UnaryInteger.MAXIMUM_REASONABLE_VALUE + 1);
+      fail("Should reject unreasonable unary value");
+    } catch (IllegalArgumentException expected) {
+      // Good
+    }
+    final BitInputStream infiniteOnes =
+        new BitInputStream() {
+          @Override
+          public org.dcp.entities.bit.Bit readBit() {
+            return org.dcp.entities.bit.Bit.TRUE;
+          }
+
+          @Override
+          public org.dcp.io.BitStreamMetrics metrics() {
+            return new org.dcp.io.BitStreamMetrics();
+          }
+        };
+    try {
+      new UnaryInteger().readFrom(infiniteOnes);
+      fail("Should reject unbounded unary stream");
+    } catch (IllegalArgumentException expected) {
+      // Good
+    }
+  }
 }
