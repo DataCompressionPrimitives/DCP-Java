@@ -218,7 +218,8 @@ Important properties:
   ignore or validate the decode hint.
 - The legacy `byte[] encode(...)` / `byte[] decode(...)` codec APIs were
   removed; tests use the shared streaming test helper in
-  `examples/src/test` or the main library streams directly.
+  `src/test/java/org/dcp/test/entities/codes/CodecTestSupport.java`, or the
+  main library streams directly.
 
 ## Symbols and DNA example
 

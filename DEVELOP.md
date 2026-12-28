@@ -78,7 +78,7 @@ Examples of payload decisions:
 
 Legacy per-codec `byte[] encode(...)` and `byte[] decode(...)` methods were
 removed. Tests that need byte-array convenience use the streaming test helper
-`examples/src/test/java/org/dcp/test/entities/codes/CodecTestSupport.java` or
+`src/test/java/org/dcp/test/entities/codes/CodecTestSupport.java` or
 call `BitStreamCodec` directly.
 
 ### Symbol model
@@ -88,6 +88,9 @@ call `BitStreamCodec` directly.
 - `indexValue()` is a per-symbol metadata index, not the uniqueness key.
 - `key()` is the unique value key used by symbolic compression; subclasses
   override it when needed.
+- Generic `Trie<T>` matches arbitrary token sequences (`insert`, `contains`,
+  `startsWith`, `codeFor`, `longestPrefixLength`); `StringTrie` adapts it to
+  strings and binary SerDe.
 - Unique instances are obtained from `SymbolMultiton<K, S extends Symbol>`,
   which maintains a bijection key -> symbol and symbol -> key (`keyOf`).
 - `SymbolIterator<K, S>` lazily interns keys through a multiton, so an
@@ -211,8 +214,9 @@ all-byte-value, malformed-input and stream-decode tests where applicable.
 requests and manual dispatch:
 
 - **test** matrix: `ubuntu-latest`, `windows-latest`, `macos-latest` with
-  Temurin JDK 17 and Gradle; runs `clean test`; on Linux also runs every example
-  main via `runExample` and uploads the JaCoCo report.
+  Temurin JDK 17 and Gradle; runs `clean test`; on Linux also builds the
+  library jars (`assemble`), uploads `dcp-java-*.jar` as an artifact, runs every
+  example main via `runExample` and uploads the JaCoCo report.
 - **lint**: Ubuntu, runs `lint` (license + Spotless).
 
 ### Release
@@ -261,6 +265,23 @@ Remote checks:
 - Gradle/Maven/Ivy snippets are in `README.md` under "Use from another project".
 - GitHub Packages requires a token with `read:packages` for consumers.
 - Direct release jars require no authentication.
+
+## Documentation maintenance
+
+Documentation is part of every change, not a follow-up:
+
+- Update `README.md` when public APIs, consumption snippets, build commands,
+  examples, or feature lists change.
+- Update `DEVELOP.md` when architecture, source layout, codec contracts, symbol
+  APIs, examples, tests, CI/CD, or release behavior change.
+- Update `IMPLEMENTATIONS.md` when a primitive, codec, signal/math helper, or
+  data structure is added or replaced.
+- Update `examples/README.md` and
+  `examples/src/test/resources/public/README.md` when examples, run commands,
+  or public fixtures change.
+- Keep prose paths and artifact coordinates checked against `build.gradle`,
+  `settings.gradle`, and `.github/workflows/*.yml`; fix documentation in the
+  same commit as the code change.
 
 ## Release checklist
 
