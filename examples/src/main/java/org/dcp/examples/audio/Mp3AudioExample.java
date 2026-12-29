@@ -14,6 +14,7 @@ import org.dcp.entities.lossy.ScalarQuantizer;
 import org.dcp.entities.primitives.UnsignedInteger;
 import org.dcp.entities.signal.DiscreteCosineTransform;
 import org.dcp.entities.specialized.WaveGenerator;
+import org.dcp.examples.ExampleStreams;
 import org.dcp.io.impl.ByteArrayBitInputStream;
 import org.dcp.io.impl.ByteArrayBitOutputStream;
 
@@ -67,7 +68,7 @@ public final class Mp3AudioExample {
         }
         quantized[k] = (byte) value;
       }
-      final byte[] compressed = encodeFrame(quantized);
+      final byte[] compressed = ExampleStreams.encode(new RangeCodec(), quantized);
       new UnsignedInteger(Float.floatToIntBits((float) step), 32).writeTo(output);
       new UnsignedInteger(compressed.length, 32).writeTo(output);
       output.writeBytes(compressed);
@@ -92,7 +93,7 @@ public final class Mp3AudioExample {
       final int payloadLength = (int) new UnsignedInteger(32).readFrom(input).value();
       final byte[] compressed = new byte[payloadLength];
       input.readBytes(compressed, 0, payloadLength);
-      final byte[] quantized = decodeFrame(compressed);
+      final byte[] quantized = ExampleStreams.decode(new RangeCodec(), compressed, FRAME_SIZE);
       final double[] spectrum = ScalarQuantizer.dequantize(quantized, step);
       final double[] samples = DiscreteCosineTransform.inverse(spectrum);
       for (int n = 0; n < FRAME_SIZE && outputPosition < sampleCount; n++) {
@@ -112,20 +113,6 @@ public final class Mp3AudioExample {
       noise += difference * difference;
     }
     return noise == 0.0 ? Double.POSITIVE_INFINITY : 10.0 * Math.log10(signal / noise);
-  }
-
-  private static byte[] encodeFrame(final byte[] quantized) {
-    final ByteArrayBitOutputStream output = new ByteArrayBitOutputStream();
-    new RangeCodec().encodeTo(output, new ByteArrayBitInputStream(quantized), quantized.length);
-    output.flushBits();
-    return output.toByteArray();
-  }
-
-  private static byte[] decodeFrame(final byte[] compressed) {
-    final ByteArrayBitOutputStream output = new ByteArrayBitOutputStream();
-    new RangeCodec().decodeFrom(new ByteArrayBitInputStream(compressed), output, FRAME_SIZE);
-    output.flushBits();
-    return output.toByteArray();
   }
 
   public static void main(final String[] args) {

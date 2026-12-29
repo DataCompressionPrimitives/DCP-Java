@@ -57,10 +57,11 @@ buffered byte fast paths, emit no extra framing, and expose
 | Bit I/O | Bit, BitBuffer, BitInputStream, BitOutputStream, metrics, byte fast paths |
 | Variable-length integers | Elias, Golomb, Rice, Exponential Golomb, Fibonacci, Even-Rodeh, Levenshtein, Comma, Taboo, Escape, StartStop, Varint, big integers |
 | Arrays and containers | Array, IndexedArray, SparseArray, MapSerDe, ObjectSerDe, RoaringBitmap |
-| Prefix and statistical codecs | Huffman, Shannon-Fano, Tunstall, Arithmetic, Range, ANS, ACB, CABAC, DMC, CTW, PPM, N-gram |
+| Prefix and statistical codecs | Huffman, canonical Huffman, Shannon-Fano, Tunstall, Arithmetic, Range, ANS, ACB, CABAC, DMC, CTW, PPM, N-gram |
 | Dictionary and transform codecs | RLE, MTF, BPE, LZ77 (`LzCodec`), trie-backed LZW (`LzwCodec`), hash-chain `Lz77MatchFinder`, Snappy, Zstandard subset, Brotli, BWT, Delta |
 | Signal math and time series | `FastFourierTransform`, `DiscreteCosineTransform`, `DiscreteWaveletTransform` (Haar/5-3/9-7 lifting), `ModifiedDiscreteCosineTransform`, `TimeSeriesCodec` (delta-of-delta, Gorilla XOR doubles) |
-| Signal math and filters | `FastFourierTransform`, `DiscreteCosineTransform` (1D/2D), scalar/vector quantization, `PredictiveFilter` (PNG-style predictors), `WaveGenerator` |
+| Signal math and filters | `FastFourierTransform`, `DiscreteCosineTransform` (1D/2D), `DiscreteWaveletTransform`, `ModifiedDiscreteCosineTransform`, `HadamardTransform`, scalar/vector quantization, `PredictiveFilter`, `PerceptualWeights`, `WaveGenerator` |
+| Deduplication primitives | `RollingHash`, `ContentDefinedChunker` |
 | Succinct structures | `RankSelectBitVector`, `WaveletTree` |
 | Learned compression | `LatentHyperprior`, `LatentEntropyModel`, `LaplaceLatentEntropyModel`, `LatentResidualCodec` |
 | Symbol codecs | Morse, Varicode, Smaz, VariableName, DNA-style `SymbolSequenceCodec`, generic `Trie<T>` and string `StringTrie` |
@@ -257,6 +258,7 @@ The repository includes runnable `main` classes and JUnit tests under
 | LVQ | `org.dcp.examples.image.LvqImageExample` | MLL-style adaptive LVQ codebook for grayscale images |
 | MP3 | `org.dcp.examples.audio.Mp3AudioExample` | 576-sample granules, DCT quantization, adaptive range coding |
 | MP4 | `org.dcp.examples.video.Mp4BpFrameExample` | I/B/P GOP with motion prediction and LZ/range residuals |
+| Codec showcase | `org.dcp.examples.CodecShowcaseExample` | Compares Huffman, canonical Huffman, LZ, LZW, Brotli, Snappy, Zstandard and range coding |
 
 Run one from Gradle:
 

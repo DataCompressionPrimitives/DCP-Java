@@ -15,6 +15,7 @@ run as part of the normal `./gradlew test` task.
 | LVQ image | `org.dcp.examples.image.LvqImageExample` | `org.dcp.examples.image.LvqImageTest` | MLL-style adaptive LVQ codebook and index stream |
 | MP3 audio | `org.dcp.examples.audio.Mp3AudioExample` | `org.dcp.examples.audio.Mp3AudioTest` | Simplified MP3-style 576-sample granules: core WaveGenerator, DCT, ScalarQuantizer + adaptive range coding |
 | MP4 video | `org.dcp.examples.video.Mp4BpFrameExample` | `org.dcp.examples.video.Mp4BpFrameTest` | I/B/P GOP with `MotionPredictor`, LZ/range residuals, display vs coding order |
+| Codec showcase | `org.dcp.examples.CodecShowcaseExample` | `org.dcp.examples.CodecCoverageTest` | Runs core byte codecs on synthetic and public dataset payloads |
 
 ## Run
 
@@ -27,6 +28,7 @@ run as part of the normal `./gradlew test` task.
 ./gradlew runExample -Pexample=org.dcp.examples.image.LvqImageExample
 ./gradlew runExample -Pexample=org.dcp.examples.audio.Mp3AudioExample
 ./gradlew runExample -Pexample=org.dcp.examples.video.Mp4BpFrameExample
+./gradlew runExample -Pexample=org.dcp.examples.CodecShowcaseExample
 ```
 
 On Windows use `gradlew.bat`.

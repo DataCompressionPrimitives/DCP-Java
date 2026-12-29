@@ -14,6 +14,7 @@ import org.dcp.entities.lossy.ScalarQuantizer;
 import org.dcp.entities.primitives.Decimal;
 import org.dcp.entities.primitives.UnsignedInteger;
 import org.dcp.entities.signal.DiscreteWaveletTransform;
+import org.dcp.examples.ExampleStreams;
 import org.dcp.io.impl.ByteArrayBitInputStream;
 import org.dcp.io.impl.ByteArrayBitOutputStream;
 import org.dcp.util.ZigZagUtil;
@@ -53,7 +54,7 @@ public final class Jpeg2000Encoder {
     forwardLevels(coefficients, paddedWidth, paddedHeight, levels);
     final int[] quantized = ScalarQuantizer.quantize(coefficients, quantizationStep);
     final byte[] varints = toVarints(quantized);
-    final byte[] compressed = compress(varints);
+    final byte[] compressed = ExampleStreams.encode(new RangeCodec(), varints);
 
     final ByteArrayBitOutputStream output = new ByteArrayBitOutputStream();
     output.writeBytes(MAGIC);
@@ -86,7 +87,7 @@ public final class Jpeg2000Encoder {
     }
     final byte[] compressed = new byte[compressedLength];
     input.readBytes(compressed, 0, compressedLength);
-    final byte[] varints = decompress(compressed, varintLength);
+    final byte[] varints = ExampleStreams.decode(new RangeCodec(), compressed, varintLength);
     final int paddedWidth = pad(width, levels);
     final int paddedHeight = pad(height, levels);
     final int[] quantized = fromVarints(varints, paddedWidth * paddedHeight);
@@ -201,19 +202,5 @@ public final class Jpeg2000Encoder {
       values[index] = ZigZagUtil.zigzagDecode(zigzag);
     }
     return values;
-  }
-
-  private static byte[] compress(final byte[] data) {
-    final ByteArrayBitOutputStream output = new ByteArrayBitOutputStream();
-    new RangeCodec().encodeTo(output, new ByteArrayBitInputStream(data), data.length);
-    output.flushBits();
-    return output.toByteArray();
-  }
-
-  private static byte[] decompress(final byte[] compressed, final int length) {
-    final ByteArrayBitOutputStream output = new ByteArrayBitOutputStream();
-    new RangeCodec().decodeFrom(new ByteArrayBitInputStream(compressed), output, length);
-    output.flushBits();
-    return output.toByteArray();
   }
 }

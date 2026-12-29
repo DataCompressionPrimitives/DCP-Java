@@ -159,4 +159,7 @@ This document will provide a list of various primitives and links to their imple
 | Stream Delta Encoder                      | ✅ | [StreamDeltaEncoder](src/main/java/org/dcp/entities/specialized/StreamDeltaEncoder.java) | X |
 | FFT / DCT Signal Math                     | ✅ | [FastFourierTransform](src/main/java/org/dcp/entities/signal/FastFourierTransform.java), [DiscreteCosineTransform](src/main/java/org/dcp/entities/signal/DiscreteCosineTransform.java) | X |
 | Predictive Filtering (None/Sub/Up/Average/Paeth) | ✅ | [PredictiveFilter](src/main/java/org/dcp/entities/specialized/PredictiveFilter.java) | X |
-
+| Canonical Huffman Encoding and SerDe | ✅ | [CanonicalHuffmanCodec](src/main/java/org/dcp/entities/codes/CanonicalHuffmanCodec.java), [CanonicalHuffman](src/main/java/org/dcp/entities/codes/CanonicalHuffman.java) | X |
+| Walsh-Hadamard Transform | ✅ | [HadamardTransform](src/main/java/org/dcp/entities/signal/HadamardTransform.java) | X |
+| Rolling Hash and Content-Defined Chunking | ✅ | [RollingHash](src/main/java/org/dcp/entities/specialized/RollingHash.java), [ContentDefinedChunker](src/main/java/org/dcp/entities/specialized/ContentDefinedChunker.java) | X |
+| Perceptual Weights and Masking Hooks | ✅ | [PerceptualWeights](src/main/java/org/dcp/entities/specialized/PerceptualWeights.java) | X |

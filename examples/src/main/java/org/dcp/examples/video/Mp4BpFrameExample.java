@@ -14,6 +14,7 @@ import org.dcp.entities.codes.LzCodec;
 import org.dcp.entities.codes.RangeCodec;
 import org.dcp.entities.primitives.UnsignedInteger;
 import org.dcp.entities.specialized.MotionPredictor;
+import org.dcp.examples.ExampleStreams;
 import org.dcp.io.impl.ByteArrayBitInputStream;
 import org.dcp.io.impl.ByteArrayBitOutputStream;
 
@@ -98,7 +99,7 @@ public final class Mp4BpFrameExample {
 
   private static byte[] encodeI(
       final byte[] frame, final int displayIndex, final ByteArrayBitOutputStream output) {
-    final byte[] payload = compressLz(frame);
+    final byte[] payload = ExampleStreams.encode(new LzCodec(), frame);
     writeHeader(output, displayIndex, TYPE_I, 0, 0, 0, NONE, NONE, payload.length);
     output.writeBytes(payload);
     return frame;
@@ -113,7 +114,7 @@ public final class Mp4BpFrameExample {
     final int[] motion = MotionPredictor.findBestTranslation(reference, current, WIDTH, HEIGHT, 4);
     final byte[] residual =
         MotionPredictor.residual(reference, current, WIDTH, HEIGHT, motion[0], motion[1]);
-    final byte[] payload = compressRange(residual);
+    final byte[] payload = ExampleStreams.encode(new RangeCodec(), residual);
     writeHeader(
         output,
         displayIndex,
@@ -149,7 +150,7 @@ public final class Mp4BpFrameExample {
     final boolean usePast = absoluteSum(pastResidual) <= absoluteSum(futureResidual);
     final int[] motion = usePast ? pastMotion : futureMotion;
     final byte[] residual = usePast ? pastResidual : futureResidual;
-    final byte[] payload = compressRange(residual);
+    final byte[] payload = ExampleStreams.encode(new RangeCodec(), residual);
     writeHeader(
         output,
         displayIndex,
@@ -213,48 +214,20 @@ public final class Mp4BpFrameExample {
       input.readBytes(payload, 0, payloadLength);
       final byte[] frame;
       if (type == TYPE_I) {
-        frame = decompressLz(payload, FRAME_SIZE);
+        frame = ExampleStreams.decode(new LzCodec(), payload, FRAME_SIZE);
       } else {
         final int referenceIndex = type == TYPE_P ? refA : (selector == 0 ? refA : refB);
         final byte[] reference = decoded.get(referenceIndex);
         if (reference == null) {
           throw new IllegalArgumentException("Reference frame has not been decoded yet.");
         }
-        final byte[] residual = decompressRange(payload, FRAME_SIZE);
+        final byte[] residual = ExampleStreams.decode(new RangeCodec(), payload, FRAME_SIZE);
         frame = MotionPredictor.reconstruct(reference, residual, WIDTH, HEIGHT, dx, dy);
       }
       decoded.set(displayIndex, frame);
       decodedFrames++;
     }
     return decoded;
-  }
-
-  private static byte[] compressLz(final byte[] data) {
-    final ByteArrayBitOutputStream output = new ByteArrayBitOutputStream();
-    new LzCodec().encodeTo(output, new ByteArrayBitInputStream(data), data.length);
-    output.flushBits();
-    return output.toByteArray();
-  }
-
-  private static byte[] decompressLz(final byte[] compressed, final int length) {
-    final ByteArrayBitOutputStream output = new ByteArrayBitOutputStream();
-    new LzCodec().decodeFrom(new ByteArrayBitInputStream(compressed), output, length);
-    output.flushBits();
-    return output.toByteArray();
-  }
-
-  private static byte[] compressRange(final byte[] data) {
-    final ByteArrayBitOutputStream output = new ByteArrayBitOutputStream();
-    new RangeCodec().encodeTo(output, new ByteArrayBitInputStream(data), data.length);
-    output.flushBits();
-    return output.toByteArray();
-  }
-
-  private static byte[] decompressRange(final byte[] compressed, final int length) {
-    final ByteArrayBitOutputStream output = new ByteArrayBitOutputStream();
-    new RangeCodec().decodeFrom(new ByteArrayBitInputStream(compressed), output, length);
-    output.flushBits();
-    return output.toByteArray();
   }
 
   private static long absoluteSum(final byte[] values) {

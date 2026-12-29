@@ -33,8 +33,8 @@ org.dcp.entities
   symbol/                                Symbol, SymbolMultiton, SymbolSequenceCodec,
                                          Trie<T>, StringTrie, Morse/Varicode/Smaz/VariableName codecs
   lossy/                                 quantization and sampler primitives
-  signal/                                FFT, DCT, DWT (Haar/5-3/9-7 lifting), MDCT math
-  specialized/                           motion prediction, predictive filters, time-series/deltas, color/sample helpers
+  signal/                                FFT, DCT, DWT (Haar/5-3/9-7 lifting), MDCT, Hadamard math
+  specialized/                           motion prediction, predictive filters, time-series/deltas, rolling hash/CDC, perceptual weights, color/sample helpers
   succinct/                              rank/select bit vectors and wavelet trees
   learned/                               latent entropy models, hyperprior side info, residual codec
 
@@ -72,7 +72,8 @@ Examples of payload decisions:
 - `RangeCodec`, `AnsCodec`, `ArithmeticCodec`, `PpmCodec`, `DmcCodec`,
   `CabacCodec`, `CtwCodec`, `NgramCodec`, `HuffmanCodec`, `ShannonFanoCodec`,
   `AcbCodec` decode using the supplied hint.
-- `LzwCodec` is a trie-backed LZW codec with 12-bit codes and dictionary reset; `LzCodec` is LZ77 with a 4 KiB sliding window; `Lz77MatchFinder` exposes a reusable hash-chain match finder.
+- `LzwCodec` is a trie-backed LZW codec with 12-bit codes and dictionary reset; `LzCodec`, `BrotliCodec` and `SnappyCodec` share `Lz77MatchFinder` hash-chain matching; `CanonicalHuffmanCodec` exposes explicit canonical Huffman coding.
+- `RollingHash`/`ContentDefinedChunker` provide deduplication primitives; `HadamardTransform` and `PerceptualWeights` cover additional signal/lossy hooks.
 - `TimeSeriesCodec` provides delta-of-delta timestamp coding and Gorilla-style XOR double coding; `DiscreteWaveletTransform` requires even-length inputs; `ModifiedDiscreteCosineTransform` provides forward/inverse MDCT and a sine window.
 - `SnappyCodec` and `ZstandardCodec` payloads are self-describing and validate
   frame/content sizes where present.
