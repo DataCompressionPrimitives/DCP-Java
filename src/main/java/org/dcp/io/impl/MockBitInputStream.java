@@ -11,6 +11,7 @@ package org.dcp.io.impl;
 import org.dcp.entities.bit.Bit;
 import org.dcp.io.BitInputStream;
 
+/** Bit input stream backed by an in-memory test bit string. */
 public class MockBitInputStream implements BitInputStream {
 
   final String bitString;

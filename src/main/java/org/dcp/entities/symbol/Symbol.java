@@ -10,6 +10,7 @@ package org.dcp.entities.symbol;
 
 import org.dcp.entities.bit.BitStreamSerializable;
 
+/** Abstract base type for unique derivable symbols. */
 public abstract class Symbol implements BitStreamSerializable<Symbol> {
 
   protected final int indexValue;

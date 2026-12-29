@@ -231,6 +231,7 @@ requests and manual dispatch:
   library jars (`assemble`), uploads `dcp-java-*.jar` as an artifact, runs every
   example main via `runExample` and uploads the JaCoCo report.
 - **lint**: Ubuntu, runs `lint` (license + Spotless).
+- **Pages** (`.github/workflows/pages.yml`): builds Javadoc, assembles README/DEVELOP/IMPLEMENTATIONS/examples/public-fixtures pages via the Java tool `tools/src/main/java/org/dcp/tools/DocsSiteBuilder.java`, builds the site with Jekyll and deploys to GitHub Pages on version tag pushes (`v*.*.*`) and manual dispatch.
 
 ### Release
 

@@ -8,6 +8,7 @@
  */
 package org.dcp.entities.bit;
 
+/** A single bit value with boolean and bitwise helpers. */
 public class Bit {
   public static final Bit FALSE = new Bit(false);
   public static final Bit TRUE = new Bit(true);

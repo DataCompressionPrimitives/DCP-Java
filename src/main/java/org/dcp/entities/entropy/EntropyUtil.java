@@ -12,6 +12,7 @@ import static org.dcp.entities.Constants.*;
 
 import java.math.BigInteger;
 
+/** Bit-width and digit-count utilities shared by integer and entropy primitives. */
 public class EntropyUtil {
 
   public static int findSizeOfDigitsToHold(final long givenValue, final long base) {

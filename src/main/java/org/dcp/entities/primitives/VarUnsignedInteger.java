@@ -17,6 +17,7 @@ import org.dcp.entities.bit.BitStreamSerializable;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
 
+/** Variable-width unsigned integer using continuation buckets. */
 public class VarUnsignedInteger implements BitStreamSerializable<VarUnsignedInteger> {
 
   final UnsignedInteger value;

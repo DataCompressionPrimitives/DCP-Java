@@ -13,6 +13,7 @@ import org.dcp.entities.entropy.EntropyUtil;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
 
+/** IEEE-754 floating-point bit-stream primitive with explicit formats. */
 public class Decimal implements BitStreamSerializable<Decimal> {
 
   public static enum DecimalFormat {

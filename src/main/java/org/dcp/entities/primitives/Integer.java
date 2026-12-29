@@ -13,6 +13,7 @@ import org.dcp.entities.entropy.EntropyUtil;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
 
+/** Signed two's-complement integer bit-stream primitive. */
 public class Integer implements BitStreamSerializable<Integer> {
 
   private final UnsignedInteger unsignedInteger;

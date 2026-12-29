@@ -15,6 +15,7 @@ import org.dcp.entities.bit.Bit;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitStreamMetrics;
 
+/** Buffered channel-backed bit input stream with aligned byte fast paths. */
 public class ChannelBitInputStream implements BitInputStream {
 
   private static final int FIRST_BIT = 128;

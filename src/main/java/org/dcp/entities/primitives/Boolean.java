@@ -13,6 +13,7 @@ import org.dcp.entities.bit.BitStreamSerializable;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
 
+/** Bit-stream serializable boolean primitive. */
 public class Boolean implements BitStreamSerializable<Boolean> {
 
   private final boolean value;

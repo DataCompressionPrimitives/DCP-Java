@@ -72,3 +72,7 @@ Thumbs.db
 
 # Others
 *.swp
+
+# Generated documentation site
+site/
+_site/

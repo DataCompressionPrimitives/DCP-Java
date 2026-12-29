@@ -13,6 +13,7 @@ import static org.dcp.entities.Constants.*;
 import org.dcp.entities.bit.Bit;
 import org.dcp.io.BitOutputStream;
 
+/** Bit output stream recording written bits as a string. */
 public class MockBitOutputStream implements BitOutputStream {
 
   final StringBuffer bitString;

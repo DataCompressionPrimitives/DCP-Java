@@ -11,6 +11,7 @@ package org.dcp.io;
 import java.io.Closeable;
 import org.dcp.entities.bit.Bit;
 
+/** Streaming bit and byte output abstraction with metrics. */
 public interface BitOutputStream extends Closeable {
   public void writeBit(final Bit bit);
 

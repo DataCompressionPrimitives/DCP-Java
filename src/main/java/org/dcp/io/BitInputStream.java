@@ -10,6 +10,7 @@ package org.dcp.io;
 
 import org.dcp.entities.bit.Bit;
 
+/** Streaming bit and byte input abstraction with metrics. */
 public interface BitInputStream {
   public Bit readBit();
 

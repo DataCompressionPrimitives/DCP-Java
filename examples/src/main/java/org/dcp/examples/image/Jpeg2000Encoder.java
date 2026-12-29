@@ -8,7 +8,6 @@
  */
 package org.dcp.examples.image;
 
-import java.io.ByteArrayOutputStream;
 import org.dcp.entities.codes.RangeCodec;
 import org.dcp.entities.lossy.ScalarQuantizer;
 import org.dcp.entities.primitives.Decimal;
@@ -17,7 +16,6 @@ import org.dcp.entities.signal.DiscreteWaveletTransform;
 import org.dcp.examples.ExampleStreams;
 import org.dcp.io.impl.ByteArrayBitInputStream;
 import org.dcp.io.impl.ByteArrayBitOutputStream;
-import org.dcp.util.ZigZagUtil;
 
 /**
  * Simplified JPEG 2000-style grayscale image codec using DCP's CDF 9/7 lifting wavelet,
@@ -53,7 +51,7 @@ public final class Jpeg2000Encoder {
     }
     forwardLevels(coefficients, paddedWidth, paddedHeight, levels);
     final int[] quantized = ScalarQuantizer.quantize(coefficients, quantizationStep);
-    final byte[] varints = toVarints(quantized);
+    final byte[] varints = ExampleStreams.toVarints(quantized);
     final byte[] compressed = ExampleStreams.encode(new RangeCodec(), varints);
 
     final ByteArrayBitOutputStream output = new ByteArrayBitOutputStream();
@@ -90,7 +88,7 @@ public final class Jpeg2000Encoder {
     final byte[] varints = ExampleStreams.decode(new RangeCodec(), compressed, varintLength);
     final int paddedWidth = pad(width, levels);
     final int paddedHeight = pad(height, levels);
-    final int[] quantized = fromVarints(varints, paddedWidth * paddedHeight);
+    final int[] quantized = ExampleStreams.fromVarints(varints, paddedWidth * paddedHeight);
     final double[] coefficients = ScalarQuantizer.dequantize(quantized, step);
     inverseLevels(coefficients, paddedWidth, paddedHeight, levels);
     final int[] pixels = new int[width * height];
@@ -168,39 +166,5 @@ public final class Jpeg2000Encoder {
       final double[] inverse = DiscreteWaveletTransform.lift97Inverse(row);
       System.arraycopy(inverse, 0, data, y * width, width);
     }
-  }
-
-  private static byte[] toVarints(final int[] values) {
-    final ByteArrayOutputStream output = new ByteArrayOutputStream();
-    for (final int value : values) {
-      int zigzag = ZigZagUtil.zigzagEncode(value);
-      while ((zigzag & ~0x7F) != 0) {
-        output.write((zigzag & 0x7F) | 0x80);
-        zigzag >>>= 7;
-      }
-      output.write(zigzag & 0x7F);
-    }
-    return output.toByteArray();
-  }
-
-  private static int[] fromVarints(final byte[] data, final int count) {
-    final int[] values = new int[count];
-    int position = 0;
-    for (int index = 0; index < count; index++) {
-      int zigzag = 0;
-      int shift = 0;
-      while (true) {
-        if (position >= data.length) {
-          throw new IllegalArgumentException("Truncated latent varint stream.");
-        }
-        final int current = data[position++] & 0xFF;
-        zigzag |= (current & 0x7F) << shift;
-        if ((current & 0x80) == 0) break;
-        shift += 7;
-        if (shift > 35) throw new IllegalArgumentException("Varint too long.");
-      }
-      values[index] = ZigZagUtil.zigzagDecode(zigzag);
-    }
-    return values;
   }
 }

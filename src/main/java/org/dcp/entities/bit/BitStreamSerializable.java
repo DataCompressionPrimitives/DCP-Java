@@ -11,6 +11,7 @@ package org.dcp.entities.bit;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
 
+/** Contract for values serialized to and from DCP bit streams. */
 public interface BitStreamSerializable<T extends BitStreamSerializable<?>> {
   public T readFrom(final BitInputStream bitInputStream);
 

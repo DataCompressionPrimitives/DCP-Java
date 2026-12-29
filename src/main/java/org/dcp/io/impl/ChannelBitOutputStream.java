@@ -15,6 +15,7 @@ import org.dcp.entities.bit.Bit;
 import org.dcp.io.BitOutputStream;
 import org.dcp.io.BitStreamMetrics;
 
+/** Buffered channel-backed bit output stream with aligned byte fast paths. */
 public class ChannelBitOutputStream implements BitOutputStream {
 
   private static final int FIRST_BIT = 128;

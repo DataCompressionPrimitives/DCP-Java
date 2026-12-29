@@ -42,6 +42,9 @@ sourceSets {
         java.srcDirs = ['examples/src/main/java']
         resources.srcDirs = ['examples/src/main/resources']
     }
+    tools {
+        java.srcDirs = ['tools/src/main/java']
+    }
     test {
         java.srcDir 'examples/src/test/java'
         resources.srcDir 'examples/src/test/resources'
@@ -73,7 +76,8 @@ final def licenseHeader =
 final def licenseMarker = 'Copyright 2019-Present DataCompressionPrimitives.'
 final def javaSources =
     fileTree('src') { include '**/*.java' } +
-    fileTree('examples/src') { include '**/*.java' }
+    fileTree('examples/src') { include '**/*.java' } +
+    fileTree('tools/src') { include '**/*.java' }
 
 tasks.register('license') {
     group = 'Verification'
@@ -135,6 +139,10 @@ tasks.named('compileExamplesJava') {
     dependsOn 'format'
 }
 
+tasks.named('compileToolsJava') {
+    dependsOn 'format'
+}
+
 tasks.named('compileTestJava') {
     dependsOn 'format'
 }
@@ -150,6 +158,15 @@ tasks.register('runExample', JavaExec) {
     dependsOn 'examplesClasses'
     classpath = sourceSets.examples.runtimeClasspath
     mainClass.set(providers.gradleProperty('example').orElse('org.dcp.examples.dna.DnaCompressionExample'))
+}
+
+tasks.register('buildDocsSite', JavaExec) {
+    group = 'Documentation'
+    description = 'Builds Javadoc and assembles the GitHub Pages site under site.'
+    dependsOn 'javadoc', 'toolsClasses'
+    classpath = sourceSets.tools.runtimeClasspath
+    mainClass.set('org.dcp.tools.DocsSiteBuilder')
+    args "${projectDir}/build/docs/javadoc", "${projectDir}/site"
 }
 
 // =====================

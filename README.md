@@ -55,7 +55,7 @@ buffered byte fast paths, emit no extra framing, and expose
 | Area | Examples |
 |---|---|
 | Bit I/O | Bit, BitBuffer, BitInputStream, BitOutputStream, metrics, byte fast paths |
-| Variable-length integers | Elias, Golomb, Rice, Exponential Golomb, Fibonacci, Even-Rodeh, Levenshtein, Comma, Taboo, Escape, StartStop, Varint, big integers |
+| Variable-length integers | Elias, Golomb, Rice, Exponential Golomb, Fibonacci, Even-Rodeh, Levenshtein, Comma, Taboo, Escape, StartStop, Varint, Base-128 protobuf varint (unsigned/ZigZag), big integers |
 | Arrays and containers | Array, IndexedArray, SparseArray, MapSerDe, ObjectSerDe, RoaringBitmap |
 | Prefix and statistical codecs | Huffman, canonical Huffman, adaptive Huffman, Shannon-Fano, Tunstall, Arithmetic, Range, interleaved ANS, ACB, CABAC, DMC, CTW, PPM, N-gram |
 | Dictionary and transform codecs | RLE, MTF, BPE, LZ77 (`LzCodec`), trie-backed LZW (`LzwCodec`), hash-chain `Lz77MatchFinder`, Snappy, Zstandard subset, Brotli, BWT, Delta |
@@ -63,6 +63,7 @@ buffered byte fast paths, emit no extra framing, and expose
 | Signal math and filters | `FastFourierTransform`, `DiscreteCosineTransform` (1D/2D), `DiscreteWaveletTransform` (float/int Haar/5-3/9-7), `ModifiedDiscreteCosineTransform` (direct + FFT fast path), `HadamardTransform`, scalar/vector quantization, `PredictiveFilter`, `PerceptualWeights`, `WaveGenerator` |
 | Video primitives | `Quadtree`, `IntraPredictor`, `MotionPredictor`, `LoopFilter` |
 | Deduplication primitives | `RollingHash`, `ContentDefinedChunker` |
+| Columnar/analytical primitives | `FrameOfReference` (FOR + bit-packing), `ByteStreamSplit` (32/64-bit BSS), `AlpCodec` (lossless float/double), `FsstCodec` (static substring dictionary) |
 | Succinct structures | `RankSelectBitVector`, `WaveletTree` |
 | Learned compression | `LatentHyperprior`, `LatentEntropyModel`, `LaplaceLatentEntropyModel`, `LatentResidualCodec` |
 | Symbol codecs | Morse, Varicode, Smaz, VariableName, DNA-style `SymbolSequenceCodec`, generic `Trie<T>` and string `StringTrie` |
@@ -333,6 +334,7 @@ On Windows use `gradlew.bat`.
 | Document | Contents |
 |---|---|
 | [DEVELOP.md](DEVELOP.md) | Architecture, repository layout, streaming model, symbols, examples, tests, CI/CD, release process, credits |
+| [Online documentation](https://datacompressionprimitives.github.io/DCP-Java/) | Rendered README, DEVELOP, IMPLEMENTATIONS, examples and API Javadoc on GitHub Pages |
 | [IMPLEMENTATIONS.md](IMPLEMENTATIONS.md) | Status of implemented primitives and codecs |
 | [examples/README.md](examples/README.md) | Example inventory, run commands and public dataset notes |
 

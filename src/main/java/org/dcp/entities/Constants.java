@@ -8,6 +8,7 @@
  */
 package org.dcp.entities;
 
+/** Project-wide bit, byte and symbol constants. */
 public interface Constants {
   public static final int BITS_IN_A_BYTE = 8;
   public static final int BITS_IN_A_SHORT = 16;
