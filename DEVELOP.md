@@ -182,6 +182,7 @@ See `examples/README.md` for the full inventory. Summary:
 - **MP3-style audio:** `Mp3AudioExample` processes 576-sample granules with core `WaveGenerator`, `DiscreteCosineTransform` and `ScalarQuantizer`,
   per-frame adaptive quantization and `RangeCodec` payloads. Tests cover a
   synthetic multi-tone signal and a real Google Speech Commands WAV clip.
+- **VVC-style intra frame:** `VvcFrameCodec` uses core `Quadtree`, `IntraPredictor`, `DiscreteCosineTransform`, `ScalarQuantizer`, `RangeCodec` and `LoopFilter` for a simplified VVC-style intra frame pipeline.
 - **MP4-style B/P frames:** `Mp4BpFrameExample` encodes I/P/B GOPs in coding
   order, uses `MotionPredictor` for translations, chooses the closer of past
   and future references for B frames, and compresses residuals with
@@ -253,7 +254,7 @@ Coordinates:
 ```text
 groupId:    org.dcp
 artifactId: dcp-java
-version:    <tag without leading v, or 1.1.0 default>
+version:    <tag without leading v, or 1.2.0 default>
 ```
 
 Artifacts:
@@ -267,7 +268,7 @@ Local check:
 
 ```sh
 ./gradlew publishToMavenLocal
-# then add ~/.m2 to repositories and depend on org.dcp:dcp-java:1.1.0
+# then add ~/.m2 to repositories and depend on org.dcp:dcp-java:1.2.0
 ```
 
 Remote checks:
@@ -276,7 +277,7 @@ Remote checks:
 - GitHub Packages requires a token with `read:packages` for consumers.
 - Direct release jars require no authentication.
 - Verified: Apache Maven 3.9.9 resolves and compiles a consumer against
-  `org.dcp:dcp-java:1.1.0` from GitHub Packages at
+  `org.dcp:dcp-java:1.2.0` from GitHub Packages at
   `https://maven.pkg.github.com/DataCompressionPrimitives/DCP-Java`.
 
 ## Documentation maintenance

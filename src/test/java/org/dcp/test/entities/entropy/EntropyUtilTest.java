@@ -6,13 +6,13 @@
  *
  * <p>http://www.apache.org/licenses/LICENSE-2.0
  */
-package org.dcp.test.util;
+package org.dcp.test.entities.entropy;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.fail;
 
 import java.math.BigInteger;
-import org.dcp.util.EntropyUtil;
+import org.dcp.entities.entropy.EntropyUtil;
 import org.junit.Test;
 
 public class EntropyUtilTest {

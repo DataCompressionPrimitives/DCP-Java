@@ -11,12 +11,12 @@ package org.dcp.test.entities.primitives;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.fail;
 
+import org.dcp.entities.entropy.EntropyUtil;
 import org.dcp.entities.primitives.TabooInteger;
 import org.dcp.entities.primitives.UnsignedInteger;
 import org.dcp.io.BitOutputStream;
 import org.dcp.io.impl.MockBitInputStream;
 import org.dcp.io.impl.MockBitOutputStream;
-import org.dcp.util.EntropyUtil;
 import org.junit.Test;
 
 public class TabooIntegerTest {

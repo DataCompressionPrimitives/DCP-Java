@@ -12,9 +12,9 @@ import java.util.Iterator;
 import org.dcp.entities.Constants;
 import org.dcp.entities.bit.Bit;
 import org.dcp.entities.bit.BitStreamSerializable;
+import org.dcp.entities.entropy.EntropyUtil;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
-import org.dcp.util.EntropyUtil;
 
 /**
  * Unsigned integer backed by a Java {@code long} for widths 0-63 bits.

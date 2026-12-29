@@ -9,9 +9,9 @@
 package org.dcp.entities.primitives;
 
 import org.dcp.entities.bit.BitStreamSerializable;
+import org.dcp.entities.entropy.EntropyUtil;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
-import org.dcp.util.EntropyUtil;
 
 public class Decimal implements BitStreamSerializable<Decimal> {
 

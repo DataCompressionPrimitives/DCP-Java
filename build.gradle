@@ -12,7 +12,7 @@ plugins {
 // Project Metadata
 // =====================
 group = 'org.dcp'
-version = providers.gradleProperty('releaseVersion').orElse('1.1.0').get()
+version = providers.gradleProperty('releaseVersion').orElse('1.2.0').get()
 base {
     archivesName = 'dcp-java'
 }

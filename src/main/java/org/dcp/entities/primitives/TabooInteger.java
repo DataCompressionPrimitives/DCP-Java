@@ -10,9 +10,9 @@ package org.dcp.entities.primitives;
 
 import org.dcp.entities.bit.Bit;
 import org.dcp.entities.bit.BitStreamSerializable;
+import org.dcp.entities.entropy.EntropyUtil;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
-import org.dcp.util.EntropyUtil;
 
 /**
  * Block Taboo coded unsigned integer.

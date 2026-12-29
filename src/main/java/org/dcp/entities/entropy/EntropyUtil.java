@@ -6,7 +6,7 @@
  *
  * <p>http://www.apache.org/licenses/LICENSE-2.0
  */
-package org.dcp.util;
+package org.dcp.entities.entropy;
 
 import static org.dcp.entities.Constants.*;
 

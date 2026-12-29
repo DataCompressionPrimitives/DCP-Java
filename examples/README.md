@@ -15,6 +15,7 @@ run as part of the normal `./gradlew test` task.
 | LVQ image | `org.dcp.examples.image.LvqImageExample` | `org.dcp.examples.image.LvqImageTest` | MLL-style adaptive LVQ codebook and index stream |
 | MP3 audio | `org.dcp.examples.audio.Mp3AudioExample` | `org.dcp.examples.audio.Mp3AudioTest` | Simplified MP3-style 576-sample granules: core WaveGenerator, DCT, ScalarQuantizer + adaptive range coding |
 | MP4 video | `org.dcp.examples.video.Mp4BpFrameExample` | `org.dcp.examples.video.Mp4BpFrameTest` | I/B/P GOP with `MotionPredictor`, LZ/range residuals, display vs coding order |
+| VVC video | `org.dcp.examples.video.VvcFrameExample` | `org.dcp.examples.video.VvcFrameEncodingTest` | Simplified VVC-style intra frame with quadtree, intra prediction, DCT quantization, range coding and deblocking |
 | Codec showcase | `org.dcp.examples.CodecShowcaseExample` | `org.dcp.examples.CodecCoverageTest` | Runs core and extended byte codecs on synthetic and public dataset payloads |
 
 ## Run
@@ -28,6 +29,7 @@ run as part of the normal `./gradlew test` task.
 ./gradlew runExample -Pexample=org.dcp.examples.image.LvqImageExample
 ./gradlew runExample -Pexample=org.dcp.examples.audio.Mp3AudioExample
 ./gradlew runExample -Pexample=org.dcp.examples.video.Mp4BpFrameExample
+./gradlew runExample -Pexample=org.dcp.examples.video.VvcFrameExample
 ./gradlew runExample -Pexample=org.dcp.examples.CodecShowcaseExample
 ```
 
@@ -56,6 +58,7 @@ full replacements for production MP3/MP4/JPEG/PNG SDKs:
   DEFLATE uses `java.util.zip.Inflater`.
 - MP3 encoding is a simplified MP3-style spectral frame pipeline using DCP
   `RangeCodec`, not a compliant MPEG Layer III bitstream encoder.
+- VVC is a simplified intra-frame demonstration using DCP transform/quantization/intra prediction primitives, not an H.266/VVC bitstream implementation.
 - MP4 B/P frames demonstrate GOP ordering, motion prediction and residual
   codecs, not an ISO BMFF/H.264/HEVC container encoder.
 - LVQ follows the adaptive codebook approach from the MLL project using DCP bit

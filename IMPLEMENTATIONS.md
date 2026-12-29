@@ -113,7 +113,7 @@ This document will provide a list of various primitives and links to their imple
 | Modified DCT (MDCT) | ✅ | [ModifiedDiscreteCosineTransform](src/main/java/org/dcp/entities/signal/ModifiedDiscreteCosineTransform.java) | X |
 | Time-Series Codec (Delta-of-Delta / XOR Doubles) | ✅ | [TimeSeriesCodec](src/main/java/org/dcp/entities/specialized/TimeSeriesCodec.java) | X |
 | Rank/Select and Wavelet Tree | ✅ | [RankSelectBitVector](src/main/java/org/dcp/entities/succinct/RankSelectBitVector.java), [WaveletTree](src/main/java/org/dcp/entities/succinct/WaveletTree.java) | X |
-| Learned Latent Compression Interface | ✅ | [LatentResidualCodec](src/main/java/org/dcp/entities/learned/LatentResidualCodec.java), [LatentHyperprior](src/main/java/org/dcp/entities/learned/LatentHyperprior.java), [LaplaceLatentEntropyModel](src/main/java/org/dcp/entities/learned/LaplaceLatentEntropyModel.java) | X |
+| Learned Latent Compression Interface | ✅ | [LatentResidualCodec](src/main/java/org/dcp/entities/entropy/LatentResidualCodec.java), [LatentHyperprior](src/main/java/org/dcp/entities/entropy/LatentHyperprior.java), [LaplaceLatentEntropyModel](src/main/java/org/dcp/entities/entropy/LaplaceLatentEntropyModel.java) | X |
 | LZ77 Match Finder (hash chains) | ✅ | [Lz77MatchFinder](src/main/java/org/dcp/entities/codes/Lz77MatchFinder.java) | X |
 | ZStandard and SerDe            | ✅ | [ZstandardCodec](src/main/java/org/dcp/entities/codes/ZstandardCodec.java) | X |
 | Snappy Encoding and SerDe      | ✅ | [SnappyCodec](src/main/java/org/dcp/entities/codes/SnappyCodec.java) | X |
@@ -166,3 +166,6 @@ This document will provide a list of various primitives and links to their imple
 | Adaptive Huffman Encoding and SerDe | ✅ | [AdaptiveHuffmanCodec](src/main/java/org/dcp/entities/codes/AdaptiveHuffmanCodec.java) | X |
 | Interleaved rANS Encoding and SerDe | ✅ | [InterleavedAnsCodec](src/main/java/org/dcp/entities/codes/InterleavedAnsCodec.java) | X |
 | Integer Lifting Wavelet Variants | ✅ | [DiscreteWaveletTransform](src/main/java/org/dcp/entities/signal/DiscreteWaveletTransform.java) | X |
+| Quadtree Partitioning | ✅ | [Quadtree](src/main/java/org/dcp/entities/specialized/Quadtree.java) | X |
+| Intra Prediction | ✅ | [IntraPredictor](src/main/java/org/dcp/entities/specialized/IntraPredictor.java) | X |
+| Deblocking Loop Filter | ✅ | [LoopFilter](src/main/java/org/dcp/entities/specialized/LoopFilter.java) | X |

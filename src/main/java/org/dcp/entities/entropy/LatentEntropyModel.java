@@ -6,7 +6,7 @@
  *
  * <p>http://www.apache.org/licenses/LICENSE-2.0
  */
-package org.dcp.entities.learned;
+package org.dcp.entities.entropy;
 
 /** Minimal entropy-model interface for quantized latent residuals. */
 public interface LatentEntropyModel {

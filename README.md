@@ -61,6 +61,7 @@ buffered byte fast paths, emit no extra framing, and expose
 | Dictionary and transform codecs | RLE, MTF, BPE, LZ77 (`LzCodec`), trie-backed LZW (`LzwCodec`), hash-chain `Lz77MatchFinder`, Snappy, Zstandard subset, Brotli, BWT, Delta |
 | Signal math and time series | `FastFourierTransform`, `DiscreteCosineTransform`, `DiscreteWaveletTransform` (Haar/5-3/9-7 lifting), `ModifiedDiscreteCosineTransform`, `TimeSeriesCodec` (delta-of-delta, Gorilla XOR doubles) |
 | Signal math and filters | `FastFourierTransform`, `DiscreteCosineTransform` (1D/2D), `DiscreteWaveletTransform` (float/int Haar/5-3/9-7), `ModifiedDiscreteCosineTransform` (direct + FFT fast path), `HadamardTransform`, scalar/vector quantization, `PredictiveFilter`, `PerceptualWeights`, `WaveGenerator` |
+| Video primitives | `Quadtree`, `IntraPredictor`, `MotionPredictor`, `LoopFilter` |
 | Deduplication primitives | `RollingHash`, `ContentDefinedChunker` |
 | Succinct structures | `RankSelectBitVector`, `WaveletTree` |
 | Learned compression | `LatentHyperprior`, `LatentEntropyModel`, `LaplaceLatentEntropyModel`, `LatentResidualCodec` |
@@ -73,7 +74,7 @@ See [IMPLEMENTATIONS.md](IMPLEMENTATIONS.md) for the full status table.
 ## Use from another project
 
 Published artifacts use group `org.dcp`, artifact `dcp-java`, and the release
-version (`1.1.0` for the current release). Releases are published to GitHub
+version (`1.2.0` for the current release). Releases are published to GitHub
 Packages and attached to GitHub Releases as `dcp-java-<version>.jar`, plus
 sources and Javadoc jars.
 
@@ -92,7 +93,7 @@ repositories {
 }
 
 dependencies {
-    implementation("org.dcp:dcp-java:1.1.0")
+    implementation("org.dcp:dcp-java:1.2.0")
 }
 ```
 
@@ -112,13 +113,13 @@ repositories {
 }
 
 dependencies {
-    implementation("org.dcp:dcp-java:1.1.0")
+    implementation("org.dcp:dcp-java:1.2.0")
 }
 ```
 
 ### Maven
 
-Verified with Maven 3.9.9 against GitHub Packages (`org.dcp:dcp-java:1.1.0`). Add the GitHub Packages repository to `pom.xml`:
+Verified with Maven 3.9.9 against GitHub Packages (`org.dcp:dcp-java:1.2.0`). Add the GitHub Packages repository to `pom.xml`:
 
 ```xml
 <repositories>
@@ -132,7 +133,7 @@ Verified with Maven 3.9.9 against GitHub Packages (`org.dcp:dcp-java:1.1.0`). Ad
   <dependency>
     <groupId>org.dcp</groupId>
     <artifactId>dcp-java</artifactId>
-    <version>1.1.0</version>
+    <version>1.2.0</version>
   </dependency>
 </dependencies>
 ```
@@ -172,7 +173,7 @@ Add credentials in `~/.m2/settings.xml` (use a GitHub token with
 
 ```xml
 <dependencies>
-  <dependency org="org.dcp" name="dcp-java" rev="1.1.0"/>
+  <dependency org="org.dcp" name="dcp-java" rev="1.2.0"/>
 </dependencies>
 ```
 
@@ -186,7 +187,7 @@ credentials += Credentials(
   sys.env("GITHUB_ACTOR"),
   sys.env("GITHUB_TOKEN")
 )
-libraryDependencies += "org.dcp" % "dcp-java" % "1.1.0"
+libraryDependencies += "org.dcp" % "dcp-java" % "1.2.0"
 ```
 
 ### Clojure (Leiningen / deps.edn)
@@ -197,14 +198,14 @@ Leiningen `project.clj`:
 :repositories [["github" {:url "https://maven.pkg.github.com/DataCompressionPrimitives/DCP-Java"
                           :username :env/GITHUB_ACTOR
                           :password :env/GITHUB_TOKEN}]]
-:dependencies [[org.dcp/dcp-java "1.1.0"]]
+:dependencies [[org.dcp/dcp-java "1.2.0"]]
 ```
 
 Clojure CLI `deps.edn` (uses `~/.m2/settings.xml` GitHub credentials):
 
 ```clojure
 {:mvn/repos {"github" {:url "https://maven.pkg.github.com/DataCompressionPrimitives/DCP-Java"}}
- :deps {org.dcp/dcp-java {:mvn/version "1.1.0"}}}
+ :deps {org.dcp/dcp-java {:mvn/version "1.2.0"}}}
 ```
 
 ### Groovy Grape
@@ -213,7 +214,7 @@ Clojure CLI `deps.edn` (uses `~/.m2/settings.xml` GitHub credentials):
 @Grapes([
   @GrabResolver(name = "github",
       root = "https://maven.pkg.github.com/DataCompressionPrimitives/DCP-Java"),
-  @Grab("org.dcp:dcp-java:1.1.0")
+  @Grab("org.dcp:dcp-java:1.2.0")
 ])
 ```
 
@@ -224,8 +225,8 @@ Download `dcp-java-<version>.jar` from the
 and put it on the classpath:
 
 ```sh
-javac -cp dcp-java-1.1.0.jar MyApp.java
-java -cp .:dcp-java-1.1.0.jar MyApp
+javac -cp dcp-java-1.2.0.jar MyApp.java
+java -cp .:dcp-java-1.2.0.jar MyApp
 ```
 
 On Windows use `;` instead of `:` in the classpath.
@@ -238,7 +239,7 @@ Build and install into the local Maven repository without any remote account:
 ./gradlew publishToMavenLocal
 ```
 
-Then consume `org.dcp:dcp-java:1.1.0` from `~/.m2/repository` as usual.
+Then consume `org.dcp:dcp-java:1.2.0` from `~/.m2/repository` as usual.
 
 ## Streaming model
 
@@ -299,6 +300,7 @@ The repository includes runnable `main` classes and JUnit tests under
 | LVQ | `org.dcp.examples.image.LvqImageExample` | MLL-style adaptive LVQ codebook for grayscale images |
 | MP3 | `org.dcp.examples.audio.Mp3AudioExample` | 576-sample granules, DCT quantization, adaptive range coding |
 | MP4 | `org.dcp.examples.video.Mp4BpFrameExample` | I/B/P GOP with motion prediction and LZ/range residuals |
+| VVC | `org.dcp.examples.video.VvcFrameExample` | Simplified VVC-style intra frame with quadtree, intra modes, DCT/quantization, range coding and deblocking |
 | Codec showcase | `org.dcp.examples.CodecShowcaseExample` | Compares canonical/adaptive Huffman, LZ/LZW, Brotli, Snappy, Zstandard, ANS/interleaved ANS, range, Tunstall, PPM, ACB, CTW, BPE |
 
 Run one from Gradle:

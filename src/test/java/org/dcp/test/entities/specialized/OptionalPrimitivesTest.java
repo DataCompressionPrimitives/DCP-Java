@@ -16,7 +16,10 @@ import java.util.List;
 import java.util.Random;
 import org.dcp.entities.signal.HadamardTransform;
 import org.dcp.entities.specialized.ContentDefinedChunker;
+import org.dcp.entities.specialized.IntraPredictor;
+import org.dcp.entities.specialized.LoopFilter;
 import org.dcp.entities.specialized.PerceptualWeights;
+import org.dcp.entities.specialized.Quadtree;
 import org.dcp.entities.specialized.RollingHash;
 import org.junit.Test;
 
@@ -88,5 +91,28 @@ public class OptionalPrimitivesTest {
     } catch (IllegalArgumentException expected) {
       // Good
     }
+  }
+
+  @Test
+  public void testQuadtreeIntraPredictionAndLoopFilter() {
+    final int[][] frames = new int[8][8];
+    for (int y = 0; y < 8; y++) {
+      for (int x = 0; x < 8; x++) frames[y][x] = x * 20 + y * 5;
+    }
+    final int[] frame = new int[64];
+    for (int y = 0; y < 8; y++) System.arraycopy(frames[y], 0, frame, y * 8, 8);
+    final int[] prediction =
+        IntraPredictor.predict(frame, 8, 8, 4, 4, 4, IntraPredictor.PLANAR, 128);
+    assertEquals(16, prediction.length);
+    assertEquals(87, prediction[0]);
+    final int[] filtered = frame.clone();
+    LoopFilter.deblock(filtered, 8, 8, 4, 100);
+    assertTrue(filtered[0] != frame[0] || filtered[4] != frame[4]);
+    java.util.List<Quadtree.Block> blocks = Quadtree.partition(16, 16, 4, 16, block -> true);
+    assertEquals(16, blocks.size());
+    assertEquals(4, blocks.get(0).size);
+    blocks = Quadtree.partition(16, 16, 4, 16, block -> false);
+    assertEquals(1, blocks.size());
+    assertEquals(16, blocks.get(0).size);
   }
 }

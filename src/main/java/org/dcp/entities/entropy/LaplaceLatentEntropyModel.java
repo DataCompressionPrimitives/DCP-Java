@@ -6,7 +6,7 @@
  *
  * <p>http://www.apache.org/licenses/LICENSE-2.0
  */
-package org.dcp.entities.learned;
+package org.dcp.entities.entropy;
 
 /** Laplace-style latent entropy model whose scale comes from hyperprior side information. */
 public final class LaplaceLatentEntropyModel implements LatentEntropyModel {

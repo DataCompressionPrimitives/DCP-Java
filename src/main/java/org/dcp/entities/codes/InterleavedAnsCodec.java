@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 import org.dcp.entities.bit.BitStreamCodec;
 import org.dcp.entities.bit.BitStreamCodecSupport;
+import org.dcp.entities.entropy.AnsFrequencyTable;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
 
@@ -43,7 +44,7 @@ public final class InterleavedAnsCodec implements BitStreamCodec<Integer> {
     final byte[] bytes = BitStreamCodecSupport.readBytes(input, hint);
     final long[] counts = new long[256];
     for (final byte value : bytes) counts[value & 0xFF]++;
-    final int[] frequencies = AnsCodec.normalizeFrequencies(counts, bytes.length);
+    final int[] frequencies = AnsFrequencyTable.normalize(counts, bytes.length);
     final int[] cumulative = new int[256];
     final List<Integer> presentSymbols = new ArrayList<>();
     int cumulativeSum = 0;
@@ -52,7 +53,7 @@ public final class InterleavedAnsCodec implements BitStreamCodec<Integer> {
       if (frequencies[symbol] > 0) presentSymbols.add(symbol);
       cumulativeSum += frequencies[symbol];
     }
-    if (cumulativeSum != AnsCodec.TOTAL_FREQUENCY) {
+    if (cumulativeSum != AnsFrequencyTable.TOTAL_FREQUENCY) {
       throw new IllegalStateException("ANS frequency table does not sum to total.");
     }
     output.writeByte((presentSymbols.size() >>> 8) & 0xFF);
@@ -70,14 +71,17 @@ public final class InterleavedAnsCodec implements BitStreamCodec<Integer> {
       final int symbol = bytes[index] & 0xFF;
       final int frequency = frequencies[symbol];
       final int cumulativeFrequency = cumulative[symbol];
-      final long maximumState = ((AnsCodec.RANS_L >>> AnsCodec.SCALE_BITS) << 8) * frequency;
+      final long maximumState =
+          ((AnsCodec.RANS_L >>> AnsFrequencyTable.SCALE_BITS) << 8) * frequency;
       long state = states[lane];
       while (state >= maximumState) {
         emitted.add((byte) (state & 0xFF));
         state >>>= 8;
       }
       state =
-          ((state / frequency) << AnsCodec.SCALE_BITS) + (state % frequency) + cumulativeFrequency;
+          ((state / frequency) << AnsFrequencyTable.SCALE_BITS)
+              + (state % frequency)
+              + cumulativeFrequency;
       states[lane] = state;
     }
     for (int lane = 0; lane < lanes; lane++) {
@@ -107,7 +111,7 @@ public final class InterleavedAnsCodec implements BitStreamCodec<Integer> {
     for (int index = 0; index < presentCount; index++) {
       final int symbol = input.readByte() & 0xFF;
       final int frequency = ((input.readByte() & 0xFF) << 8) | (input.readByte() & 0xFF);
-      if (frequency < 1 || frequency > AnsCodec.TOTAL_FREQUENCY) {
+      if (frequency < 1 || frequency > AnsFrequencyTable.TOTAL_FREQUENCY) {
         throw new IllegalArgumentException(
             String.format("Frequency out of range for symbol %d: %d", symbol, frequency));
       }
@@ -119,7 +123,7 @@ public final class InterleavedAnsCodec implements BitStreamCodec<Integer> {
       cumulative[symbol] = cumulativeSum;
       cumulativeSum += frequencies[symbol];
     }
-    if (cumulativeSum != AnsCodec.TOTAL_FREQUENCY) {
+    if (cumulativeSum != AnsFrequencyTable.TOTAL_FREQUENCY) {
       throw new IllegalArgumentException("Serialized frequency table is invalid.");
     }
     final long[] states = new long[lanes];
@@ -136,7 +140,7 @@ public final class InterleavedAnsCodec implements BitStreamCodec<Integer> {
     for (int index = 0; index < hint; index++) {
       final int lane = index % lanes;
       long state = states[lane];
-      final int slot = (int) (state & (AnsCodec.TOTAL_FREQUENCY - 1));
+      final int slot = (int) (state & (AnsFrequencyTable.TOTAL_FREQUENCY - 1));
       int symbol = 0;
       while (symbol < 256 && slot >= cumulative[symbol] + frequencies[symbol]) symbol++;
       if (symbol >= 256 || frequencies[symbol] == 0) {
@@ -144,7 +148,7 @@ public final class InterleavedAnsCodec implements BitStreamCodec<Integer> {
       }
       output.writeByte(symbol);
       state =
-          (long) frequencies[symbol] * (state >>> AnsCodec.SCALE_BITS)
+          (long) frequencies[symbol] * (state >>> AnsFrequencyTable.SCALE_BITS)
               + (slot - cumulative[symbol]);
       while (state < AnsCodec.RANS_L) {
         state = (state << 8) | (input.readByte() & 0xFF);

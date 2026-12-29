@@ -6,14 +6,14 @@
  *
  * <p>http://www.apache.org/licenses/LICENSE-2.0
  */
-package org.dcp.test.entities.learned;
+package org.dcp.test.entities.entropy;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
-import org.dcp.entities.learned.LaplaceLatentEntropyModel;
-import org.dcp.entities.learned.LatentHyperprior;
-import org.dcp.entities.learned.LatentResidualCodec;
+import org.dcp.entities.entropy.LaplaceLatentEntropyModel;
+import org.dcp.entities.entropy.LatentHyperprior;
+import org.dcp.entities.entropy.LatentResidualCodec;
 import org.dcp.io.impl.ByteArrayBitInputStream;
 import org.dcp.io.impl.ByteArrayBitOutputStream;
 import org.junit.Test;
