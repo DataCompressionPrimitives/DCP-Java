@@ -157,13 +157,6 @@ public final class JpegEncoder {
     out.write(marker);
   }
 
-  private static void writeLength(
-      final ByteArrayOutputStream out, final int length, final byte[] body) {
-    out.write((length >>> 8) & 0xFF);
-    out.write(length & 0xFF);
-    out.write(body, 0, body.length);
-  }
-
   private static void writeApp0(final ByteArrayOutputStream out) {
     writeMarker(out, 0xE0);
     out.write(0);

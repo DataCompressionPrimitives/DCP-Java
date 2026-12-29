@@ -8,7 +8,6 @@
  */
 package org.dcp.entities.codes;
 
-import org.dcp.entities.bit.Bit;
 import org.dcp.entities.bit.BitStreamCodec;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
@@ -34,7 +33,8 @@ public final class ArithmeticCodec implements BitStreamCodec<Integer> {
     }
     if (hint == 0) return;
     final AdaptiveModel model = new AdaptiveModel();
-    final Encoder encoder = new Encoder(bitOutputStream);
+    final ArithmeticCodingEngine.Encoder encoder =
+        new ArithmeticCodingEngine.Encoder(bitOutputStream);
     for (int index = 0; index < hint; index++) {
       final int symbol = bitInputStream.readByte() & 0xFF;
       final long symbolLow = model.cumulative(symbol);
@@ -56,9 +56,14 @@ public final class ArithmeticCodec implements BitStreamCodec<Integer> {
     }
     if (hint == 0) return;
     final AdaptiveModel model = new AdaptiveModel();
-    final Decoder decoder = new Decoder(bitInputStream);
+    final ArithmeticCodingEngine.Decoder decoder =
+        new ArithmeticCodingEngine.Decoder(bitInputStream);
     for (int index = 0; index < hint; index++) {
-      final int symbol = decoder.decode(model);
+      final long value = decoder.value(model.total);
+      final int symbol = model.symbolForValue(value);
+      final long symbolLow = model.cumulative(symbol);
+      final long symbolHigh = symbolLow + model.frequencies[symbol];
+      decoder.update(symbolLow, symbolHigh, model.total);
       model.update(symbol);
       bitOutputStream.writeByte(symbol);
     }
@@ -66,11 +71,6 @@ public final class ArithmeticCodec implements BitStreamCodec<Integer> {
 
   private static final int SYMBOL_COUNT = 256;
   private static final int RESCALE_THRESHOLD = 1 << 15;
-  private static final long FULL_RANGE = 1L << 32;
-  private static final long MASK = FULL_RANGE - 1;
-  private static final long HALF = FULL_RANGE >>> 1;
-  private static final long QUARTER = FULL_RANGE >>> 2;
-  private static final long THREE_QUARTERS = QUARTER * 3;
 
   private static final class AdaptiveModel {
     final int[] frequencies = new int[SYMBOL_COUNT];
@@ -112,111 +112,6 @@ public final class ArithmeticCodec implements BitStreamCodec<Integer> {
           total += frequencies[index];
         }
       }
-    }
-  }
-
-  private static final class Encoder {
-    final BitOutputStream bitOutputStream;
-    long low = 0;
-    long high = MASK;
-    int pendingBits = 0;
-
-    Encoder(final BitOutputStream bitOutputStream) {
-      this.bitOutputStream = bitOutputStream;
-    }
-
-    void encode(final long symbolLow, final long symbolHigh, final long total) {
-      final long range = high - low + 1;
-      final long newLow = low + (range * symbolLow) / total;
-      final long newHigh = low + (range * symbolHigh) / total - 1;
-      low = newLow;
-      high = newHigh;
-      while (true) {
-        if (high < HALF) {
-          outputBit(false);
-          outputPendingBits(true);
-        } else if (low >= HALF) {
-          outputBit(true);
-          outputPendingBits(false);
-          low -= HALF;
-          high -= HALF;
-        } else if (low >= QUARTER && high < THREE_QUARTERS) {
-          pendingBits++;
-          low -= QUARTER;
-          high -= QUARTER;
-        } else {
-          break;
-        }
-        low = (low << 1) & MASK;
-        high = ((high << 1) | 1) & MASK;
-      }
-    }
-
-    void finish() {
-      pendingBits++;
-      if (low < QUARTER) {
-        outputBit(false);
-        outputPendingBits(true);
-      } else {
-        outputBit(true);
-        outputPendingBits(false);
-      }
-    }
-
-    private void outputPendingBits(final boolean bitValue) {
-      for (int pending = 0; pending < pendingBits; pending++) {
-        outputBit(bitValue);
-      }
-      pendingBits = 0;
-    }
-
-    private void outputBit(final boolean bitValue) {
-      bitOutputStream.writeBit(bitValue ? Bit.TRUE : Bit.FALSE);
-    }
-  }
-
-  private static final class Decoder {
-    final BitInputStream bitInputStream;
-    long low = 0;
-    long high = MASK;
-    long code = 0;
-
-    Decoder(final BitInputStream bitInputStream) {
-      this.bitInputStream = bitInputStream;
-      for (int bitIter = 0; bitIter < 32; bitIter++) {
-        code = ((code << 1) | bitInputStream.readBit().intValue()) & MASK;
-      }
-    }
-
-    int decode(final AdaptiveModel model) {
-      final long range = high - low + 1;
-      final long value = (((code - low + 1) * model.total) - 1) / range;
-      final int symbol = model.symbolForValue(value);
-      final long symbolLow = model.cumulative(symbol);
-      final long symbolHigh = symbolLow + model.frequencies[symbol];
-      final long newLow = low + (range * symbolLow) / model.total;
-      final long newHigh = low + (range * symbolHigh) / model.total - 1;
-      low = newLow;
-      high = newHigh;
-      while (true) {
-        if (high < HALF) {
-          // No offset adjustment needed.
-        } else if (low >= HALF) {
-          low -= HALF;
-          high -= HALF;
-          code -= HALF;
-        } else if (low >= QUARTER && high < THREE_QUARTERS) {
-          low -= QUARTER;
-          high -= QUARTER;
-          code -= QUARTER;
-        } else {
-          break;
-        }
-        low = (low << 1) & MASK;
-        high = ((high << 1) | 1) & MASK;
-        code = ((code << 1) | bitInputStream.readBit().intValue()) & MASK;
-      }
-      return symbol;
     }
   }
 }

@@ -8,9 +8,8 @@
  */
 package org.dcp.entities.lossy;
 
+import org.dcp.entities.bit.BitStreamCodecSupport;
 import org.dcp.entities.primitives.Decimal;
-import org.dcp.entities.primitives.Integer;
-import org.dcp.entities.primitives.UnsignedInteger;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
 
@@ -20,11 +19,11 @@ final class LossyCodecSupport {
   private LossyCodecSupport() {}
 
   static void writeInt(final BitOutputStream bitOutputStream, final int value) {
-    new Integer(value, 32).writeTo(bitOutputStream);
+    BitStreamCodecSupport.writeSigned(bitOutputStream, value, 32);
   }
 
   static int readInt(final BitInputStream bitInputStream) {
-    return (int) new Integer(32).readFrom(bitInputStream).value();
+    return (int) BitStreamCodecSupport.readSigned(bitInputStream, 32);
   }
 
   static void writeDouble(final BitOutputStream bitOutputStream, final double value) {
@@ -56,10 +55,10 @@ final class LossyCodecSupport {
 
   static void writeUnsigned(
       final BitOutputStream bitOutputStream, final long value, final int sizeInBits) {
-    new UnsignedInteger(value, sizeInBits).writeTo(bitOutputStream);
+    BitStreamCodecSupport.writeUnsigned(bitOutputStream, value, sizeInBits);
   }
 
   static long readUnsigned(final BitInputStream bitInputStream, final int sizeInBits) {
-    return new UnsignedInteger(sizeInBits).readFrom(bitInputStream).value();
+    return BitStreamCodecSupport.readUnsigned(bitInputStream, sizeInBits);
   }
 }

@@ -10,7 +10,6 @@ package org.dcp.entities.codes;
 
 import static org.dcp.entities.Constants.BITS_IN_A_BYTE;
 
-import java.util.HashMap;
 import org.dcp.entities.bit.Bit;
 import org.dcp.entities.bit.BitStreamCodec;
 import org.dcp.entities.bit.BitStreamCodecSupport;
@@ -32,7 +31,6 @@ public final class BrotliCodec implements BitStreamCodec<Integer> {
   private static final int MINIMUM_MATCH = 3;
   private static final int MATCH_LENGTH_BITS = 8;
   private static final int MAXIMUM_MATCH = MINIMUM_MATCH + (1 << MATCH_LENGTH_BITS) - 1;
-  private static final int KEY_BYTES = 3;
 
   public BrotliCodec() {}
 
@@ -46,43 +44,24 @@ public final class BrotliCodec implements BitStreamCodec<Integer> {
     }
     if (hint == 0) return;
     final byte[] input = BitStreamCodecSupport.readBytes(bitInputStream, hint);
-    final HashMap<Integer, Integer> lastPosition = new HashMap<>();
+    final Lz77MatchFinder finder =
+        new Lz77MatchFinder(input, MAXIMUM_DISTANCE, MINIMUM_MATCH, MAXIMUM_MATCH);
     int position = 0;
     while (position < input.length) {
-      int matchLength = 0;
-      int matchDistance = 0;
-      if (position + KEY_BYTES <= input.length) {
-        final int key = keyAt(input, position);
-        final Integer previousPosition = lastPosition.get(key);
-        if (previousPosition != null) {
-          final int distance = position - previousPosition;
-          if (distance > 0 && distance <= MAXIMUM_DISTANCE) {
-            final int maximumLength = Math.min(MAXIMUM_MATCH, input.length - position);
-            while (matchLength < maximumLength
-                && input[previousPosition + matchLength] == input[position + matchLength]) {
-              matchLength++;
-            }
-            if (matchLength >= MINIMUM_MATCH) {
-              matchDistance = distance;
-            } else {
-              matchLength = 0;
-            }
-          }
-        }
-      }
-      if (matchLength >= MINIMUM_MATCH) {
+      final Lz77MatchFinder.Match match = finder.findLongestMatch(position);
+      if (match.found()) {
         bitOutputStream.writeBit(Bit.TRUE);
-        new UnsignedInteger(matchDistance, WINDOW_BITS).writeTo(bitOutputStream);
-        new UnsignedInteger(matchLength - MINIMUM_MATCH, MATCH_LENGTH_BITS)
+        new UnsignedInteger(match.distance, WINDOW_BITS).writeTo(bitOutputStream);
+        new UnsignedInteger(match.length - MINIMUM_MATCH, MATCH_LENGTH_BITS)
             .writeTo(bitOutputStream);
-        for (int offset = 0; offset < matchLength; offset++) {
-          updateKey(lastPosition, input, position + offset);
+        for (int offset = 0; offset < match.length; offset++) {
+          finder.insert(position + offset);
         }
-        position += matchLength;
+        position += match.length;
       } else {
         bitOutputStream.writeBit(Bit.FALSE);
         new UnsignedInteger(input[position] & 0xFF, BITS_IN_A_BYTE).writeTo(bitOutputStream);
-        updateKey(lastPosition, input, position);
+        finder.insert(position);
         position++;
       }
     }
@@ -127,21 +106,6 @@ public final class BrotliCodec implements BitStreamCodec<Integer> {
           outputPosition++;
         }
       }
-    }
-  }
-
-  private static int keyAt(final byte[] input, final int position) {
-    int key = 0;
-    for (int index = 0; index < KEY_BYTES; index++) {
-      key = (key << 8) | (input[position + index] & 0xFF);
-    }
-    return key;
-  }
-
-  private static void updateKey(
-      final HashMap<Integer, Integer> lastPosition, final byte[] input, final int position) {
-    if (position + KEY_BYTES <= input.length) {
-      lastPosition.put(keyAt(input, position), position);
     }
   }
 }

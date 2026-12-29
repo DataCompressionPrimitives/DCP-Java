@@ -214,7 +214,7 @@ all-byte-value, malformed-input and stream-decode tests where applicable.
 
 ### Continuous integration
 
-`.github/workflows/ci.yml` runs on pushes to `master`/`main`/`develop`, pull
+`.github/workflows/ci.yml` runs on pushes to `main`/`develop`, pull
 requests and manual dispatch:
 
 - **test** matrix: `ubuntu-latest`, `windows-latest`, `macos-latest` with
@@ -294,7 +294,7 @@ Documentation is part of every change, not a follow-up:
 2. Run `./gradlew lint clean test build`.
 3. Optionally run `./gradlew publishToMavenLocal` and verify a tiny consumer
    project resolves `org.dcp:dcp-java:<version>`.
-4. Commit on `master` with a clean message and push.
+4. Commit on `main` with a clean message and push.
 5. Tag the release `vX.Y.Z` and push the tag.
 6. Watch CI and the Release workflow; verify the GitHub Release assets,
    `checksums.txt`, and the GitHub Packages version.

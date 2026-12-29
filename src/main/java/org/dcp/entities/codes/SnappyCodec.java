@@ -8,7 +8,6 @@
  */
 package org.dcp.entities.codes;
 
-import java.util.HashMap;
 import org.dcp.entities.bit.BitStreamCodec;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
@@ -39,36 +38,23 @@ public final class SnappyCodec implements BitStreamCodec<Integer> {
     bitInputStream.readBytes(input, 0, hint);
     writeVarint(bitOutputStream, input.length);
     if (input.length == 0) return;
-    final HashMap<Integer, Integer> lastPosition = new HashMap<>();
+    final Lz77MatchFinder finder = new Lz77MatchFinder(input, 65535, 4, 256);
     int position = 0;
     int literalStart = 0;
-    while (position + 4 <= input.length) {
-      final int key = key4(input, position);
-      final Integer previous = lastPosition.put(key, position);
-      if (previous != null) {
-        final int distance = position - previous;
-        if (distance >= 1 && distance <= 65535) {
-          final int limit = Math.min(256, input.length - position);
-          int matchLength = 0;
-          while (matchLength < limit
-              && input[previous + matchLength] == input[position + matchLength]) {
-            matchLength++;
-          }
-          if (matchLength >= 4) {
-            emitLiteral(bitOutputStream, input, literalStart, position - literalStart);
-            emitCopy(bitOutputStream, distance, matchLength);
-            for (int index = position + 1;
-                index < position + matchLength && index + 4 <= input.length;
-                index++) {
-              lastPosition.put(key4(input, index), index);
-            }
-            position += matchLength;
-            literalStart = position;
-            continue;
-          }
+    while (position < input.length) {
+      final Lz77MatchFinder.Match match = finder.findLongestMatch(position);
+      finder.insert(position);
+      if (match.found()) {
+        emitLiteral(bitOutputStream, input, literalStart, position - literalStart);
+        emitCopy(bitOutputStream, match.distance, match.length);
+        for (int offset = 1; offset < match.length; offset++) {
+          finder.insert(position + offset);
         }
+        position += match.length;
+        literalStart = position;
+      } else {
+        position++;
       }
-      position++;
     }
     emitLiteral(bitOutputStream, input, literalStart, input.length - literalStart);
   }
@@ -139,13 +125,6 @@ public final class SnappyCodec implements BitStreamCodec<Integer> {
         }
       }
     }
-  }
-
-  private static int key4(final byte[] input, final int position) {
-    return ((input[position] & 0xFF) << 24)
-        | ((input[position + 1] & 0xFF) << 16)
-        | ((input[position + 2] & 0xFF) << 8)
-        | (input[position + 3] & 0xFF);
   }
 
   private static void emitLiteral(
