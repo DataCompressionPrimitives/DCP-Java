@@ -8,18 +8,22 @@
  */
 package org.dcp.entities.bit;
 
+import org.dcp.entities.Constants;
 import org.dcp.entities.primitives.BigUnsignedInteger;
 import org.dcp.entities.primitives.Decimal;
 import org.dcp.entities.primitives.Integer;
 import org.dcp.entities.primitives.UnsignedInteger;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
+import org.dcp.util.BitUtil;
 
 /**
  * Stream helpers built on {@link BitStreamSerializable} primitives.
  *
  * <p>Preferred over ad-hoc bit shifting helpers: values are read and written by the serializable
- * primitives so all codecs share the same bit conventions and bounds checks.
+ * primitives so all codecs share the same bit conventions and bounds checks. This class also owns
+ * framed and multi-value fixed-width packing helpers; {@link BitUtil} remains limited to
+ * single-field operations.
  */
 public final class BitStreamCodecSupport {
 
@@ -27,7 +31,7 @@ public final class BitStreamCodecSupport {
 
   public static void writeUnsigned(
       final BitOutputStream bitOutputStream, final long value, final int sizeInBits) {
-    if (sizeInBits <= 63) {
+    if (sizeInBits <= Constants.BITS_IN_A_LONG - 1) {
       new UnsignedInteger(value, sizeInBits).writeTo(bitOutputStream);
     } else {
       new BigUnsignedInteger(java.math.BigInteger.valueOf(value), sizeInBits)
@@ -36,10 +40,79 @@ public final class BitStreamCodecSupport {
   }
 
   public static long readUnsigned(final BitInputStream bitInputStream, final int sizeInBits) {
-    if (sizeInBits <= 63) {
+    if (sizeInBits <= Constants.BITS_IN_A_LONG - 1) {
       return new UnsignedInteger(sizeInBits).readFrom(bitInputStream).value();
     }
     return new BigUnsignedInteger(sizeInBits).readFrom(bitInputStream).value().longValue();
+  }
+
+  public static void writeFixedWidth(
+      final BitOutputStream bitOutputStream, final long value, final int width) {
+    validateFixedWidth(width);
+    BitUtil.writeUnsignedLong(bitOutputStream, value, width);
+  }
+
+  public static long readFixedWidth(final BitInputStream bitInputStream, final int width) {
+    validateFixedWidth(width);
+    return BitUtil.readUnsignedLong(bitInputStream, width);
+  }
+
+  public static void writeFixedWidth(
+      final BitOutputStream bitOutputStream, final long[] values, final int width) {
+    if (values == null) {
+      throw new IllegalArgumentException("Values must not be null.");
+    }
+    writeFixedWidth(bitOutputStream, values, 0, values.length, width);
+  }
+
+  public static void writeFixedWidth(
+      final BitOutputStream bitOutputStream,
+      final long[] values,
+      final int offset,
+      final int count,
+      final int width) {
+    if (bitOutputStream == null) {
+      throw new IllegalArgumentException("BitOutputStream must not be null.");
+    }
+    validateFixedWidth(width);
+    validateRange(values, offset, count);
+    for (int index = 0; index < count; index++) {
+      BitUtil.writeUnsignedLong(bitOutputStream, values[offset + index], width);
+    }
+  }
+
+  public static long[] readFixedWidth(
+      final BitInputStream bitInputStream, final int count, final int width) {
+    if (count < 0) {
+      throw new IllegalArgumentException(String.format("Negative value count: %d", count));
+    }
+    final long[] values = new long[count];
+    readFixedWidth(bitInputStream, values, 0, count, width);
+    return values;
+  }
+
+  public static void readFixedWidth(
+      final BitInputStream bitInputStream, final long[] values, final int width) {
+    if (values == null) {
+      throw new IllegalArgumentException("Values must not be null.");
+    }
+    readFixedWidth(bitInputStream, values, 0, values.length, width);
+  }
+
+  public static void readFixedWidth(
+      final BitInputStream bitInputStream,
+      final long[] values,
+      final int offset,
+      final int count,
+      final int width) {
+    if (bitInputStream == null) {
+      throw new IllegalArgumentException("BitInputStream must not be null.");
+    }
+    validateFixedWidth(width);
+    validateRange(values, offset, count);
+    for (int index = 0; index < count; index++) {
+      values[offset + index] = BitUtil.readUnsignedLong(bitInputStream, width);
+    }
   }
 
   public static void writeSigned(
@@ -61,11 +134,11 @@ public final class BitStreamCodecSupport {
   }
 
   public static void writeInt(final BitOutputStream bitOutputStream, final int value) {
-    writeSigned(bitOutputStream, value, 32);
+    writeSigned(bitOutputStream, value, Constants.BITS_IN_AN_INT);
   }
 
   public static int readInt(final BitInputStream bitInputStream) {
-    return (int) readSigned(bitInputStream, 32);
+    return (int) readSigned(bitInputStream, Constants.BITS_IN_AN_INT);
   }
 
   public static void writeDouble(final BitOutputStream bitOutputStream, final double value) {
@@ -98,5 +171,24 @@ public final class BitStreamCodecSupport {
 
   public static void writeBytes(final BitOutputStream bitOutputStream, final byte[] bytes) {
     bitOutputStream.writeBytes(bytes, 0, bytes.length);
+  }
+
+  private static void validateFixedWidth(final int width) {
+    if (width < 0 || width > Constants.BITS_IN_A_LONG) {
+      throw new IllegalArgumentException(
+          String.format(
+              "Fixed width must be in range 0-%d. Width: %d", Constants.BITS_IN_A_LONG, width));
+    }
+  }
+
+  private static void validateRange(final long[] values, final int offset, final int count) {
+    if (values == null) {
+      throw new IllegalArgumentException("Values must not be null.");
+    }
+    if (offset < 0 || count < 0 || offset > values.length - count) {
+      throw new IllegalArgumentException(
+          String.format(
+              "Invalid range. Offset: %d, count: %d, length: %d", offset, count, values.length));
+    }
   }
 }

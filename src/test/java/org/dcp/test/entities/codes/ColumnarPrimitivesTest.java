@@ -6,15 +6,15 @@
  *
  * <p>http://www.apache.org/licenses/LICENSE-2.0
  */
-package org.dcp.test.entities.columnar;
+package org.dcp.test.entities.codes;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 
 import java.util.Arrays;
-import org.dcp.entities.columnar.AlpCodec;
-import org.dcp.entities.columnar.ByteStreamSplit;
-import org.dcp.entities.columnar.FrameOfReference;
+import org.dcp.entities.codes.AlpCodec;
+import org.dcp.entities.codes.ByteStreamSplit;
+import org.dcp.entities.codes.FrameOfReference;
 import org.dcp.examples.PublicDatasetSupport;
 import org.dcp.io.impl.ByteArrayBitInputStream;
 import org.dcp.io.impl.ByteArrayBitOutputStream;

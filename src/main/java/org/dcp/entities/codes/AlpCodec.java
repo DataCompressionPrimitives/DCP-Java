@@ -6,13 +6,13 @@
  *
  * <p>http://www.apache.org/licenses/LICENSE-2.0
  */
-package org.dcp.entities.columnar;
+package org.dcp.entities.codes;
 
+import org.dcp.entities.Constants;
 import org.dcp.entities.bit.Bit;
-import org.dcp.entities.primitives.UnsignedInteger;
+import org.dcp.entities.bit.BitStreamCodecSupport;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
-import org.dcp.util.BitUtil;
 import org.dcp.util.ZigZagUtil;
 
 /**
@@ -35,25 +35,27 @@ public final class AlpCodec {
     }
     final int exponent = chooseExponent(values);
     final double scale = Math.pow(10.0, exponent);
-    new UnsignedInteger(values.length, 32).writeTo(output);
-    new UnsignedInteger(exponent, 8).writeTo(output);
+    BitStreamCodecSupport.writeUnsigned(output, values.length, Constants.BITS_IN_AN_INT);
+    BitStreamCodecSupport.writeUnsigned(output, exponent, Constants.BITS_IN_A_BYTE);
     for (final double value : values) {
       final boolean fits = fitsDouble(value, scale);
       output.writeBit(fits ? Bit.TRUE : Bit.FALSE);
       if (fits) {
         final long rounded = Math.round(value * scale);
-        BitUtil.writeUnsignedLong(output, ZigZagUtil.zigzagEncode(rounded), 64);
+        BitStreamCodecSupport.writeFixedWidth(
+            output, ZigZagUtil.zigzagEncode(rounded), Constants.BITS_IN_A_LONG);
       } else {
-        BitUtil.writeUnsignedLong(output, Double.doubleToRawLongBits(value), 64);
+        BitStreamCodecSupport.writeFixedWidth(
+            output, Double.doubleToRawLongBits(value), Constants.BITS_IN_A_LONG);
       }
     }
   }
 
   public static double[] readDoubles(final BitInputStream input) {
     if (input == null) throw new IllegalArgumentException("Input must not be null.");
-    final int count = (int) new UnsignedInteger(32).readFrom(input).value();
+    final int count = (int) BitStreamCodecSupport.readUnsigned(input, Constants.BITS_IN_AN_INT);
     if (count < 0) throw new IllegalArgumentException("Invalid ALP count.");
-    final int exponent = (int) new UnsignedInteger(8).readFrom(input).value();
+    final int exponent = (int) BitStreamCodecSupport.readUnsigned(input, Constants.BITS_IN_A_BYTE);
     if (exponent > MAXIMUM_DECIMAL_EXPONENT) {
       throw new IllegalArgumentException("ALP exponent out of range: " + exponent);
     }
@@ -61,10 +63,14 @@ public final class AlpCodec {
     final double[] values = new double[count];
     for (int index = 0; index < count; index++) {
       if (input.readBit().value()) {
-        final long scaled = ZigZagUtil.zigzagDecode(BitUtil.readUnsignedLong(input, 64));
+        final long scaled =
+            ZigZagUtil.zigzagDecode(
+                BitStreamCodecSupport.readFixedWidth(input, Constants.BITS_IN_A_LONG));
         values[index] = (double) scaled / scale;
       } else {
-        values[index] = Double.longBitsToDouble(BitUtil.readUnsignedLong(input, 64));
+        values[index] =
+            Double.longBitsToDouble(
+                BitStreamCodecSupport.readFixedWidth(input, Constants.BITS_IN_A_LONG));
       }
     }
     return values;
@@ -76,25 +82,29 @@ public final class AlpCodec {
     }
     final int exponent = chooseExponent(values);
     final double scale = Math.pow(10.0, exponent);
-    new UnsignedInteger(values.length, 32).writeTo(output);
-    new UnsignedInteger(exponent, 8).writeTo(output);
+    BitStreamCodecSupport.writeUnsigned(output, values.length, Constants.BITS_IN_AN_INT);
+    BitStreamCodecSupport.writeUnsigned(output, exponent, Constants.BITS_IN_A_BYTE);
     for (final float value : values) {
       final boolean fits = fitsFloat(value, scale);
       output.writeBit(fits ? Bit.TRUE : Bit.FALSE);
       if (fits) {
         final long rounded = Math.round(value * scale);
-        BitUtil.writeUnsignedLong(output, ZigZagUtil.zigzagEncode(rounded), 64);
+        BitStreamCodecSupport.writeFixedWidth(
+            output, ZigZagUtil.zigzagEncode(rounded), Constants.BITS_IN_A_LONG);
       } else {
-        BitUtil.writeUnsignedLong(output, Float.floatToRawIntBits(value) & 0xFFFFFFFFL, 32);
+        BitStreamCodecSupport.writeFixedWidth(
+            output,
+            Integer.toUnsignedLong(Float.floatToRawIntBits(value)),
+            Constants.BITS_IN_AN_INT);
       }
     }
   }
 
   public static float[] readFloats(final BitInputStream input) {
     if (input == null) throw new IllegalArgumentException("Input must not be null.");
-    final int count = (int) new UnsignedInteger(32).readFrom(input).value();
+    final int count = (int) BitStreamCodecSupport.readUnsigned(input, Constants.BITS_IN_AN_INT);
     if (count < 0) throw new IllegalArgumentException("Invalid ALP count.");
-    final int exponent = (int) new UnsignedInteger(8).readFrom(input).value();
+    final int exponent = (int) BitStreamCodecSupport.readUnsigned(input, Constants.BITS_IN_A_BYTE);
     if (exponent > MAXIMUM_DECIMAL_EXPONENT) {
       throw new IllegalArgumentException("ALP exponent out of range: " + exponent);
     }
@@ -102,10 +112,14 @@ public final class AlpCodec {
     final float[] values = new float[count];
     for (int index = 0; index < count; index++) {
       if (input.readBit().value()) {
-        final long scaled = ZigZagUtil.zigzagDecode(BitUtil.readUnsignedLong(input, 64));
+        final long scaled =
+            ZigZagUtil.zigzagDecode(
+                BitStreamCodecSupport.readFixedWidth(input, Constants.BITS_IN_A_LONG));
         values[index] = (float) (scaled / scale);
       } else {
-        values[index] = Float.intBitsToFloat((int) BitUtil.readUnsignedLong(input, 32));
+        values[index] =
+            Float.intBitsToFloat(
+                (int) BitStreamCodecSupport.readFixedWidth(input, Constants.BITS_IN_AN_INT));
       }
     }
     return values;

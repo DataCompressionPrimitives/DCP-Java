@@ -14,11 +14,11 @@ DCP-Java is a small Java 8 library built around three ideas:
    stream and the input stream; `decodeFrom` receives both input and output
    streams. The hint carries only the framing information a codec needs.
 3. **Readable implementations over micro-optimized blobs.** Shared helpers keep
-   bit conventions and validation consistent: `BitUtil` owns general low-level
-   fixed-width bit-field I/O, `BitStreamCodecSupport` owns codec-facing primitive,
-   byte and double helpers, `ArithmeticCodingEngine`/`AdaptiveFrequencyModel`
-   own entropy coding models, and `PrefixCodecSupport`/`CanonicalHuffman` own
-   prefix-code construction.
+   bit conventions and validation consistent: `BitUtil` owns single-field
+   fixed-width bit I/O, `BitStreamCodecSupport` owns codec-facing primitive,
+   byte, double, framed and multi-value fixed-width packing helpers,
+   `ArithmeticCodingEngine`/`AdaptiveFrequencyModel` own entropy coding models,
+   and `PrefixCodecSupport`/`CanonicalHuffman` own prefix-code construction.
 
 ### Layer map
 
@@ -31,8 +31,9 @@ org.dcp.io
 org.dcp.entities
   primitives/                            variable-length and fixed-width integers
   array/ object/                         structured serializers
-  bit/                                   Bit, BitBuffer, BitStreamCodec<H>
-  codes/                                 byte-stream compression codecs
+  bit/                                   Bit, BitBuffer, BitStreamCodec<H>, BitStreamCodecSupport
+  codes/                                 byte-stream compression codecs and columnar encoders
+                                         (FrameOfReference, ByteStreamSplit, AlpCodec)
   entropy/                               shared arithmetic engine and adaptive frequency models
   symbol/                                Symbol, SymbolMultiton, SymbolSequenceCodec,
                                          Trie<T>, StringTrie, Morse/Varicode/Smaz/VariableName codecs
@@ -46,8 +47,27 @@ examples/src/main                      runnable use-case examples
 examples/src/test                      example tests and public fixtures
 src/main                              library implementation
 src/test                              library tests
-util/                                 BitUtil (raw bit fields), ZigZagUtil, entropy helpers
+util/                                 BitUtil (single-field raw bit fields), ZigZagUtil
 ```
+
+### Placement and simplicity rules
+
+- All classes that encode or decode a sequence to/from a `BitOutputStream` /
+  `BitInputStream` belong in `codes/`. The former `columnar/` package was
+  consolidated into `codes/`.
+- `BitUtil` contains only primitive fixed-width bit/byte operations on a single
+  field. No arrays, no length prefixes, no block headers.
+- Framed writing (length prefixes, block headers, multi-value loops that carry
+  framing) lives only in `BitStreamCodecSupport` or in the codec classes that
+  call it. `BitStreamCodecSupport` owns framed and multi-value fixed-width
+  packing helpers.
+- Do not add methods to the `BitStreamCodec` interface itself; keep it to
+  `encodeTo` / `decodeFrom`.
+- Prefer `Constants` for bit/byte widths and symbol limits. No magic `32`, `64`,
+  `8`, `0xFF`, etc. in codec logic.
+- Prefer streaming and in-place forms. Avoid full intermediate buffers when a
+  direct reconstruction is possible.
+- Prefer composition of existing helpers over new parallel implementations.
 
 ### Bit streams and metrics
 

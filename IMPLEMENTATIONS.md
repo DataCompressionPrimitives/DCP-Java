@@ -169,8 +169,8 @@ This document will provide a list of various primitives and links to their imple
 | Quadtree Partitioning | ✅ | [Quadtree](src/main/java/org/dcp/entities/specialized/Quadtree.java) |
 | Intra Prediction | ✅ | [IntraPredictor](src/main/java/org/dcp/entities/specialized/IntraPredictor.java) |
 | Deblocking Loop Filter | ✅ | [LoopFilter](src/main/java/org/dcp/entities/specialized/LoopFilter.java) |
-| Frame-of-Reference + Bit Packing | ✅ | [FrameOfReference](src/main/java/org/dcp/entities/columnar/FrameOfReference.java) |
-| Byte Stream Split (32/64-bit) | ✅ | [ByteStreamSplit](src/main/java/org/dcp/entities/columnar/ByteStreamSplit.java) |
+| Frame-of-Reference + Bit Packing | ✅ | [FrameOfReference](src/main/java/org/dcp/entities/codes/FrameOfReference.java) |
+| Byte Stream Split (32/64-bit) | ✅ | [ByteStreamSplit](src/main/java/org/dcp/entities/codes/ByteStreamSplit.java) |
 | FSST Static Symbol Table | ✅ | [FsstCodec](src/main/java/org/dcp/entities/codes/FsstCodec.java) |
-| ALP Lossless Float Compression | ✅ | [AlpCodec](src/main/java/org/dcp/entities/columnar/AlpCodec.java) |
+| ALP Lossless Float Compression | ✅ | [AlpCodec](src/main/java/org/dcp/entities/codes/AlpCodec.java) |
 | Base-128 Varint | ✅ | [Base128Varint](src/main/java/org/dcp/entities/primitives/Base128Varint.java) |
