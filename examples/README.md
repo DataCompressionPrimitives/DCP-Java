@@ -46,7 +46,7 @@ The tests include small fixtures under `src/test/resources/public/`:
 - Actual OpenJPEG-generated JPEG 2000 codestream (`gray.j2k`).
 - NCBI RefSeq TP53 transcript fragment `NM_000546.6:1-500` embedded in the DNA example.
 
-See `src/test/resources/public/README.md` for URLs and attribution.
+See the [public fixtures README](src/test/resources/public/README.md) for URLs and attribution.
 
 ## Scope
 

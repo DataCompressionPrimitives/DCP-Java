@@ -72,7 +72,7 @@ public final class DocsSiteBuilder {
       final String frontMatter = "---\nlayout: default\ntitle: " + page.title + "\n---\n";
       Files.write(
           site.resolve(page.destination),
-          (frontMatter + rewriteLinks(content)).getBytes(StandardCharsets.UTF_8));
+          (frontMatter + rewriteLinks(content, page.source)).getBytes(StandardCharsets.UTF_8));
     }
 
     Files.write(
@@ -85,19 +85,20 @@ public final class DocsSiteBuilder {
     System.out.println("Assembled GitHub Pages site in " + site);
   }
 
-  private static String rewriteLinks(final String text) {
+  private static String rewriteLinks(final String text, final String source) {
     final Matcher matcher =
         Pattern.compile("(!?\\[(?:[^\\[\\]]|\\[[^\\[\\]]*\\])*\\]\\()([^)]+)(\\))").matcher(text);
     final StringBuffer result = new StringBuffer();
     while (matcher.find()) {
-      final String replacement = matcher.group(1) + mapLink(matcher.group(2)) + matcher.group(3);
+      final String replacement =
+          matcher.group(1) + mapLink(matcher.group(2), source) + matcher.group(3);
       matcher.appendReplacement(result, Matcher.quoteReplacement(replacement));
     }
     matcher.appendTail(result);
     return result.toString();
   }
 
-  private static String mapLink(final String target) {
+  private static String mapLink(final String target, final String source) {
     String path = target;
     String anchor = "";
     final int hash = path.indexOf('#');
@@ -112,8 +113,14 @@ public final class DocsSiteBuilder {
         || path.startsWith("api/")) {
       return path + anchor;
     }
-    String normalized = path;
-    while (normalized.startsWith("./")) normalized = normalized.substring(2);
+    final int sourceSlash = source.lastIndexOf('/');
+    final String baseDirectory = sourceSlash < 0 ? "" : source.substring(0, sourceSlash + 1);
+    String normalized;
+    try {
+      normalized = Paths.get(baseDirectory, path).normalize().toString().replace('\\', '/');
+    } catch (final RuntimeException exception) {
+      normalized = path;
+    }
     if (normalized.equals("README.md") || normalized.equals("index.md")) {
       return "index.html" + anchor;
     }

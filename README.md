@@ -70,7 +70,7 @@ buffered byte fast paths, emit no extra framing, and expose
 | Lossy primitives | Banding, clustering, vector/scalar quantizers, PCA-style sampling, LVQ example, Bloom filter, HyperLogLog |
 | Examples | DNA symbols, PNG decoding, baseline JPEG encoding, LVQ images, MP3-style audio, MP4-style I/P/B frames |
 
-See [IMPLEMENTATIONS.md](IMPLEMENTATIONS.md) for the full status table.
+See the [implementation status table](IMPLEMENTATIONS.md) for the full list.
 
 ## Use from another project
 
@@ -222,7 +222,7 @@ Clojure CLI `deps.edn` (uses `~/.m2/settings.xml` GitHub credentials):
 ### Direct jar
 
 Download `dcp-java-<version>.jar` from the
-[Releases](https://github.com/DataCompressionPrimitives/DCP-Java/releases) page
+[GitHub Releases page](https://github.com/DataCompressionPrimitives/DCP-Java/releases)
 and put it on the classpath:
 
 ```sh
@@ -311,8 +311,9 @@ Run one from Gradle:
 ```
 
 Public dataset fixtures used by the tests live in
-`examples/src/test/resources/public/` with sources and attribution in its
-`README.md`.
+`examples/src/test/resources/public/`; see the
+[public fixtures README](examples/src/test/resources/public/README.md) for
+sources and attribution.
 
 ## Build and test
 
@@ -333,10 +334,10 @@ On Windows use `gradlew.bat`.
 
 | Document | Contents |
 |---|---|
-| [DEVELOP.md](DEVELOP.md) | Architecture, repository layout, streaming model, symbols, examples, tests, CI/CD, release process, credits |
-| [Online documentation](https://datacompressionprimitives.github.io/DCP-Java/) | Rendered README, DEVELOP, IMPLEMENTATIONS, examples and API Javadoc on GitHub Pages |
-| [IMPLEMENTATIONS.md](IMPLEMENTATIONS.md) | Status of implemented primitives and codecs |
-| [examples/README.md](examples/README.md) | Example inventory, run commands and public dataset notes |
+| [Developing DCP-Java](DEVELOP.md) | Architecture, repository layout, streaming model, symbols, examples, tests, CI/CD, release process, credits |
+| [Online documentation and Javadoc](https://datacompressionprimitives.github.io/DCP-Java/) | Rendered README, developer guide, implementation status, examples and API Javadoc on GitHub Pages |
+| [Implementation status](IMPLEMENTATIONS.md) | Status of implemented primitives and codecs |
+| [Examples guide](examples/README.md) | Example inventory, run commands and public dataset notes |
 
 ## Contributing
 
@@ -346,6 +347,6 @@ codecs streaming through `BitInputStream`/`BitOutputStream`.
 
 ## License
 
-Apache License 2.0. See [LICENSE.md](LICENSE.md).
+Apache License 2.0. See the [license text](LICENSE.md).
 
 Copyright (c) 2026 Karthik Kumar Viswanathan.
