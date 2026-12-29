@@ -111,52 +111,7 @@ public final class RangeCodec implements BitStreamCodec<Integer> {
     }
   }
 
-  private static final int SYMBOL_COUNT = 256;
-  private static final int RESCALE_THRESHOLD = 1 << 15;
   private static final long TOP = 1L << 24;
   private static final long BOT = 1L << 16;
   private static final long MASK = 0xFFFFFFFFL;
-
-  private static final class AdaptiveModel {
-    final int[] frequencies = new int[SYMBOL_COUNT];
-    long total = 0;
-
-    AdaptiveModel() {
-      for (int symbol = 0; symbol < SYMBOL_COUNT; symbol++) {
-        frequencies[symbol] = 1;
-        total += frequencies[symbol];
-      }
-    }
-
-    long cumulative(final int symbol) {
-      long cumulative = 0;
-      for (int index = 0; index < symbol; index++) {
-        cumulative += frequencies[index];
-      }
-      return cumulative;
-    }
-
-    int symbolForValue(final long value) {
-      long cumulative = 0;
-      for (int symbol = 0; symbol < SYMBOL_COUNT; symbol++) {
-        final long next = cumulative + frequencies[symbol];
-        if (value < next) return symbol;
-        cumulative = next;
-      }
-      throw new IllegalArgumentException(
-          String.format("Range coder value out of range. Value: %d", value));
-    }
-
-    void update(final int symbol) {
-      frequencies[symbol]++;
-      total++;
-      if (total >= RESCALE_THRESHOLD) {
-        total = 0;
-        for (int index = 0; index < SYMBOL_COUNT; index++) {
-          frequencies[index] = (frequencies[index] + 1) >>> 1;
-          total += frequencies[index];
-        }
-      }
-    }
-  }
 }

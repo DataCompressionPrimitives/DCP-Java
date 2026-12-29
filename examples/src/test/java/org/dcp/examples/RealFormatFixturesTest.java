@@ -13,6 +13,8 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.List;
 import org.dcp.entities.bit.BitStreamCodec;
 import org.dcp.entities.codes.AnsCodec;
 import org.dcp.entities.codes.CanonicalHuffmanCodec;
@@ -50,14 +52,13 @@ public class RealFormatFixturesTest {
   }
 
   private static void roundTripWithCoreCodecs(final byte[] payload) {
-    final BitStreamCodec<Integer>[] codecs =
-        new BitStreamCodec[] {
-          new RangeCodec(),
-          new LzCodec(),
-          new LzwCodec(),
-          new CanonicalHuffmanCodec(),
-          new AnsCodec()
-        };
+    final List<BitStreamCodec<Integer>> codecs =
+        Arrays.asList(
+            new RangeCodec(),
+            new LzCodec(),
+            new LzwCodec(),
+            new CanonicalHuffmanCodec(),
+            new AnsCodec());
     for (final BitStreamCodec<Integer> codec : codecs) {
       final byte[] encoded = CodecTestSupport.encode(codec, payload);
       assertArrayEquals(
