@@ -140,11 +140,11 @@ public final class AnsCodec implements BitStreamCodec<Integer> {
     }
   }
 
-  private static final int SCALE_BITS = 12;
-  private static final int TOTAL_FREQUENCY = 1 << SCALE_BITS;
-  private static final long RANS_L = 1L << 23;
+  static final int SCALE_BITS = 12;
+  static final int TOTAL_FREQUENCY = 1 << SCALE_BITS;
+  static final long RANS_L = 1L << 23;
 
-  private static int[] normalizeFrequencies(final long[] counts, final int totalCount) {
+  static int[] normalizeFrequencies(final long[] counts, final int totalCount) {
     final int[] frequencies = new int[256];
     final List<Integer> presentSymbols = new ArrayList<>();
     for (int symbol = 0; symbol < 256; symbol++) {

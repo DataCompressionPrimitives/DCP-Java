@@ -39,4 +39,18 @@ public class CodecCoverageTest {
       assertArrayEquals(codec.getClass().getSimpleName(), payload, decoded);
     }
   }
+
+  @Test
+  public void testExtendedCodecFamilyOnRealisticText() {
+    final byte[] payload =
+        ("Extended codecs: Tunstall, PPM, ACB, CTW, BPE, ANS, adaptive Huffman and "
+                + "interleaved ANS compress symbolic and textual streams. ")
+            .toString()
+            .getBytes(java.nio.charset.StandardCharsets.UTF_8);
+    for (final BitStreamCodec<Integer> codec : CodecShowcaseExample.extendedCodecs()) {
+      final byte[] encoded = CodecTestSupport.encode(codec, payload);
+      final byte[] decoded = CodecTestSupport.decode(codec, encoded, payload.length);
+      assertArrayEquals(codec.getClass().getSimpleName(), payload, decoded);
+    }
+  }
 }

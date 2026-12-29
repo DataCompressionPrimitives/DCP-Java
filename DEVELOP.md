@@ -74,7 +74,7 @@ Examples of payload decisions:
 - `RangeCodec`, `AnsCodec`, `ArithmeticCodec`, `PpmCodec`, `DmcCodec`,
   `CabacCodec`, `CtwCodec`, `NgramCodec`, `HuffmanCodec`, `ShannonFanoCodec`,
   `AcbCodec` decode using the supplied hint.
-- `LzwCodec` is a trie-backed LZW codec with 12-bit codes and dictionary reset; `LzCodec`, `BrotliCodec` and `SnappyCodec` share `Lz77MatchFinder` hash-chain matching; `CanonicalHuffmanCodec` exposes explicit canonical Huffman coding.
+- `LzwCodec` is a trie-backed LZW codec with 12-bit codes and dictionary reset; `LzCodec`, `BrotliCodec` and `SnappyCodec` share `Lz77MatchFinder` hash-chain matching; `CanonicalHuffmanCodec` and `AdaptiveHuffmanCodec` cover explicit canonical and adaptive Huffman coding; `InterleavedAnsCodec` adds multi-state rANS over the shared `AnsCodec` table.
 - `RollingHash`/`ContentDefinedChunker` provide deduplication primitives; `HadamardTransform` and `PerceptualWeights` cover additional signal/lossy hooks.
 - `TimeSeriesCodec` provides delta-of-delta timestamp coding and Gorilla-style XOR double coding; `DiscreteWaveletTransform` requires even-length inputs; `ModifiedDiscreteCosineTransform` provides forward/inverse MDCT and a sine window.
 - `SnappyCodec` and `ZstandardCodec` payloads are self-describing and validate
@@ -314,7 +314,7 @@ Documentation is part of every change, not a follow-up:
 - The library targets Java 8 bytecode; CI runs on JDK 17 to build and test.
 - `UnsignedInteger` long-backed constructors cover widths 0-63; use `BigUnsignedInteger` for 64-bit or wider values.
 - `UnaryInteger` rejects values or decoded streams above `UnaryInteger.MAXIMUM_REASONABLE_VALUE` (1,048,576) to avoid pathological unary expansion; Rice/Golomb inherit that bound on quotients.
-- `FastFourierTransform` supports power-of-two lengths and precomputes twiddle tables per transform to avoid multiplicative drift.
+- `FastFourierTransform` supports power-of-two lengths and precomputes twiddle tables per transform to avoid multiplicative drift; `ModifiedDiscreteCosineTransform.forwardFast`/`inverseFast` use an FFT path for power-of-two windows and fall back to the direct path otherwise; `DiscreteWaveletTransform` also offers reversible integer Haar and 5/3 lifting.
 - `LzwCodec` uses 12-bit codes and resets on CLEAR both on encode and decode; `VarUnsignedInteger` tests cover odd chunk sizes, exact chunk multiples, padding and missing-sentinel errors.
 - `SymbolSequenceCodec` buffers only the alphabet/frequency table and streams
   canonical Huffman codes; it iterates the supplied `Iterable` twice.

@@ -12,13 +12,21 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
 import org.dcp.entities.bit.BitStreamCodec;
+import org.dcp.entities.codes.AcbCodec;
+import org.dcp.entities.codes.AdaptiveHuffmanCodec;
+import org.dcp.entities.codes.AnsCodec;
+import org.dcp.entities.codes.BpeCodec;
 import org.dcp.entities.codes.BrotliCodec;
 import org.dcp.entities.codes.CanonicalHuffmanCodec;
+import org.dcp.entities.codes.CtwCodec;
 import org.dcp.entities.codes.HuffmanCodec;
+import org.dcp.entities.codes.InterleavedAnsCodec;
 import org.dcp.entities.codes.LzCodec;
 import org.dcp.entities.codes.LzwCodec;
+import org.dcp.entities.codes.PpmCodec;
 import org.dcp.entities.codes.RangeCodec;
 import org.dcp.entities.codes.SnappyCodec;
+import org.dcp.entities.codes.TunstallCodec;
 import org.dcp.entities.codes.ZstandardCodec;
 
 /** Runs several core codecs over the same realistic payload to compare usability and ratios. */
@@ -44,6 +52,18 @@ public final class CodecShowcaseExample {
         new BrotliCodec(),
         new SnappyCodec(),
         new ZstandardCodec());
+  }
+
+  public static List<BitStreamCodec<Integer>> extendedCodecs() {
+    return Arrays.asList(
+        new TunstallCodec(),
+        new PpmCodec(),
+        new AcbCodec(),
+        new CtwCodec(),
+        new BpeCodec(),
+        new AnsCodec(),
+        new AdaptiveHuffmanCodec(),
+        new InterleavedAnsCodec());
   }
 
   public static void main(final String[] args) {

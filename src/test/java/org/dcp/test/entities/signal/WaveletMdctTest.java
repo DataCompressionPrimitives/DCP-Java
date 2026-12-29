@@ -94,4 +94,36 @@ public class WaveletMdctTest {
       assertEquals(expected[index], actual[index], tolerance);
     }
   }
+
+  @Test
+  public void testIntegerLiftingRoundTripAndFastMdctMatchesDirect() {
+    final int[] ints = {1, -2, 3, 7, -5, 0, 12, -8};
+    org.junit.Assert.assertArrayEquals(
+        ints,
+        DiscreteWaveletTransform.haarInverseInt(DiscreteWaveletTransform.haarForwardInt(ints)));
+    org.junit.Assert.assertArrayEquals(
+        ints,
+        DiscreteWaveletTransform.lift53InverseInt(DiscreteWaveletTransform.lift53ForwardInt(ints)));
+    final double[] frame = new double[32];
+    for (int index = 0; index < frame.length; index++) {
+      frame[index] = Math.sin(index * 0.19) + 0.3 * Math.cos(index * 0.07);
+    }
+    final double[] direct = ModifiedDiscreteCosineTransform.forward(frame);
+    final double[] fast = ModifiedDiscreteCosineTransform.forwardFast(frame);
+    for (int index = 0; index < direct.length; index++) {
+      assertEquals(direct[index], fast[index], 1e-8);
+    }
+    final double[] directInverse = ModifiedDiscreteCosineTransform.inverse(direct);
+    final double[] fastInverse = ModifiedDiscreteCosineTransform.inverseFast(fast);
+    for (int index = 0; index < directInverse.length; index++) {
+      assertEquals(directInverse[index], fastInverse[index], 1e-8);
+    }
+    final double[] nonPowerFrame = new double[12];
+    for (int index = 0; index < nonPowerFrame.length; index++) nonPowerFrame[index] = index;
+    final double[] nonPowerDirect = ModifiedDiscreteCosineTransform.forward(nonPowerFrame);
+    final double[] nonPowerFast = ModifiedDiscreteCosineTransform.forwardFast(nonPowerFrame);
+    for (int index = 0; index < nonPowerDirect.length; index++) {
+      assertEquals(nonPowerDirect[index], nonPowerFast[index], 1e-9);
+    }
+  }
 }

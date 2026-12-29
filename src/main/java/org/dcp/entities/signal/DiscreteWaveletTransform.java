@@ -139,6 +139,73 @@ public final class DiscreteWaveletTransform {
     return unpack(even, odd);
   }
 
+  public static int[] haarForwardInt(final int[] input) {
+    validateEvenInt(input);
+    final int half = input.length / 2;
+    final int[] even = new int[half];
+    final int[] odd = new int[half];
+    for (int index = 0; index < half; index++) {
+      even[index] = input[2 * index];
+      odd[index] = input[2 * index + 1] - even[index];
+      even[index] += odd[index] >> 1;
+    }
+    return packInt(even, odd);
+  }
+
+  public static int[] haarInverseInt(final int[] transformed) {
+    validateEvenInt(transformed);
+    final int half = transformed.length / 2;
+    final int[] even = new int[half];
+    final int[] odd = new int[half];
+    for (int index = 0; index < half; index++) {
+      even[index] = transformed[index];
+      odd[index] = transformed[half + index];
+    }
+    for (int index = 0; index < half; index++) {
+      even[index] -= odd[index] >> 1;
+    }
+    for (int index = 0; index < half; index++) {
+      odd[index] += even[index];
+    }
+    return unpackInt(even, odd);
+  }
+
+  public static int[] lift53ForwardInt(final int[] input) {
+    validateEvenInt(input);
+    final int half = input.length / 2;
+    final int[] even = new int[half];
+    final int[] odd = new int[half];
+    for (int index = 0; index < half; index++) {
+      even[index] = input[2 * index];
+      odd[index] = input[2 * index + 1];
+    }
+    for (int index = 0; index < half; index++) {
+      odd[index] -= (even[index] + even[(index + 1) % half]) >> 1;
+    }
+    for (int index = 0; index < half; index++) {
+      even[index] += (odd[(index - 1 + half) % half] + odd[index] + 2) >> 2;
+    }
+    return packInt(even, odd);
+  }
+
+  public static int[] lift53InverseInt(final int[] transformed) {
+    validateEvenInt(transformed);
+    final int half = transformed.length / 2;
+    final int[] even = new int[half];
+    final int[] odd = new int[half];
+    for (int index = 0; index < half; index++) {
+      even[index] = transformed[index];
+      odd[index] = transformed[half + index];
+    }
+    for (int index = 0; index < half; index++) {
+      even[index] -= (odd[(index - 1 + half) % half] + odd[index] + 2) >> 2;
+    }
+    for (int index = 0; index < half; index++) {
+      odd[index] += (even[index] + even[(index + 1) % half]) >> 1;
+    }
+    return unpackInt(even, odd);
+  }
+
   private static double[] pack(final double[] even, final double[] odd) {
     final double[] result = new double[even.length + odd.length];
     System.arraycopy(even, 0, result, 0, even.length);
@@ -153,6 +220,30 @@ public final class DiscreteWaveletTransform {
       result[2 * index + 1] = odd[index];
     }
     return result;
+  }
+
+  private static int[] packInt(final int[] even, final int[] odd) {
+    final int[] result = new int[even.length + odd.length];
+    System.arraycopy(even, 0, result, 0, even.length);
+    System.arraycopy(odd, 0, result, even.length, odd.length);
+    return result;
+  }
+
+  private static int[] unpackInt(final int[] even, final int[] odd) {
+    final int[] result = new int[even.length + odd.length];
+    for (int index = 0; index < even.length; index++) {
+      result[2 * index] = even[index];
+      result[2 * index + 1] = odd[index];
+    }
+    return result;
+  }
+
+  private static void validateEvenInt(final int[] input) {
+    if (input == null) throw new IllegalArgumentException("Input must not be null.");
+    if ((input.length & 1) != 0) {
+      throw new IllegalArgumentException(
+          String.format("Wavelet transform length must be even: %d", input.length));
+    }
   }
 
   private static void validateEven(final double[] input) {

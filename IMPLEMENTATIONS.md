@@ -163,3 +163,6 @@ This document will provide a list of various primitives and links to their imple
 | Walsh-Hadamard Transform | ✅ | [HadamardTransform](src/main/java/org/dcp/entities/signal/HadamardTransform.java) | X |
 | Rolling Hash and Content-Defined Chunking | ✅ | [RollingHash](src/main/java/org/dcp/entities/specialized/RollingHash.java), [ContentDefinedChunker](src/main/java/org/dcp/entities/specialized/ContentDefinedChunker.java) | X |
 | Perceptual Weights and Masking Hooks | ✅ | [PerceptualWeights](src/main/java/org/dcp/entities/specialized/PerceptualWeights.java) | X |
+| Adaptive Huffman Encoding and SerDe | ✅ | [AdaptiveHuffmanCodec](src/main/java/org/dcp/entities/codes/AdaptiveHuffmanCodec.java) | X |
+| Interleaved rANS Encoding and SerDe | ✅ | [InterleavedAnsCodec](src/main/java/org/dcp/entities/codes/InterleavedAnsCodec.java) | X |
+| Integer Lifting Wavelet Variants | ✅ | [DiscreteWaveletTransform](src/main/java/org/dcp/entities/signal/DiscreteWaveletTransform.java) | X |
