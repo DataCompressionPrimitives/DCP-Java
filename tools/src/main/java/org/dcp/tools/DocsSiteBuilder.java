@@ -86,10 +86,11 @@ public final class DocsSiteBuilder {
   }
 
   private static String rewriteLinks(final String text) {
-    final Matcher matcher = Pattern.compile("(?<!!)\\[([^\\]]*)\\]\\(([^)]+)\\)").matcher(text);
+    final Matcher matcher =
+        Pattern.compile("(!?\\[(?:[^\\[\\]]|\\[[^\\[\\]]*\\])*\\]\\()([^)]+)(\\))").matcher(text);
     final StringBuffer result = new StringBuffer();
     while (matcher.find()) {
-      final String replacement = "[" + matcher.group(1) + "](" + mapLink(matcher.group(2)) + ")";
+      final String replacement = matcher.group(1) + mapLink(matcher.group(2)) + matcher.group(3);
       matcher.appendReplacement(result, Matcher.quoteReplacement(replacement));
     }
     matcher.appendTail(result);
@@ -115,6 +116,9 @@ public final class DocsSiteBuilder {
     while (normalized.startsWith("./")) normalized = normalized.substring(2);
     if (normalized.equals("README.md") || normalized.equals("index.md")) {
       return "index.html" + anchor;
+    }
+    if (normalized.equals("examples") || normalized.equals("examples/")) {
+      return "examples.html" + anchor;
     }
     for (final Page page : PAGES) {
       if (normalized.equals(page.source)) {
