@@ -9,6 +9,7 @@
 package org.dcp.entities.codes;
 
 import org.dcp.entities.bit.BitStreamCodec;
+import org.dcp.entities.entropy.AdaptiveFrequencyModel;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
 
@@ -31,14 +32,14 @@ public final class RangeCodec implements BitStreamCodec<Integer> {
       throw new IllegalArgumentException("Range length hint must be non-negative.");
     }
     if (hint == 0) return;
-    final AdaptiveModel model = new AdaptiveModel();
+    final AdaptiveFrequencyModel model = new AdaptiveFrequencyModel();
     long low = 0;
     long range = MASK;
     for (int index = 0; index < hint; index++) {
       final int symbol = bitInputStream.readByte() & 0xFF;
       final long symbolLow = model.cumulative(symbol);
-      final long symbolHigh = symbolLow + model.frequencies[symbol];
-      range /= model.total;
+      final long symbolHigh = symbolLow + model.frequency(symbol);
+      range /= model.total();
       low = (low + symbolLow * range) & MASK;
       range = (range * (symbolHigh - symbolLow)) & MASK;
       while (true) {
@@ -75,7 +76,7 @@ public final class RangeCodec implements BitStreamCodec<Integer> {
       throw new IllegalArgumentException("Range length hint must be non-negative.");
     }
     if (hint == 0) return;
-    final AdaptiveModel model = new AdaptiveModel();
+    final AdaptiveFrequencyModel model = new AdaptiveFrequencyModel();
     long code = 0;
     for (int byteIter = 0; byteIter < 4; byteIter++) {
       code = ((code << 8) | (bitInputStream.readByte() & 0xFF)) & MASK;
@@ -83,12 +84,12 @@ public final class RangeCodec implements BitStreamCodec<Integer> {
     long low = 0;
     long range = MASK;
     for (int index = 0; index < hint; index++) {
-      range /= model.total;
+      range /= model.total();
       final long offset = (code - low) & MASK;
       final long value = offset / range;
       final int symbol = model.symbolForValue(value);
       final long symbolLow = model.cumulative(symbol);
-      final long symbolHigh = symbolLow + model.frequencies[symbol];
+      final long symbolHigh = symbolLow + model.frequency(symbol);
       low = (low + symbolLow * range) & MASK;
       range = (range * (symbolHigh - symbolLow)) & MASK;
       while (true) {

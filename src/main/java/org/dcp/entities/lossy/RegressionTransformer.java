@@ -16,7 +16,7 @@ public final class RegressionTransformer {
 
   private RegressionTransformer() {}
 
-  public static void writeTo(final BitOutputStream out, final double[] values) {
+  public static double[] fitLinear(final double[] values) {
     if (values == null) throw new IllegalArgumentException("Values must not be null.");
     final int count = values.length;
     final double meanX = (count - 1) / 2.0;
@@ -32,10 +32,14 @@ public final class RegressionTransformer {
     }
     final double slope = varianceX == 0.0 ? 0.0 : covariance / varianceX;
     final double intercept = meanY - slope * meanX;
-    LossyCodecSupport.writeInt(out, count);
-    LossyCodecSupport.writeDouble(out, intercept);
-    LossyCodecSupport.writeDouble(out, slope);
-    return;
+    return new double[] {intercept, slope};
+  }
+
+  public static void writeTo(final BitOutputStream out, final double[] values) {
+    final double[] coefficients = fitLinear(values);
+    LossyCodecSupport.writeInt(out, values.length);
+    LossyCodecSupport.writeDouble(out, coefficients[0]);
+    LossyCodecSupport.writeDouble(out, coefficients[1]);
   }
 
   public static double[] readFrom(final BitInputStream in) {

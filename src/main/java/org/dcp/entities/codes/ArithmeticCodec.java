@@ -9,6 +9,8 @@
 package org.dcp.entities.codes;
 
 import org.dcp.entities.bit.BitStreamCodec;
+import org.dcp.entities.entropy.AdaptiveFrequencyModel;
+import org.dcp.entities.entropy.ArithmeticCodingEngine;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
 
@@ -32,14 +34,14 @@ public final class ArithmeticCodec implements BitStreamCodec<Integer> {
       throw new IllegalArgumentException("Arithmetic length hint must be non-negative.");
     }
     if (hint == 0) return;
-    final AdaptiveModel model = new AdaptiveModel();
+    final AdaptiveFrequencyModel model = new AdaptiveFrequencyModel();
     final ArithmeticCodingEngine.Encoder encoder =
         new ArithmeticCodingEngine.Encoder(bitOutputStream);
     for (int index = 0; index < hint; index++) {
       final int symbol = bitInputStream.readByte() & 0xFF;
       final long symbolLow = model.cumulative(symbol);
-      final long symbolHigh = symbolLow + model.frequencies[symbol];
-      encoder.encode(symbolLow, symbolHigh, model.total);
+      final long symbolHigh = symbolLow + model.frequency(symbol);
+      encoder.encode(symbolLow, symbolHigh, model.total());
       model.update(symbol);
     }
     encoder.finish();
@@ -55,15 +57,15 @@ public final class ArithmeticCodec implements BitStreamCodec<Integer> {
       throw new IllegalArgumentException("Arithmetic length hint must be non-negative.");
     }
     if (hint == 0) return;
-    final AdaptiveModel model = new AdaptiveModel();
+    final AdaptiveFrequencyModel model = new AdaptiveFrequencyModel();
     final ArithmeticCodingEngine.Decoder decoder =
         new ArithmeticCodingEngine.Decoder(bitInputStream);
     for (int index = 0; index < hint; index++) {
-      final long value = decoder.value(model.total);
+      final long value = decoder.value(model.total());
       final int symbol = model.symbolForValue(value);
       final long symbolLow = model.cumulative(symbol);
-      final long symbolHigh = symbolLow + model.frequencies[symbol];
-      decoder.update(symbolLow, symbolHigh, model.total);
+      final long symbolHigh = symbolLow + model.frequency(symbol);
+      decoder.update(symbolLow, symbolHigh, model.total());
       model.update(symbol);
       bitOutputStream.writeByte(symbol);
     }

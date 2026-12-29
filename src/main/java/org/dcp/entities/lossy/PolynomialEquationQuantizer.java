@@ -21,23 +21,28 @@ public final class PolynomialEquationQuantizer {
     if (degree < 0 || degree > 8) {
       throw new IllegalArgumentException(String.format("Degree must be 0-8: %d", degree));
     }
-    final int dimension = degree + 1;
-    final double[][] matrix = new double[dimension][dimension + 1];
-    for (int row = 0; row < dimension; row++) {
-      for (int column = 0; column < dimension; column++) {
-        double sum = 0.0;
-        for (int index = 0; index < values.length; index++) {
-          sum += Math.pow(index, row + column);
+    final double[] coefficients;
+    if (degree == 1) {
+      coefficients = RegressionTransformer.fitLinear(values);
+    } else {
+      final int dimension = degree + 1;
+      final double[][] matrix = new double[dimension][dimension + 1];
+      for (int row = 0; row < dimension; row++) {
+        for (int column = 0; column < dimension; column++) {
+          double sum = 0.0;
+          for (int index = 0; index < values.length; index++) {
+            sum += Math.pow(index, row + column);
+          }
+          matrix[row][column] = sum;
         }
-        matrix[row][column] = sum;
+        double rhs = 0.0;
+        for (int index = 0; index < values.length; index++) {
+          rhs += values[index] * Math.pow(index, row);
+        }
+        matrix[row][dimension] = rhs;
       }
-      double rhs = 0.0;
-      for (int index = 0; index < values.length; index++) {
-        rhs += values[index] * Math.pow(index, row);
-      }
-      matrix[row][dimension] = rhs;
+      coefficients = solve(matrix);
     }
-    final double[] coefficients = solve(matrix);
     LossyCodecSupport.writeInt(out, values.length);
     LossyCodecSupport.writeInt(out, degree);
     LossyCodecSupport.writeDoubles(out, coefficients);

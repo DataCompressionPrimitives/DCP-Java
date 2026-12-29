@@ -6,7 +6,7 @@
  *
  * <p>http://www.apache.org/licenses/LICENSE-2.0
  */
-package org.dcp.entities.codes;
+package org.dcp.entities.entropy;
 
 import org.dcp.entities.bit.Bit;
 import org.dcp.io.BitInputStream;

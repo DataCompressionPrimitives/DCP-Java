@@ -14,6 +14,7 @@ import static org.dcp.entities.Constants.SYMBOL_COUNT;
 
 import java.util.HashMap;
 import org.dcp.entities.bit.BitStreamCodec;
+import org.dcp.entities.entropy.ArithmeticCodingEngine;
 import org.dcp.entities.primitives.UnsignedInteger;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;

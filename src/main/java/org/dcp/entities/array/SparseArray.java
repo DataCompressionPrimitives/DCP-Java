@@ -90,19 +90,8 @@ public class SparseArray<T extends BitStreamSerializable<T>>
           String.format("Sparse array length out of range: %d", decodedLength));
     }
     final T decodedDefault = prototype.readFrom(bitInputStream);
-    final long count = new UnsignedInteger(32).readFrom(bitInputStream).value();
-    if (count < 0 || count > Integer.MAX_VALUE) {
-      throw new IllegalArgumentException(String.format("Sparse count out of range: %d", count));
-    }
-    final TreeMap<Integer, T> decodedEntries = new TreeMap<>();
-    for (int entryIter = 0; entryIter < count; entryIter++) {
-      final long indexLong = new UnsignedInteger(32).readFrom(bitInputStream).value();
-      if (indexLong < 0 || indexLong >= decodedLength) {
-        throw new IllegalArgumentException(
-            String.format("Sparse index out of range: %d", indexLong));
-      }
-      decodedEntries.put((int) indexLong, prototype.readFrom(bitInputStream));
-    }
+    final TreeMap<Integer, T> decodedEntries =
+        SparseArraySupport.readEntries(bitInputStream, prototype, decodedLength);
     return new SparseArray<>(prototype, (int) decodedLength, decodedDefault, decodedEntries);
   }
 
@@ -110,10 +99,6 @@ public class SparseArray<T extends BitStreamSerializable<T>>
   public void writeTo(final BitOutputStream bitOutputStream) {
     new UnsignedInteger(length, 32).writeTo(bitOutputStream);
     defaultValue.writeTo(bitOutputStream);
-    new UnsignedInteger(entries.size(), 32).writeTo(bitOutputStream);
-    for (final Map.Entry<Integer, T> entry : entries.entrySet()) {
-      new UnsignedInteger(entry.getKey(), 32).writeTo(bitOutputStream);
-      entry.getValue().writeTo(bitOutputStream);
-    }
+    SparseArraySupport.writeEntries(bitOutputStream, entries);
   }
 }

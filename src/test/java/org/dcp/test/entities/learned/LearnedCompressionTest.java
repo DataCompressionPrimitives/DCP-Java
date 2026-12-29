@@ -11,6 +11,7 @@ package org.dcp.test.entities.learned;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
+import org.dcp.entities.learned.LaplaceLatentEntropyModel;
 import org.dcp.entities.learned.LatentHyperprior;
 import org.dcp.entities.learned.LatentResidualCodec;
 import org.dcp.io.impl.ByteArrayBitInputStream;
@@ -42,5 +43,21 @@ public class LearnedCompressionTest {
       assertTrue(Math.abs(latents[index] - reconstructed[index]) <= stepSize / 2 + 1e-9);
     }
     assertTrue(encoded.length > 0);
+  }
+
+  @Test
+  public void testPluggableLatentModelRoundTrip() {
+    final double[] predictions = {0.0, 1.0, -2.0, 0.5};
+    final double[] latents = {0.12, 0.88, -2.33, 0.49};
+    final LaplaceLatentEntropyModel model = new LaplaceLatentEntropyModel(32, 1.5);
+    final ByteArrayBitOutputStream output = new ByteArrayBitOutputStream();
+    LatentResidualCodec.writeTo(output, latents, predictions, 0.1, model);
+    output.flushBits();
+    final double[] decoded =
+        LatentResidualCodec.readFrom(
+            new ByteArrayBitInputStream(output.toByteArray()), predictions, model);
+    for (int index = 0; index < latents.length; index++) {
+      assertTrue(Math.abs(latents[index] - decoded[index]) <= 0.05 + 1e-9);
+    }
   }
 }

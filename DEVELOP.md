@@ -30,6 +30,7 @@ org.dcp.entities
   array/ object/                         structured serializers
   bit/                                   Bit, BitBuffer, BitStreamCodec<H>
   codes/                                 byte-stream compression codecs
+  entropy/                               shared arithmetic engine and adaptive frequency models
   symbol/                                Symbol, SymbolMultiton, SymbolSequenceCodec,
                                          Trie<T>, StringTrie, Morse/Varicode/Smaz/VariableName codecs
   lossy/                                 quantization and sampler primitives

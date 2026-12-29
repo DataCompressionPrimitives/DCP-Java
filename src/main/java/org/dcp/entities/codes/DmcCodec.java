@@ -11,6 +11,7 @@ package org.dcp.entities.codes;
 import java.util.ArrayList;
 import java.util.List;
 import org.dcp.entities.bit.BitStreamCodec;
+import org.dcp.entities.entropy.ArithmeticCodingEngine;
 import org.dcp.entities.primitives.UnsignedInteger;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;

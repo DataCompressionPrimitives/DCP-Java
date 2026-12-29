@@ -9,6 +9,7 @@
 package org.dcp.entities.codes;
 
 import org.dcp.entities.bit.BitStreamCodec;
+import org.dcp.entities.entropy.ArithmeticCodingEngine;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
 import org.dcp.util.BitUtil;

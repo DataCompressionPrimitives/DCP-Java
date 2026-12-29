@@ -11,7 +11,6 @@ package org.dcp.entities.array;
 import java.util.Map;
 import java.util.TreeMap;
 import org.dcp.entities.bit.BitStreamSerializable;
-import org.dcp.entities.primitives.UnsignedInteger;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
 
@@ -57,27 +56,14 @@ public class IndexedArray<T extends BitStreamSerializable<T>>
 
   @Override
   public IndexedArray<T> readFrom(final BitInputStream bitInputStream) {
-    final long count = new UnsignedInteger(32).readFrom(bitInputStream).value();
-    if (count < 0 || count > Integer.MAX_VALUE) {
-      throw new IllegalArgumentException(String.format("Array count out of range: %d", count));
-    }
     final IndexedArray<T> decoded = new IndexedArray<>(prototype);
-    for (int entryIter = 0; entryIter < count; entryIter++) {
-      final long indexLong = new UnsignedInteger(32).readFrom(bitInputStream).value();
-      if (indexLong < 0 || indexLong > Integer.MAX_VALUE) {
-        throw new IllegalArgumentException(String.format("Index out of range: %d", indexLong));
-      }
-      decoded.put((int) indexLong, prototype.readFrom(bitInputStream));
-    }
+    decoded.entries.putAll(
+        SparseArraySupport.readEntries(bitInputStream, prototype, Integer.MAX_VALUE + 1L));
     return decoded;
   }
 
   @Override
   public void writeTo(final BitOutputStream bitOutputStream) {
-    new UnsignedInteger(entries.size(), 32).writeTo(bitOutputStream);
-    for (final Map.Entry<Integer, T> entry : entries.entrySet()) {
-      new UnsignedInteger(entry.getKey(), 32).writeTo(bitOutputStream);
-      entry.getValue().writeTo(bitOutputStream);
-    }
+    SparseArraySupport.writeEntries(bitOutputStream, entries);
   }
 }

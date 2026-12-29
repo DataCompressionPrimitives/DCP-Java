@@ -8,7 +8,7 @@
  */
 package org.dcp.entities.learned;
 
-import org.dcp.entities.codes.ArithmeticCodingEngine;
+import org.dcp.entities.entropy.ArithmeticCodingEngine;
 import org.dcp.entities.lossy.ScalarQuantizer;
 import org.dcp.entities.primitives.Decimal;
 import org.dcp.entities.primitives.UnsignedInteger;
@@ -71,12 +71,46 @@ public final class LatentResidualCodec {
         new LaplaceLatentEntropyModel(DEFAULT_ALPHABET_SIZE, hyperprior));
   }
 
+  public static void writeTo(
+      final BitOutputStream output,
+      final double[] latents,
+      final double[] predictions,
+      final double stepSize,
+      final LatentEntropyModel model) {
+    if (model == null) throw new IllegalArgumentException("Model must not be null.");
+    if (!(stepSize > 0.0) || Double.isInfinite(stepSize)) {
+      throw new IllegalArgumentException("Step size must be positive and finite.");
+    }
+    new Decimal(stepSize).writeTo(output);
+    writeResiduals(output, quantizeResiduals(latents, predictions, stepSize), model);
+  }
+
   public static double[] readFrom(final BitInputStream input, final double[] predictions) {
     if (predictions == null) throw new IllegalArgumentException("Predictions must not be null.");
     final double stepSize = new Decimal().readFrom(input).doubleValue();
     final LatentHyperprior hyperprior = new LatentHyperprior(1.0).readFrom(input);
-    final int[] residuals =
-        readResiduals(input, new LaplaceLatentEntropyModel(DEFAULT_ALPHABET_SIZE, hyperprior));
+    return readPredicted(
+        input,
+        predictions,
+        stepSize,
+        new LaplaceLatentEntropyModel(DEFAULT_ALPHABET_SIZE, hyperprior));
+  }
+
+  public static double[] readFrom(
+      final BitInputStream input, final double[] predictions, final LatentEntropyModel model) {
+    if (predictions == null || model == null) {
+      throw new IllegalArgumentException("Predictions and model must not be null.");
+    }
+    final double stepSize = new Decimal().readFrom(input).doubleValue();
+    return readPredicted(input, predictions, stepSize, model);
+  }
+
+  private static double[] readPredicted(
+      final BitInputStream input,
+      final double[] predictions,
+      final double stepSize,
+      final LatentEntropyModel model) {
+    final int[] residuals = readResiduals(input, model);
     if (residuals.length != predictions.length) {
       throw new IllegalArgumentException("Latent residual count does not match predictions.");
     }
