@@ -8,6 +8,7 @@
  */
 package org.dcp.entities.lossy;
 
+import org.dcp.entities.bit.BitStreamCodecSupport;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
 
@@ -23,9 +24,9 @@ public final class VectorQuantizer {
       final int iterations) {
     if (vectors == null) throw new IllegalArgumentException("Vectors must not be null.");
     if (vectors.length == 0) {
-      LossyCodecSupport.writeInt(out, 0);
-      LossyCodecSupport.writeInt(out, 0);
-      LossyCodecSupport.writeInt(out, 1);
+      BitStreamCodecSupport.writeInt(out, 0);
+      BitStreamCodecSupport.writeInt(out, 0);
+      BitStreamCodecSupport.writeInt(out, 1);
       return;
     }
     final int dimension = vectors[0].length;
@@ -65,17 +66,17 @@ public final class VectorQuantizer {
     }
     final int bitsPerIndex =
         actualSize <= 1 ? 1 : 32 - Integer.numberOfLeadingZeros(actualSize - 1);
-    LossyCodecSupport.writeInt(out, vectors.length);
-    LossyCodecSupport.writeInt(out, dimension);
-    LossyCodecSupport.writeInt(out, actualSize);
-    LossyCodecSupport.writeInt(out, bitsPerIndex);
+    BitStreamCodecSupport.writeInt(out, vectors.length);
+    BitStreamCodecSupport.writeInt(out, dimension);
+    BitStreamCodecSupport.writeInt(out, actualSize);
+    BitStreamCodecSupport.writeInt(out, bitsPerIndex);
     for (final double[] centroid : centroids) {
       for (final double value : centroid) {
-        LossyCodecSupport.writeDouble(out, value);
+        BitStreamCodecSupport.writeDouble(out, value);
       }
     }
     for (int index = 0; index < vectors.length; index++) {
-      LossyCodecSupport.writeUnsigned(out, assignments[index], bitsPerIndex);
+      BitStreamCodecSupport.writeUnsigned(out, assignments[index], bitsPerIndex);
     }
     return;
   }
@@ -103,28 +104,28 @@ public final class VectorQuantizer {
   }
 
   public static double[][] readFrom(final BitInputStream in) {
-    final int vectorCount = LossyCodecSupport.readInt(in);
-    final int dimension = LossyCodecSupport.readInt(in);
-    final int codebookSize = LossyCodecSupport.readInt(in);
+    final int vectorCount = BitStreamCodecSupport.readInt(in);
+    final int dimension = BitStreamCodecSupport.readInt(in);
+    final int codebookSize = BitStreamCodecSupport.readInt(in);
     if (vectorCount == 0 && dimension == 0) {
       return new double[0][];
     }
     if (vectorCount < 0 || dimension < 1 || codebookSize < 1 || codebookSize > 256) {
       throw new IllegalArgumentException("Invalid vector quantizer header.");
     }
-    final int bitsPerIndex = LossyCodecSupport.readInt(in);
+    final int bitsPerIndex = BitStreamCodecSupport.readInt(in);
     if (bitsPerIndex < 1 || bitsPerIndex > 8) {
       throw new IllegalArgumentException("Invalid vector index width.");
     }
     final double[][] centroids = new double[codebookSize][dimension];
     for (int cluster = 0; cluster < codebookSize; cluster++) {
       for (int dim = 0; dim < dimension; dim++) {
-        centroids[cluster][dim] = LossyCodecSupport.readDouble(in);
+        centroids[cluster][dim] = BitStreamCodecSupport.readDouble(in);
       }
     }
     final double[][] result = new double[vectorCount][dimension];
     for (int index = 0; index < vectorCount; index++) {
-      final int cluster = (int) LossyCodecSupport.readUnsigned(in, bitsPerIndex);
+      final int cluster = (int) BitStreamCodecSupport.readUnsigned(in, bitsPerIndex);
       if (cluster < 0 || cluster >= codebookSize) {
         throw new IllegalArgumentException(String.format("Vector index out of range: %d", cluster));
       }

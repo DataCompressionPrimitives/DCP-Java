@@ -8,6 +8,7 @@
  */
 package org.dcp.entities.lossy;
 
+import org.dcp.entities.bit.BitStreamCodecSupport;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
 
@@ -26,16 +27,16 @@ public final class FractalTransformer {
     for (int index = 0; index < coarseLength; index++) {
       coarse[index] = values[index * stride];
     }
-    LossyCodecSupport.writeInt(out, values.length);
-    LossyCodecSupport.writeInt(out, stride);
-    LossyCodecSupport.writeDoubles(out, coarse);
+    BitStreamCodecSupport.writeInt(out, values.length);
+    BitStreamCodecSupport.writeInt(out, stride);
+    BitStreamCodecSupport.writeDoubles(out, coarse);
     return;
   }
 
   public static double[] readFrom(final BitInputStream in) {
-    final int length = LossyCodecSupport.readInt(in);
-    final int stride = LossyCodecSupport.readInt(in);
-    final double[] coarse = LossyCodecSupport.readDoubles(in);
+    final int length = BitStreamCodecSupport.readInt(in);
+    final int stride = BitStreamCodecSupport.readInt(in);
+    final double[] coarse = BitStreamCodecSupport.readDoubles(in);
     if (length < 0 || stride < 1) {
       throw new IllegalArgumentException("Invalid fractal transform header.");
     }

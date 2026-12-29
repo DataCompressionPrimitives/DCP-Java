@@ -8,6 +8,7 @@
  */
 package org.dcp.entities.lossy;
 
+import org.dcp.entities.bit.BitStreamCodecSupport;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
 
@@ -29,26 +30,26 @@ public final class BandingTransformer {
         origin = Math.min(origin, value);
       }
     }
-    LossyCodecSupport.writeInt(out, values.length);
-    LossyCodecSupport.writeDouble(out, origin);
-    LossyCodecSupport.writeDouble(out, bandWidth);
+    BitStreamCodecSupport.writeInt(out, values.length);
+    BitStreamCodecSupport.writeDouble(out, origin);
+    BitStreamCodecSupport.writeDouble(out, bandWidth);
     for (final double value : values) {
       final long band = Math.round((value - origin) / bandWidth);
-      LossyCodecSupport.writeInt(out, (int) band);
+      BitStreamCodecSupport.writeInt(out, (int) band);
     }
     return;
   }
 
   public static double[] readFrom(final BitInputStream in) {
-    final int count = LossyCodecSupport.readInt(in);
-    final double origin = LossyCodecSupport.readDouble(in);
-    final double bandWidth = LossyCodecSupport.readDouble(in);
+    final int count = BitStreamCodecSupport.readInt(in);
+    final double origin = BitStreamCodecSupport.readDouble(in);
+    final double bandWidth = BitStreamCodecSupport.readDouble(in);
     if (count < 0 || !(bandWidth > 0.0)) {
       throw new IllegalArgumentException("Invalid banding header.");
     }
     final double[] result = new double[count];
     for (int index = 0; index < count; index++) {
-      final int band = LossyCodecSupport.readInt(in);
+      final int band = BitStreamCodecSupport.readInt(in);
       result[index] = origin + (band + 0.5) * bandWidth;
     }
     return result;

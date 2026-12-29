@@ -8,6 +8,7 @@
  */
 package org.dcp.entities.lossy;
 
+import org.dcp.entities.bit.BitStreamCodecSupport;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
 
@@ -37,15 +38,15 @@ public final class RegressionTransformer {
 
   public static void writeTo(final BitOutputStream out, final double[] values) {
     final double[] coefficients = fitLinear(values);
-    LossyCodecSupport.writeInt(out, values.length);
-    LossyCodecSupport.writeDouble(out, coefficients[0]);
-    LossyCodecSupport.writeDouble(out, coefficients[1]);
+    BitStreamCodecSupport.writeInt(out, values.length);
+    BitStreamCodecSupport.writeDouble(out, coefficients[0]);
+    BitStreamCodecSupport.writeDouble(out, coefficients[1]);
   }
 
   public static double[] readFrom(final BitInputStream in) {
-    final int count = LossyCodecSupport.readInt(in);
-    final double intercept = LossyCodecSupport.readDouble(in);
-    final double slope = LossyCodecSupport.readDouble(in);
+    final int count = BitStreamCodecSupport.readInt(in);
+    final double intercept = BitStreamCodecSupport.readDouble(in);
+    final double slope = BitStreamCodecSupport.readDouble(in);
     if (count < 0) throw new IllegalArgumentException("Invalid regression count.");
     final double[] result = new double[count];
     for (int index = 0; index < count; index++) {

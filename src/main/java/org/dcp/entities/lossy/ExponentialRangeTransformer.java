@@ -8,6 +8,7 @@
  */
 package org.dcp.entities.lossy;
 
+import org.dcp.entities.bit.BitStreamCodecSupport;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
 
@@ -38,30 +39,30 @@ public final class ExponentialRangeTransformer {
     }
     final long levels = (1L << bits) - 1;
     final double range = maximumLog - minimumLog;
-    LossyCodecSupport.writeInt(out, values.length);
-    LossyCodecSupport.writeInt(out, bits);
-    LossyCodecSupport.writeDouble(out, minimumLog);
-    LossyCodecSupport.writeDouble(out, maximumLog);
+    BitStreamCodecSupport.writeInt(out, values.length);
+    BitStreamCodecSupport.writeInt(out, bits);
+    BitStreamCodecSupport.writeDouble(out, minimumLog);
+    BitStreamCodecSupport.writeDouble(out, maximumLog);
     for (final double value : values) {
       final long quantized =
           range == 0.0 ? 0 : Math.round(((Math.log(value) - minimumLog) / range) * levels);
-      LossyCodecSupport.writeUnsigned(out, quantized, bits);
+      BitStreamCodecSupport.writeUnsigned(out, quantized, bits);
     }
     return;
   }
 
   public static double[] readFrom(final BitInputStream in) {
-    final int count = LossyCodecSupport.readInt(in);
-    final int bits = LossyCodecSupport.readInt(in);
+    final int count = BitStreamCodecSupport.readInt(in);
+    final int bits = BitStreamCodecSupport.readInt(in);
     if (count < 0 || bits < 1 || bits > 32) {
       throw new IllegalArgumentException("Invalid exponential range header.");
     }
-    final double minimumLog = LossyCodecSupport.readDouble(in);
-    final double maximumLog = LossyCodecSupport.readDouble(in);
+    final double minimumLog = BitStreamCodecSupport.readDouble(in);
+    final double maximumLog = BitStreamCodecSupport.readDouble(in);
     final double levels = (1L << bits) - 1;
     final double[] result = new double[count];
     for (int index = 0; index < count; index++) {
-      final long quantized = LossyCodecSupport.readUnsigned(in, bits);
+      final long quantized = BitStreamCodecSupport.readUnsigned(in, bits);
       final double logarithm =
           levels == 0
               ? minimumLog

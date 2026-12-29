@@ -8,6 +8,7 @@
  */
 package org.dcp.entities.lossy;
 
+import org.dcp.entities.bit.BitStreamCodecSupport;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
 
@@ -56,39 +57,39 @@ public final class EigenvalueSampler {
   public static void writeTo(
       final BitOutputStream out, final double[][] data, final int components) {
     final Projection projection = computeProjection(data, components);
-    LossyCodecSupport.writeInt(out, projection.rows);
-    LossyCodecSupport.writeInt(out, projection.dimension);
-    LossyCodecSupport.writeInt(out, projection.components);
+    BitStreamCodecSupport.writeInt(out, projection.rows);
+    BitStreamCodecSupport.writeInt(out, projection.dimension);
+    BitStreamCodecSupport.writeInt(out, projection.components);
     if (projection.rows == 0 && projection.dimension == 0) return;
-    LossyCodecSupport.writeDoubles(out, projection.mean);
-    for (final double[] vector : projection.basis) LossyCodecSupport.writeDoubles(out, vector);
+    BitStreamCodecSupport.writeDoubles(out, projection.mean);
+    for (final double[] vector : projection.basis) BitStreamCodecSupport.writeDoubles(out, vector);
     for (final double[] values : projection.projections) {
-      LossyCodecSupport.writeDoubles(out, values);
+      BitStreamCodecSupport.writeDoubles(out, values);
     }
   }
 
   public static double[][] readFrom(final BitInputStream in) {
-    final int rows = LossyCodecSupport.readInt(in);
-    final int dimension = LossyCodecSupport.readInt(in);
-    final int components = LossyCodecSupport.readInt(in);
+    final int rows = BitStreamCodecSupport.readInt(in);
+    final int dimension = BitStreamCodecSupport.readInt(in);
+    final int components = BitStreamCodecSupport.readInt(in);
     if (rows == 0 && dimension == 0) {
       return new double[0][];
     }
     if (rows < 0 || dimension < 1 || components < 0 || components > dimension) {
       throw new IllegalArgumentException("Invalid eigenvalue sampler header.");
     }
-    final double[] mean = LossyCodecSupport.readDoubles(in);
+    final double[] mean = BitStreamCodecSupport.readDoubles(in);
     if (mean.length != dimension) throw new IllegalArgumentException("Invalid mean dimension.");
     final double[][] basis = new double[components][dimension];
     for (int component = 0; component < components; component++) {
-      basis[component] = LossyCodecSupport.readDoubles(in);
+      basis[component] = BitStreamCodecSupport.readDoubles(in);
       if (basis[component].length != dimension) {
         throw new IllegalArgumentException("Invalid basis vector dimension.");
       }
     }
     final double[][] projections = new double[rows][];
     for (int row = 0; row < rows; row++) {
-      projections[row] = LossyCodecSupport.readDoubles(in);
+      projections[row] = BitStreamCodecSupport.readDoubles(in);
       if (projections[row].length != components) {
         throw new IllegalArgumentException("Invalid projection dimension.");
       }

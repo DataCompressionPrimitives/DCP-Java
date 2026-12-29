@@ -8,6 +8,7 @@
  */
 package org.dcp.entities.lossy;
 
+import org.dcp.entities.bit.BitStreamCodecSupport;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
 
@@ -73,22 +74,22 @@ public final class ScalarQuantizer {
   public static void writeTo(
       final BitOutputStream out, final double[] values, final double stepSize) {
     final int[] quantized = quantize(values, stepSize);
-    LossyCodecSupport.writeInt(out, quantized.length);
-    LossyCodecSupport.writeDouble(out, stepSize);
+    BitStreamCodecSupport.writeInt(out, quantized.length);
+    BitStreamCodecSupport.writeDouble(out, stepSize);
     for (final int value : quantized) {
-      LossyCodecSupport.writeInt(out, value);
+      BitStreamCodecSupport.writeInt(out, value);
     }
   }
 
   public static double[] readFrom(final BitInputStream in) {
-    final int count = LossyCodecSupport.readInt(in);
-    final double stepSize = LossyCodecSupport.readDouble(in);
+    final int count = BitStreamCodecSupport.readInt(in);
+    final double stepSize = BitStreamCodecSupport.readDouble(in);
     if (count < 0 || !(stepSize > 0.0)) {
       throw new IllegalArgumentException("Invalid scalar quantizer header.");
     }
     final double[] result = new double[count];
     for (int index = 0; index < count; index++) {
-      result[index] = LossyCodecSupport.readInt(in) * stepSize;
+      result[index] = BitStreamCodecSupport.readInt(in) * stepSize;
     }
     return result;
   }

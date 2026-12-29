@@ -9,6 +9,7 @@
 package org.dcp.entities.lossy;
 
 import java.util.Arrays;
+import org.dcp.entities.bit.BitStreamCodecSupport;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
 
@@ -39,43 +40,43 @@ public final class DimensionalSampler {
   public static void writeTo(
       final BitOutputStream out, final double[][] points, final int[] dimensions) {
     final double[][] sampled = sample(points, dimensions);
-    LossyCodecSupport.writeInt(out, sampled.length);
-    LossyCodecSupport.writeInt(out, dimensions.length);
+    BitStreamCodecSupport.writeInt(out, sampled.length);
+    BitStreamCodecSupport.writeInt(out, dimensions.length);
     for (final int dimension : dimensions) {
-      LossyCodecSupport.writeInt(out, dimension);
+      BitStreamCodecSupport.writeInt(out, dimension);
     }
     for (final double[] row : sampled) {
       for (final double value : row) {
-        LossyCodecSupport.writeDouble(out, value);
+        BitStreamCodecSupport.writeDouble(out, value);
       }
     }
     return;
   }
 
   public static double[][] readFrom(final BitInputStream in) {
-    final int rows = LossyCodecSupport.readInt(in);
-    final int columns = LossyCodecSupport.readInt(in);
+    final int rows = BitStreamCodecSupport.readInt(in);
+    final int columns = BitStreamCodecSupport.readInt(in);
     if (rows < 0 || columns < 0) {
       throw new IllegalArgumentException("Invalid sampled matrix dimensions.");
     }
     for (int index = 0; index < columns; index++) {
-      LossyCodecSupport.readInt(in);
+      BitStreamCodecSupport.readInt(in);
     }
     final double[][] result = new double[rows][columns];
     for (int row = 0; row < rows; row++) {
       for (int column = 0; column < columns; column++) {
-        result[row][column] = LossyCodecSupport.readDouble(in);
+        result[row][column] = BitStreamCodecSupport.readDouble(in);
       }
     }
     return result;
   }
 
   public static int[] readDimensions(final BitInputStream in) {
-    LossyCodecSupport.readInt(in);
-    final int columns = LossyCodecSupport.readInt(in);
+    BitStreamCodecSupport.readInt(in);
+    final int columns = BitStreamCodecSupport.readInt(in);
     final int[] dimensions = new int[columns];
     for (int index = 0; index < columns; index++) {
-      dimensions[index] = LossyCodecSupport.readInt(in);
+      dimensions[index] = BitStreamCodecSupport.readInt(in);
     }
     return dimensions;
   }

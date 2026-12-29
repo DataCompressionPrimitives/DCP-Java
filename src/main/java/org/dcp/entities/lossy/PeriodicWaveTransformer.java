@@ -8,6 +8,7 @@
  */
 package org.dcp.entities.lossy;
 
+import org.dcp.entities.bit.BitStreamCodecSupport;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
 
@@ -32,16 +33,16 @@ public final class PeriodicWaveTransformer {
     for (int residue = 0; residue < period; residue++) {
       pattern[residue] = counts[residue] == 0 ? 0.0 : sums[residue] / counts[residue];
     }
-    LossyCodecSupport.writeInt(out, values.length);
-    LossyCodecSupport.writeInt(out, period);
-    LossyCodecSupport.writeDoubles(out, pattern);
+    BitStreamCodecSupport.writeInt(out, values.length);
+    BitStreamCodecSupport.writeInt(out, period);
+    BitStreamCodecSupport.writeDoubles(out, pattern);
     return;
   }
 
   public static double[] readFrom(final BitInputStream in) {
-    final int length = LossyCodecSupport.readInt(in);
-    final int period = LossyCodecSupport.readInt(in);
-    final double[] pattern = LossyCodecSupport.readDoubles(in);
+    final int length = BitStreamCodecSupport.readInt(in);
+    final int period = BitStreamCodecSupport.readInt(in);
+    final double[] pattern = BitStreamCodecSupport.readDoubles(in);
     if (length < 0 || period < 1 || pattern.length != period) {
       throw new IllegalArgumentException("Invalid periodic wave header.");
     }

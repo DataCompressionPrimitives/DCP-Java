@@ -13,9 +13,9 @@ import java.util.List;
 import java.util.PriorityQueue;
 import org.dcp.entities.bit.Bit;
 import org.dcp.entities.bit.BitStreamCodec;
+import org.dcp.entities.bit.BitStreamCodecSupport;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
-import org.dcp.util.BitUtil;
 
 /**
  * Tunstall (variable-to-fixed) codec for byte arrays.
@@ -123,10 +123,10 @@ public final class TunstallCodec implements BitStreamCodec<Integer> {
     final List<Node> leaves = new ArrayList<>();
     assignCodes(root, leaves);
 
-    BitUtil.writeUnsignedLong(bitOutputStream, codeBits, 8);
-    BitUtil.writeUnsignedLong(bitOutputStream, alphabetSize, 16);
+    BitStreamCodecSupport.writeUnsigned(bitOutputStream, codeBits, 8);
+    BitStreamCodecSupport.writeUnsigned(bitOutputStream, alphabetSize, 16);
     for (int index = 0; index < alphabetSize; index++) {
-      BitUtil.writeUnsignedLong(bitOutputStream, alphabet[index], 8);
+      BitStreamCodecSupport.writeUnsigned(bitOutputStream, alphabet[index], 8);
     }
     writeTree(bitOutputStream, root, 0);
 
@@ -139,7 +139,7 @@ public final class TunstallCodec implements BitStreamCodec<Integer> {
             String.format("Symbol cannot be encoded by Tunstall tree. Symbol: %d", symbol));
       }
       if (currentNode.isLeaf()) {
-        BitUtil.writeUnsignedLong(bitOutputStream, currentNode.codeIndex, codeBits);
+        BitStreamCodecSupport.writeUnsigned(bitOutputStream, currentNode.codeIndex, codeBits);
         currentNode = root;
       }
     }
@@ -151,7 +151,7 @@ public final class TunstallCodec implements BitStreamCodec<Integer> {
         }
         currentNode = paddedChild;
       }
-      BitUtil.writeUnsignedLong(bitOutputStream, currentNode.codeIndex, codeBits);
+      BitStreamCodecSupport.writeUnsigned(bitOutputStream, currentNode.codeIndex, codeBits);
     }
   }
 
@@ -164,19 +164,19 @@ public final class TunstallCodec implements BitStreamCodec<Integer> {
       throw new IllegalArgumentException("Tunstall length hint must be non-negative.");
     }
     if (hint == 0) return;
-    final int streamCodeBits = (int) BitUtil.readUnsignedLong(bitInputStream, 8);
+    final int streamCodeBits = (int) BitStreamCodecSupport.readUnsigned(bitInputStream, 8);
     if (streamCodeBits < 1 || streamCodeBits > 16) {
       throw new IllegalArgumentException(
           String.format("Code width out of range. Width: %d", streamCodeBits));
     }
-    final int alphabetSize = (int) BitUtil.readUnsignedLong(bitInputStream, 16);
+    final int alphabetSize = (int) BitStreamCodecSupport.readUnsigned(bitInputStream, 16);
     if (alphabetSize < 1 || alphabetSize > 256) {
       throw new IllegalArgumentException(
           String.format("Alphabet size out of range. Size: %d", alphabetSize));
     }
     final int[] alphabet = new int[alphabetSize];
     for (int index = 0; index < alphabetSize; index++) {
-      alphabet[index] = (int) BitUtil.readUnsignedLong(bitInputStream, 8);
+      alphabet[index] = (int) BitStreamCodecSupport.readUnsigned(bitInputStream, 8);
     }
     final Node root = readTree(bitInputStream, alphabetSize, 0);
     final List<byte[]> leafPhrases = new ArrayList<>();
@@ -188,7 +188,7 @@ public final class TunstallCodec implements BitStreamCodec<Integer> {
 
     long decodedCount = 0;
     while (decodedCount < hint) {
-      final long codeIndex = BitUtil.readUnsignedLong(bitInputStream, streamCodeBits);
+      final long codeIndex = BitStreamCodecSupport.readUnsigned(bitInputStream, streamCodeBits);
       if (codeIndex < 0 || codeIndex >= leafPhrases.size()) {
         throw new IllegalArgumentException(
             String.format("Tunstall code index out of range. Index: %d", codeIndex));
@@ -263,7 +263,7 @@ public final class TunstallCodec implements BitStreamCodec<Integer> {
     }
     if (node.isLeaf()) {
       bitOutputStream.writeBit(Bit.FALSE);
-      BitUtil.writeUnsignedLong(bitOutputStream, node.symbol, 8);
+      BitStreamCodecSupport.writeUnsigned(bitOutputStream, node.symbol, 8);
       return;
     }
     bitOutputStream.writeBit(Bit.TRUE);
@@ -279,7 +279,7 @@ public final class TunstallCodec implements BitStreamCodec<Integer> {
     }
     final boolean isInternal = bitInputStream.readBit().value();
     if (!isInternal) {
-      final int symbol = (int) BitUtil.readUnsignedLong(bitInputStream, 8);
+      final int symbol = (int) BitStreamCodecSupport.readUnsigned(bitInputStream, 8);
       return new Node(symbol, null, 0.0, 0);
     }
     final Node[] children = new Node[alphabetSize];

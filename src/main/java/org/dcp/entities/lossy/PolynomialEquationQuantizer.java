@@ -8,6 +8,7 @@
  */
 package org.dcp.entities.lossy;
 
+import org.dcp.entities.bit.BitStreamCodecSupport;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
 
@@ -43,9 +44,9 @@ public final class PolynomialEquationQuantizer {
       }
       coefficients = solve(matrix);
     }
-    LossyCodecSupport.writeInt(out, values.length);
-    LossyCodecSupport.writeInt(out, degree);
-    LossyCodecSupport.writeDoubles(out, coefficients);
+    BitStreamCodecSupport.writeInt(out, values.length);
+    BitStreamCodecSupport.writeInt(out, degree);
+    BitStreamCodecSupport.writeDoubles(out, coefficients);
     return;
   }
 
@@ -89,9 +90,9 @@ public final class PolynomialEquationQuantizer {
   }
 
   public static double[] readFrom(final BitInputStream in) {
-    final int count = LossyCodecSupport.readInt(in);
-    final int degree = LossyCodecSupport.readInt(in);
-    final double[] coefficients = LossyCodecSupport.readDoubles(in);
+    final int count = BitStreamCodecSupport.readInt(in);
+    final int degree = BitStreamCodecSupport.readInt(in);
+    final double[] coefficients = BitStreamCodecSupport.readDoubles(in);
     if (count < 0 || degree < 0 || degree > 8 || coefficients.length != degree + 1) {
       throw new IllegalArgumentException("Invalid polynomial header.");
     }

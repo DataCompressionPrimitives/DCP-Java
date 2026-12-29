@@ -43,6 +43,7 @@ examples/src/main                      runnable use-case examples
 examples/src/test                      example tests and public fixtures
 src/main                              library implementation
 src/test                              library tests
+util/                                 BitUtil (raw bit fields), ZigZagUtil, entropy helpers
 ```
 
 ### Bit streams and metrics

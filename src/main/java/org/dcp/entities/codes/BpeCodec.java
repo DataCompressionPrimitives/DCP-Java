@@ -17,9 +17,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.dcp.entities.bit.BitStreamCodec;
+import org.dcp.entities.bit.BitStreamCodecSupport;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
-import org.dcp.util.BitUtil;
 
 /**
  * Byte-level Byte Pair Encoding (BPE) codec for byte arrays.
@@ -41,7 +41,7 @@ public final class BpeCodec implements BitStreamCodec<Integer> {
       throw new IllegalArgumentException("BPE length hint must be non-negative.");
     }
     if (hint == 0) {
-      BitUtil.writeUnsignedLong(bitOutputStream, 0, 32);
+      BitStreamCodecSupport.writeUnsigned(bitOutputStream, 0, 32);
       return;
     }
     final byte[] input = new byte[hint];
@@ -84,19 +84,19 @@ public final class BpeCodec implements BitStreamCodec<Integer> {
       }
       sequence = java.util.Arrays.copyOf(nextSequence, nextLength);
     }
-    BitUtil.writeUnsignedLong(bitOutputStream, sequence.length, 32);
+    BitStreamCodecSupport.writeUnsigned(bitOutputStream, sequence.length, 32);
     final int tokenBits =
         (BASE_TOKEN_COUNT + merges.size() > SMALL_TOKEN_CAPACITY)
             ? LARGE_TOKEN_BITS
             : SMALL_TOKEN_BITS;
-    BitUtil.writeUnsignedLong(bitOutputStream, tokenBits, BITS_IN_A_BYTE);
-    BitUtil.writeUnsignedLong(bitOutputStream, merges.size(), BITS_IN_A_SHORT);
+    BitStreamCodecSupport.writeUnsigned(bitOutputStream, tokenBits, BITS_IN_A_BYTE);
+    BitStreamCodecSupport.writeUnsigned(bitOutputStream, merges.size(), BITS_IN_A_SHORT);
     for (final int[] merge : merges) {
-      BitUtil.writeUnsignedLong(bitOutputStream, merge[0], BITS_IN_A_SHORT);
-      BitUtil.writeUnsignedLong(bitOutputStream, merge[1], BITS_IN_A_SHORT);
+      BitStreamCodecSupport.writeUnsigned(bitOutputStream, merge[0], BITS_IN_A_SHORT);
+      BitStreamCodecSupport.writeUnsigned(bitOutputStream, merge[1], BITS_IN_A_SHORT);
     }
     for (final int token : sequence) {
-      BitUtil.writeUnsignedLong(bitOutputStream, token, tokenBits);
+      BitStreamCodecSupport.writeUnsigned(bitOutputStream, token, tokenBits);
     }
   }
 
@@ -105,21 +105,24 @@ public final class BpeCodec implements BitStreamCodec<Integer> {
       final BitInputStream bitInputStream,
       final BitOutputStream bitOutputStream,
       final Integer hint) {
-    final long tokenCount = BitUtil.readUnsignedLong(bitInputStream, 32);
+    final long tokenCount = BitStreamCodecSupport.readUnsigned(bitInputStream, 32);
     if (tokenCount < 0 || tokenCount > Integer.MAX_VALUE) {
       throw new IllegalArgumentException(
           String.format("Encoded token count out of range. Count: %d", tokenCount));
     }
     if (tokenCount == 0) return;
-    final int tokenBits = (int) BitUtil.readUnsignedLong(bitInputStream, BITS_IN_A_BYTE);
+    final int tokenBits = (int) BitStreamCodecSupport.readUnsigned(bitInputStream, BITS_IN_A_BYTE);
     if (tokenBits != SMALL_TOKEN_BITS && tokenBits != LARGE_TOKEN_BITS) {
       throw new IllegalArgumentException(String.format("Unsupported token width: %d", tokenBits));
     }
-    final int mergeCount = (int) BitUtil.readUnsignedLong(bitInputStream, BITS_IN_A_SHORT);
+    final int mergeCount =
+        (int) BitStreamCodecSupport.readUnsigned(bitInputStream, BITS_IN_A_SHORT);
     final int[][] merges = new int[mergeCount][2];
     for (int mergeIter = 0; mergeIter < mergeCount; mergeIter++) {
-      merges[mergeIter][0] = (int) BitUtil.readUnsignedLong(bitInputStream, BITS_IN_A_SHORT);
-      merges[mergeIter][1] = (int) BitUtil.readUnsignedLong(bitInputStream, BITS_IN_A_SHORT);
+      merges[mergeIter][0] =
+          (int) BitStreamCodecSupport.readUnsigned(bitInputStream, BITS_IN_A_SHORT);
+      merges[mergeIter][1] =
+          (int) BitStreamCodecSupport.readUnsigned(bitInputStream, BITS_IN_A_SHORT);
     }
     final int totalTokens = BASE_TOKEN_COUNT + mergeCount;
     final byte[][] expansions = new byte[totalTokens][];
@@ -145,7 +148,7 @@ public final class BpeCodec implements BitStreamCodec<Integer> {
     }
     long expandedSizeLong = 0;
     for (int tokenIter = 0; tokenIter < tokenCount; tokenIter++) {
-      final long token = BitUtil.readUnsignedLong(bitInputStream, tokenBits);
+      final long token = BitStreamCodecSupport.readUnsigned(bitInputStream, tokenBits);
       if (token < 0 || token >= totalTokens) {
         throw new IllegalArgumentException(String.format("Token out of range. Token: %d", token));
       }

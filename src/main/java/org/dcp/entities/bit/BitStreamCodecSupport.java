@@ -9,6 +9,7 @@
 package org.dcp.entities.bit;
 
 import org.dcp.entities.primitives.BigUnsignedInteger;
+import org.dcp.entities.primitives.Decimal;
 import org.dcp.entities.primitives.Integer;
 import org.dcp.entities.primitives.UnsignedInteger;
 import org.dcp.io.BitInputStream;
@@ -57,6 +58,42 @@ public final class BitStreamCodecSupport {
     final byte[] bytes = new byte[count];
     bitInputStream.readBytes(bytes, 0, count);
     return bytes;
+  }
+
+  public static void writeInt(final BitOutputStream bitOutputStream, final int value) {
+    writeSigned(bitOutputStream, value, 32);
+  }
+
+  public static int readInt(final BitInputStream bitInputStream) {
+    return (int) readSigned(bitInputStream, 32);
+  }
+
+  public static void writeDouble(final BitOutputStream bitOutputStream, final double value) {
+    new Decimal(value).writeTo(bitOutputStream);
+  }
+
+  public static double readDouble(final BitInputStream bitInputStream) {
+    return new Decimal().readFrom(bitInputStream).doubleValue();
+  }
+
+  public static void writeDoubles(final BitOutputStream bitOutputStream, final double[] values) {
+    if (values == null) throw new IllegalArgumentException("Values must not be null.");
+    writeInt(bitOutputStream, values.length);
+    for (final double value : values) {
+      writeDouble(bitOutputStream, value);
+    }
+  }
+
+  public static double[] readDoubles(final BitInputStream bitInputStream) {
+    final int count = readInt(bitInputStream);
+    if (count < 0) {
+      throw new IllegalArgumentException(String.format("Negative value count: %d", count));
+    }
+    final double[] values = new double[count];
+    for (int index = 0; index < count; index++) {
+      values[index] = readDouble(bitInputStream);
+    }
+    return values;
   }
 
   public static void writeBytes(final BitOutputStream bitOutputStream, final byte[] bytes) {

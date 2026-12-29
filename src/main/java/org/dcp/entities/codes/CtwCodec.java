@@ -9,10 +9,10 @@
 package org.dcp.entities.codes;
 
 import org.dcp.entities.bit.BitStreamCodec;
+import org.dcp.entities.bit.BitStreamCodecSupport;
 import org.dcp.entities.entropy.ArithmeticCodingEngine;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
-import org.dcp.util.BitUtil;
 
 /**
  * Context Tree Weighting (CTW) style codec for byte arrays.
@@ -45,7 +45,7 @@ public final class CtwCodec implements BitStreamCodec<Integer> {
       throw new IllegalArgumentException("CTW length hint must be non-negative.");
     }
     if (hint == 0) return;
-    BitUtil.writeUnsignedLong(bitOutputStream, depth, 8);
+    BitStreamCodecSupport.writeUnsigned(bitOutputStream, depth, 8);
     final Model model = new Model(depth);
     final ArithmeticCodingEngine.Encoder encoder =
         new ArithmeticCodingEngine.Encoder(bitOutputStream);
@@ -70,7 +70,7 @@ public final class CtwCodec implements BitStreamCodec<Integer> {
       }
     }
     encoder.finish();
-    BitUtil.writeUnsignedLong(bitOutputStream, 0, 32);
+    BitStreamCodecSupport.writeUnsigned(bitOutputStream, 0, 32);
   }
 
   @Override
@@ -82,7 +82,7 @@ public final class CtwCodec implements BitStreamCodec<Integer> {
       throw new IllegalArgumentException("CTW length hint must be non-negative.");
     }
     if (hint == 0) return;
-    final int streamDepth = (int) BitUtil.readUnsignedLong(bitInputStream, 8);
+    final int streamDepth = (int) BitStreamCodecSupport.readUnsigned(bitInputStream, 8);
     if (streamDepth < 1 || streamDepth > 12) {
       throw new IllegalArgumentException(
           String.format("CTW depth out of range. Depth: %d", streamDepth));

@@ -8,6 +8,7 @@
  */
 package org.dcp.entities.lossy;
 
+import org.dcp.entities.bit.BitStreamCodecSupport;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
 
@@ -40,11 +41,11 @@ public final class DifferentialTransformer {
 
   public static void writeTo(final BitOutputStream out, final double[] values) {
     final double[] deltas = transform(values);
-    LossyCodecSupport.writeDoubles(out, deltas);
+    BitStreamCodecSupport.writeDoubles(out, deltas);
     return;
   }
 
   public static double[] readFrom(final BitInputStream in) {
-    return inverse(LossyCodecSupport.readDoubles(in));
+    return inverse(BitStreamCodecSupport.readDoubles(in));
   }
 }
