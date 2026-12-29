@@ -196,6 +196,8 @@ See `examples/README.md` for the full inventory. Summary:
 - `pngsuite/basn2c08.png` from libpng's PNGSuite (non-interlaced 8-bit RGB).
 - `libjpeg-turbo/testorig.jpg` from libjpeg-turbo test images.
 - `speech-commands/bed.wav` from Google Speech Commands v2.
+- `videolan/90rotation.mp4` (real MP4/H.264 sample) and `videolan/bbb_360p.vvc` (real VVC/H.266 sample) from the PhotoPrism sample media library.
+- `openjpeg/gray.j2k` from OpenJPEG-generated JPEG 2000 fixtures.
 - Attribution and source URLs are in `examples/src/test/resources/public/README.md`.
 
 Example tests are part of the normal `test` task via the custom `examples`

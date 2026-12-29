@@ -16,7 +16,7 @@ run as part of the normal `./gradlew test` task.
 | MP3 audio | `org.dcp.examples.audio.Mp3AudioExample` | `org.dcp.examples.audio.Mp3AudioTest` | Simplified MP3-style 576-sample granules: core WaveGenerator, DCT, ScalarQuantizer + adaptive range coding |
 | MP4 video | `org.dcp.examples.video.Mp4BpFrameExample` | `org.dcp.examples.video.Mp4BpFrameTest` | I/B/P GOP with `MotionPredictor`, LZ/range residuals, display vs coding order |
 | VVC video | `org.dcp.examples.video.VvcFrameExample` | `org.dcp.examples.video.VvcFrameEncodingTest` | Simplified VVC-style intra frame with quadtree, intra prediction, DCT quantization, range coding and deblocking |
-| Codec showcase | `org.dcp.examples.CodecShowcaseExample` | `org.dcp.examples.CodecCoverageTest` | Runs core and extended byte codecs on synthetic and public dataset payloads |
+| Codec showcase | `org.dcp.examples.CodecShowcaseExample` | `org.dcp.examples.CodecCoverageTest`, `RealFormatFixturesTest` | Runs core and extended byte codecs on synthetic and public dataset payloads plus actual MP4/VVC/JPEG 2000 files |
 
 ## Run
 
@@ -42,6 +42,8 @@ The tests include small fixtures under `src/test/resources/public/`:
 - PNGSuite `basn2c08.png` from the libpng project.
 - libjpeg-turbo `testorig.jpg`.
 - Google Speech Commands v2 `bed.wav`.
+- Actual MP4/H.264 (`90rotation.mp4`) and VVC/H.266 (`bbb_360p.vvc`) samples from the PhotoPrism sample media library.
+- Actual OpenJPEG-generated JPEG 2000 codestream (`gray.j2k`).
 - NCBI RefSeq TP53 transcript fragment `NM_000546.6:1-500` embedded in the DNA example.
 
 See `src/test/resources/public/README.md` for URLs and attribution.
@@ -61,5 +63,6 @@ full replacements for production MP3/MP4/JPEG/PNG SDKs:
 - VVC is a simplified intra-frame demonstration using DCP transform/quantization/intra prediction primitives, not an H.266/VVC bitstream implementation.
 - MP4 B/P frames demonstrate GOP ordering, motion prediction and residual
   codecs, not an ISO BMFF/H.264/HEVC container encoder.
+- Actual MP4/VVC/JPEG 2000 fixture tests validate real container/codestream signatures and roundtrip the real file bytes through DCP codecs; the format examples themselves remain simplified DCP pipelines.
 - LVQ follows the adaptive codebook approach from the MLL project using DCP bit
   stream primitives.
