@@ -1,18 +1,34 @@
 // =====================
 // Plugins
 // =====================
+buildscript {
+    repositories {
+        gradlePluginPortal()
+    }
+    dependencies {
+        if (JavaVersion.current().isJava11Compatible()) {
+            classpath 'com.diffplug.spotless:spotless-plugin-gradle:6.25.0'
+        }
+    }
+}
+
 plugins {
     id 'java'
     id 'maven-publish'
     id 'jacoco'
-    id 'com.diffplug.spotless' version '6.25.0'
+}
+
+final def currentJavaMajor = JavaVersion.current().majorVersion.tokenize('.').last().toInteger()
+final def spotlessSupported = currentJavaMajor >= 11 && currentJavaMajor <= 24
+if (spotlessSupported) {
+    apply plugin: 'com.diffplug.spotless'
 }
 
 // =====================
 // Project Metadata
 // =====================
 group = 'org.dcp'
-version = providers.gradleProperty('releaseVersion').orElse('1.2.0').get()
+version = providers.gradleProperty('releaseVersion').orElse('1.3.0').get()
 base {
     archivesName = 'dcp-java'
 }
@@ -60,13 +76,17 @@ configurations {
 
 sourceSets.examples.compileClasspath += sourceSets.main.output
 sourceSets.examples.runtimeClasspath += sourceSets.main.output
+sourceSets.tools.compileClasspath += sourceSets.main.output
+sourceSets.tools.runtimeClasspath += sourceSets.main.output
 
 // =====================
 // Formatting & License
 // =====================
-spotless {
-    java {
-        googleJavaFormat('1.17.0')
+if (spotlessSupported) {
+    spotless {
+        java {
+            googleJavaFormat('1.17.0')
+        }
     }
 }
 
@@ -113,20 +133,37 @@ tasks.register('licenseFormat') {
 tasks.register('format') {
     group = 'Formatting'
     description = 'Formats source code and adds license headers.'
-    dependsOn 'licenseFormat', 'spotlessApply'
+    dependsOn 'licenseFormat'
+    if (spotlessSupported) {
+        dependsOn 'spotlessApply'
+    }
 }
 
 tasks.register('lint') {
     group = 'Linting'
     description = 'Runs spotless check and license check.'
-    dependsOn 'license', 'spotlessCheck'
+    dependsOn 'license'
+    if (spotlessSupported) {
+        dependsOn 'spotlessCheck'
+    }
 }
 
 // =====================
 // Build & Compile
 // =====================
+final def javaToolchainVersion = providers.gradleProperty('javaToolchainVersion')
+if (javaToolchainVersion.isPresent()) {
+    java {
+        toolchain {
+            languageVersion = JavaLanguageVersion.of(javaToolchainVersion.get())
+        }
+    }
+}
+
 tasks.withType(JavaCompile).configureEach {
-    options.release = 8
+    if (JavaVersion.current().isJava9Compatible()) {
+        options.release = 8
+    }
     options.encoding = 'UTF-8'
     options.compilerArgs += ['-Xlint:-options']
 }
@@ -152,6 +189,54 @@ tasks.withType(Javadoc).configureEach {
     options.addStringOption('Xdoclint:none', '-quiet')
 }
 
+tasks.register('javadocTools', Javadoc) {
+    group = 'Documentation'
+    description = 'Generates Javadoc for the tools source set.'
+    source = sourceSets.tools.java
+    classpath = sourceSets.tools.compileClasspath + sourceSets.tools.output
+    destinationDir = layout.buildDirectory.dir('docs/javadocTools').get().asFile
+}
+
+tasks.register('javadocExamples', Javadoc) {
+    group = 'Documentation'
+    description = 'Generates Javadoc for the examples source set.'
+    source = sourceSets.examples.java
+    classpath = sourceSets.examples.compileClasspath + sourceSets.examples.output
+    destinationDir = layout.buildDirectory.dir('docs/javadocExamples').get().asFile
+}
+
+tasks.register('toolsJar', Jar) {
+    group = 'Build'
+    description = 'Assembles the tools jar.'
+    archiveBaseName.set('dcp-java-tools')
+    from sourceSets.tools.output
+}
+
+tasks.register('toolsSourcesJar', Jar) {
+    group = 'Build'
+    description = 'Assembles the tools sources jar.'
+    archiveBaseName.set('dcp-java-tools')
+    archiveClassifier.set('sources')
+    from sourceSets.tools.allSource
+}
+
+tasks.register('toolsJavadocJar', Jar) {
+    group = 'Build'
+    description = 'Assembles the tools Javadoc jar.'
+    archiveBaseName.set('dcp-java-tools')
+    archiveClassifier.set('javadoc')
+    dependsOn 'javadocTools'
+    from layout.buildDirectory.dir('docs/javadocTools')
+}
+
+tasks.named('assemble') {
+    dependsOn 'toolsJar', 'toolsSourcesJar', 'toolsJavadocJar'
+}
+
+tasks.named('build') {
+    dependsOn 'javadocTools', 'javadocExamples'
+}
+
 tasks.register('runExample', JavaExec) {
     group = 'Examples'
     description = 'Runs an example main class; pass -Pexample=<fully.qualified.Main>.'
@@ -163,17 +248,17 @@ tasks.register('runExample', JavaExec) {
 tasks.register('buildDocsSite', JavaExec) {
     group = 'Documentation'
     description = 'Builds Javadoc and assembles the GitHub Pages site under site.'
-    dependsOn 'javadoc', 'toolsClasses'
+    dependsOn 'javadoc', 'javadocTools', 'javadocExamples', 'toolsClasses'
     classpath = sourceSets.tools.runtimeClasspath
     mainClass.set('org.dcp.tools.DocsSiteBuilder')
-    args "${projectDir}/build/docs/javadoc", "${projectDir}/site"
+    args "${projectDir}/build/docs/javadoc", "${projectDir}/build/docs/javadocTools", "${projectDir}/build/docs/javadocExamples", "${projectDir}/site"
 }
 
 // =====================
 // Testing & Coverage
 // =====================
 jacoco {
-    toolVersion = "0.8.13"
+    toolVersion = "0.8.16"
 }
 
 test {
@@ -201,6 +286,34 @@ publishing {
             pom {
                 name = 'Data Compression Primitives (DCP) for Java'
                 description = 'Streaming bit primitives, variable-length integer codes and compression codecs for Java.'
+                url = 'https://github.com/DataCompressionPrimitives/DCP-Java'
+                licenses {
+                    license {
+                        name = 'Apache License, Version 2.0'
+                        url = 'https://www.apache.org/licenses/LICENSE-2.0'
+                    }
+                }
+                scm {
+                    connection = 'scm:git:https://github.com/DataCompressionPrimitives/DCP-Java.git'
+                    developerConnection = 'scm:git:ssh://git@github.com/DataCompressionPrimitives/DCP-Java.git'
+                    url = 'https://github.com/DataCompressionPrimitives/DCP-Java'
+                }
+                developers {
+                    developer {
+                        id = 'guilt'
+                        name = 'Karthik Kumar Viswanathan'
+                    }
+                }
+            }
+        }
+        toolsJava(MavenPublication) {
+            artifactId = 'dcp-java-tools'
+            artifact tasks.named('toolsJar')
+            artifact tasks.named('toolsSourcesJar')
+            artifact tasks.named('toolsJavadocJar')
+            pom {
+                name = 'Data Compression Primitives (DCP) for Java - tools'
+                description = 'Documentation and build tools for Data Compression Primitives for Java.'
                 url = 'https://github.com/DataCompressionPrimitives/DCP-Java'
                 licenses {
                     license {

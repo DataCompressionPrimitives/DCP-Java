@@ -48,20 +48,32 @@ public final class DocsSiteBuilder {
 
   private DocsSiteBuilder() {}
 
+  /**
+   * Assembles the GitHub Pages site.
+   *
+   * @param args main Javadoc directory, tools Javadoc directory, examples Javadoc directory and
+   *     site output directory
+   * @throws IOException if a documentation source or Javadoc directory cannot be read or written
+   */
   public static void main(final String[] args) throws IOException {
-    if (args.length != 2) {
+    if (args.length != 4) {
       throw new IllegalArgumentException(
-          "Usage: DocsSiteBuilder <javadoc-directory> <site-directory>");
+          "Usage: DocsSiteBuilder <main-javadoc-directory> <tools-javadoc-directory>"
+              + " <examples-javadoc-directory> <site-directory>");
     }
     final Path root = Paths.get("").toAbsolutePath().normalize();
     final Path javadoc = Paths.get(args[0]).toAbsolutePath().normalize();
-    final Path site = Paths.get(args[1]).toAbsolutePath().normalize();
-    if (!Files.isDirectory(javadoc)) {
-      throw new IllegalArgumentException("Missing Javadoc directory: " + javadoc);
-    }
+    final Path toolsJavadoc = Paths.get(args[1]).toAbsolutePath().normalize();
+    final Path examplesJavadoc = Paths.get(args[2]).toAbsolutePath().normalize();
+    final Path site = Paths.get(args[3]).toAbsolutePath().normalize();
+    validateDirectory(javadoc, "Javadoc");
+    validateDirectory(toolsJavadoc, "tools Javadoc");
+    validateDirectory(examplesJavadoc, "examples Javadoc");
     deleteRecursively(site);
     Files.createDirectories(site);
     copyRecursively(javadoc, site.resolve("api"));
+    copyRecursively(toolsJavadoc, site.resolve("tools-api"));
+    copyRecursively(examplesJavadoc, site.resolve("examples-api"));
 
     for (final Page page : PAGES) {
       final Path source = root.resolve(page.source);
@@ -83,6 +95,12 @@ public final class DocsSiteBuilder {
     Files.createDirectories(layouts);
     Files.write(layouts.resolve("default.html"), layoutHtml().getBytes(StandardCharsets.UTF_8));
     System.out.println("Assembled GitHub Pages site in " + site);
+  }
+
+  private static void validateDirectory(final Path path, final String label) {
+    if (!Files.isDirectory(path)) {
+      throw new IllegalArgumentException("Missing " + label + " directory: " + path);
+    }
   }
 
   private static String rewriteLinks(final String text, final String source) {
@@ -193,6 +211,8 @@ public final class DocsSiteBuilder {
         + "    <a href=\"{{ '/examples.html' | relative_url }}\">Examples</a>\n"
         + "    <a href=\"{{ '/public-fixtures.html' | relative_url }}\">Fixtures</a>\n"
         + "    <a href=\"{{ '/api/' | relative_url }}\">API Javadoc</a>\n"
+        + "    <a href=\"{{ '/tools-api/' | relative_url }}\">Tools Javadoc</a>\n"
+        + "    <a href=\"{{ '/examples-api/' | relative_url }}\">Examples Javadoc</a>\n"
         + "  </header>\n"
         + "  <main>{{ content }}</main>\n"
         + "</body>\n"

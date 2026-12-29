@@ -46,11 +46,11 @@ jobs:
         if: runner.os == 'Windows'
         run: .\gradlew.bat clean test --console=plain
 
-      - name: Build library jars (Linux)
+      - name: Build library and tools jars (Linux)
         if: runner.os == 'Linux'
         run: bash ./gradlew assemble --console=plain
 
-      - name: Upload library jars
+      - name: Upload library and tools jars
         if: runner.os == 'Linux'
         uses: actions/upload-artifact@v4
         with:
@@ -80,6 +80,49 @@ jobs:
           name: jacoco-report
           path: build/reports/jacoco/test
           retention-days: 7
+
+  java-compat:
+    name: Java compatibility (${{ matrix.java }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        java: [8, 17, 21, 25, 27]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Gradle JVM 17
+        if: matrix.java != 8
+        id: gradle_jdk
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up target JDK ${{ matrix.java }}
+        id: target_jdk
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Test and build with JDK 8
+        if: matrix.java == 8
+        run: bash ./gradlew clean test build --console=plain
+
+      - name: Test and build with toolchain
+        if: matrix.java != 8
+        env:
+          JAVA_HOME: ${{ steps.gradle_jdk.outputs.path }}
+        run: |
+          bash ./gradlew clean test build \
+            -PjavaToolchainVersion=${{ matrix.java }} \
+            -Porg.gradle.java.installations.paths="${{ steps.target_jdk.outputs.path }}" \
+            --console=plain
 
   lint:
     name: Format and license checks

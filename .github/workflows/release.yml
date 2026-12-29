@@ -59,10 +59,16 @@ jobs:
         run: |
           set -euo pipefail
           version="${{ steps.version.outputs.version }}"
-          url="https://maven.pkg.github.com/DataCompressionPrimitives/DCP-Java/org/dcp/dcp-java/${version}/dcp-java-${version}.pom"
-          status=$(curl -s -o /dev/null -w "%{http_code}" -u "${GITHUB_ACTOR}:${GITHUB_TOKEN}" "$url")
-          echo "Package status for ${version}: ${status}"
-          if [ "$status" = "200" ]; then
+          all_exist=true
+          for artifact in dcp-java dcp-java-tools; do
+            url="https://maven.pkg.github.com/DataCompressionPrimitives/DCP-Java/org/dcp/${artifact}/${version}/${artifact}-${version}.pom"
+            status=$(curl -s -o /dev/null -w "%{http_code}" -u "${GITHUB_ACTOR}:${GITHUB_TOKEN}" "$url")
+            echo "Package status for ${artifact} ${version}: ${status}"
+            if [ "$status" != "200" ]; then
+              all_exist=false
+            fi
+          done
+          if [ "$all_exist" = "true" ]; then
             echo "exists=true" >> "$GITHUB_OUTPUT"
           else
             echo "exists=false" >> "$GITHUB_OUTPUT"
@@ -83,6 +89,9 @@ jobs:
           cp "build/libs/dcp-java-${{ steps.version.outputs.version }}.jar" dist/
           cp "build/libs/dcp-java-${{ steps.version.outputs.version }}-sources.jar" dist/
           cp "build/libs/dcp-java-${{ steps.version.outputs.version }}-javadoc.jar" dist/
+          cp "build/libs/dcp-java-tools-${{ steps.version.outputs.version }}.jar" dist/
+          cp "build/libs/dcp-java-tools-${{ steps.version.outputs.version }}-sources.jar" dist/
+          cp "build/libs/dcp-java-tools-${{ steps.version.outputs.version }}-javadoc.jar" dist/
           (cd dist && sha256sum dcp-java-* > checksums.txt)
           ls -lh dist
 
@@ -100,6 +109,7 @@ jobs:
         with:
           files: |
             dist/dcp-java-*.jar
+            dist/dcp-java-tools-*.jar
             dist/checksums.txt
           generate_release_notes: true
           overwrite_files: true

@@ -74,10 +74,11 @@ See the [implementation status table](IMPLEMENTATIONS.md) for the full list.
 
 ## Use from another project
 
-Published artifacts use group `org.dcp`, artifact `dcp-java`, and the release
-version (`1.2.0` for the current release). Releases are published to GitHub
-Packages and attached to GitHub Releases as `dcp-java-<version>.jar`, plus
-sources and Javadoc jars.
+Published artifacts use group `org.dcp`: the library artifact `dcp-java` and
+the documentation tool artifact `dcp-java-tools` share the release version
+(`1.3.0` for the current release). Releases are published to GitHub Packages
+and attached to GitHub Releases as `dcp-java-<version>.jar` and
+`dcp-java-tools-<version>.jar`, plus sources and Javadoc jars for both.
 
 ### Gradle
 
@@ -94,7 +95,7 @@ repositories {
 }
 
 dependencies {
-    implementation("org.dcp:dcp-java:1.2.0")
+    implementation("org.dcp:dcp-java:1.3.0")
 }
 ```
 
@@ -114,13 +115,13 @@ repositories {
 }
 
 dependencies {
-    implementation("org.dcp:dcp-java:1.2.0")
+    implementation("org.dcp:dcp-java:1.3.0")
 }
 ```
 
 ### Maven
 
-Verified with Maven 3.9.9 against GitHub Packages (`org.dcp:dcp-java:1.2.0`). Add the GitHub Packages repository to `pom.xml`:
+Verified with Maven 3.9.9 against GitHub Packages (`org.dcp:dcp-java:1.3.0`). Add the GitHub Packages repository to `pom.xml`:
 
 ```xml
 <repositories>
@@ -134,7 +135,7 @@ Verified with Maven 3.9.9 against GitHub Packages (`org.dcp:dcp-java:1.2.0`). Ad
   <dependency>
     <groupId>org.dcp</groupId>
     <artifactId>dcp-java</artifactId>
-    <version>1.2.0</version>
+    <version>1.3.0</version>
   </dependency>
 </dependencies>
 ```
@@ -174,7 +175,7 @@ Add credentials in `~/.m2/settings.xml` (use a GitHub token with
 
 ```xml
 <dependencies>
-  <dependency org="org.dcp" name="dcp-java" rev="1.2.0"/>
+  <dependency org="org.dcp" name="dcp-java" rev="1.3.0"/>
 </dependencies>
 ```
 
@@ -188,7 +189,7 @@ credentials += Credentials(
   sys.env("GITHUB_ACTOR"),
   sys.env("GITHUB_TOKEN")
 )
-libraryDependencies += "org.dcp" % "dcp-java" % "1.2.0"
+libraryDependencies += "org.dcp" % "dcp-java" % "1.3.0"
 ```
 
 ### Clojure (Leiningen / deps.edn)
@@ -199,14 +200,14 @@ Leiningen `project.clj`:
 :repositories [["github" {:url "https://maven.pkg.github.com/DataCompressionPrimitives/DCP-Java"
                           :username :env/GITHUB_ACTOR
                           :password :env/GITHUB_TOKEN}]]
-:dependencies [[org.dcp/dcp-java "1.2.0"]]
+:dependencies [[org.dcp/dcp-java "1.3.0"]]
 ```
 
 Clojure CLI `deps.edn` (uses `~/.m2/settings.xml` GitHub credentials):
 
 ```clojure
 {:mvn/repos {"github" {:url "https://maven.pkg.github.com/DataCompressionPrimitives/DCP-Java"}}
- :deps {org.dcp/dcp-java {:mvn/version "1.2.0"}}}
+ :deps {org.dcp/dcp-java {:mvn/version "1.3.0"}}}
 ```
 
 ### Groovy Grape
@@ -215,7 +216,7 @@ Clojure CLI `deps.edn` (uses `~/.m2/settings.xml` GitHub credentials):
 @Grapes([
   @GrabResolver(name = "github",
       root = "https://maven.pkg.github.com/DataCompressionPrimitives/DCP-Java"),
-  @Grab("org.dcp:dcp-java:1.2.0")
+  @Grab("org.dcp:dcp-java:1.3.0")
 ])
 ```
 
@@ -226,8 +227,8 @@ Download `dcp-java-<version>.jar` from the
 and put it on the classpath:
 
 ```sh
-javac -cp dcp-java-1.2.0.jar MyApp.java
-java -cp .:dcp-java-1.2.0.jar MyApp
+javac -cp dcp-java-1.3.0.jar MyApp.java
+java -cp .:dcp-java-1.3.0.jar MyApp
 ```
 
 On Windows use `;` instead of `:` in the classpath.
@@ -240,7 +241,7 @@ Build and install into the local Maven repository without any remote account:
 ./gradlew publishToMavenLocal
 ```
 
-Then consume `org.dcp:dcp-java:1.2.0` from `~/.m2/repository` as usual.
+Then consume `org.dcp:dcp-java:1.3.0` from `~/.m2/repository` as usual.
 
 ## Streaming model
 
@@ -317,27 +318,38 @@ sources and attribution.
 
 ## Build and test
 
-Requirements: a JDK 17+ to run Gradle (the library is compiled for Java 8) and
-the Gradle wrapper.
+Requirements: JDK 8+ and the Gradle wrapper. The library is compiled for Java
+8 bytecode. JDK 25 and newer are tested through Gradle Java toolchains while
+Gradle itself runs on JDK 17.
 
 ```sh
 ./gradlew test                 # unit, codec, error, performance, example tests
-./gradlew clean build          # jars, sources jar, javadoc jar, checks
+./gradlew clean build          # library and tools jars, sources, Javadoc, checks
 ./gradlew lint                 # license headers and spotless formatting
 ./gradlew format               # auto-format and add license headers
-./gradlew publishToMavenLocal  # install org.dcp:dcp-java locally
+./gradlew buildDocsSite        # Javadoc for all source sets and the Pages site
+./gradlew publishToMavenLocal  # install org.dcp:dcp-java and dcp-java-tools
 ```
 
-On Windows use `gradlew.bat`.
+On Windows use `gradlew.bat`. To build with JDK 25 or newer, run Gradle with
+JDK 17-24 and select the target JDK through a toolchain:
+
+```sh
+JAVA_HOME=/path/to/jdk-17 ./gradlew clean test build \
+  -PjavaToolchainVersion=25 \
+  -Porg.gradle.java.installations.paths=/path/to/jdk-25
+```
 
 ## Documentation
 
 | Document | Contents |
 |---|---|
 | [Developing DCP-Java](DEVELOP.md) | Architecture, repository layout, streaming model, symbols, examples, tests, CI/CD, release process, credits |
-| [Online documentation and Javadoc](https://datacompressionprimitives.github.io/DCP-Java/) | Rendered README, developer guide, implementation status, examples and API Javadoc on GitHub Pages |
+| [Online documentation and Javadoc](https://datacompressionprimitives.github.io/DCP-Java/) | Rendered README, developer guide, implementation status, examples, tools and API Javadoc on GitHub Pages |
 | [Implementation status](IMPLEMENTATIONS.md) | Status of implemented primitives and codecs |
 | [Examples guide](examples/README.md) | Example inventory, run commands and public dataset notes |
+| [Tools Javadoc](https://datacompressionprimitives.github.io/DCP-Java/tools-api/) | Javadoc for documentation and build tooling |
+| [Examples Javadoc](https://datacompressionprimitives.github.io/DCP-Java/examples-api/) | Javadoc for runnable examples |
 
 ## Contributing
 

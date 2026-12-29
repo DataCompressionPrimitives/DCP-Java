@@ -153,8 +153,13 @@ their base characters.
 
 Requirements:
 
-- JDK 17+ to run Gradle 8.14.1 (the library itself targets Java 8 via
-  `options.release = 8` and `sourceCompatibility`/`targetCompatibility` 1.8).
+- JDK 8+ and the Gradle wrapper 8.14.1. The library targets Java 8 bytecode:
+  `options.release = 8` on JDK 9+, with `sourceCompatibility` and
+  `targetCompatibility` 1.8 on JDK 8.
+- Gradle 8.14.1 runs directly on JDK 8-24. JDK 25 and newer are supported
+  through Gradle Java toolchains while Gradle itself runs on JDK 17; select the
+  target with `-PjavaToolchainVersion=<major>` and
+  `-Porg.gradle.java.installations.paths=<jdk-path>`.
 - No other system tools; examples use JDK classes (`javax.imageio`,
   `java.util.zip`).
 
@@ -162,12 +167,15 @@ Commands:
 
 ```sh
 ./gradlew test                 # all library and example tests
-./gradlew clean build          # compile, test, jar, sources jar, javadoc jar
+./gradlew clean build          # compile, test, library/tools jars, sources, Javadoc
 ./gradlew lint                 # license header check + spotless check
 ./gradlew format               # apply license headers + google-java-format
 ./gradlew examplesClasses      # compile examples only
+./gradlew javadocTools         # Javadoc for tools
+./gradlew javadocExamples      # Javadoc for examples
+./gradlew buildDocsSite        # all Javadoc plus the GitHub Pages site
 ./gradlew runExample -Pexample=org.dcp.examples.dna.DnaCompressionExample
-./gradlew publishToMavenLocal  # install org.dcp:dcp-java in ~/.m2
+./gradlew publishToMavenLocal  # install org.dcp:dcp-java and dcp-java-tools in ~/.m2
 ```
 
 Windows uses `gradlew.bat` with the same task names. `build.gradle` encodes
@@ -176,9 +184,12 @@ UTF-8 for compilation and tests and configures the Gradle daemon with
 
 ### Formatting and license checks
 
-- Spotless applies `google-java-format` 1.17.0.
-- `license` checks that every Java source under `src/` and `examples/src/`
-  starts with the license marker within its first 512 characters.
+- Spotless applies `google-java-format` 1.17.0 when Gradle runs on JDK 11-24.
+  Spotless is skipped on JDK 8 and JDK 25+ (where the formatter or plugin is
+  incompatible with the compiler API); the `lint` job on JDK 17 still enforces
+  formatting in CI.
+- `license` checks that every Java source under `src/`, `examples/src/` and
+  `tools/src/` starts with the license marker within its first 512 characters.
 - `licenseFormat` adds the header from `code/License.tmpl` only when missing.
 - `lint` runs both checks without rewriting files.
 
@@ -248,10 +259,20 @@ requests and manual dispatch:
 
 - **test** matrix: `ubuntu-latest`, `windows-latest`, `macos-latest` with
   Temurin JDK 17 and Gradle; runs `clean test`; on Linux also builds the
-  library jars (`assemble`), uploads `dcp-java-*.jar` as an artifact, runs every
-  example main via `runExample` and uploads the JaCoCo report.
-- **lint**: Ubuntu, runs `lint` (license + Spotless).
-- **Pages** (`.github/workflows/pages.yml`): builds Javadoc, assembles README/DEVELOP/IMPLEMENTATIONS/examples/public-fixtures pages via the Java tool `tools/src/main/java/org/dcp/tools/DocsSiteBuilder.java`, builds the site with Jekyll and deploys to GitHub Pages on version tag pushes (`v*.*.*`) and manual dispatch.
+  library and tools jars (`assemble`), uploads `build/libs/*.jar` as an
+  artifact, runs every example main via `runExample` and uploads the JaCoCo
+  report.
+- **java-compat** matrix: `ubuntu-latest` with Temurin JDK 8, 17, 21, 25 and
+  27; each runs `clean test build`. JDK 8 runs Gradle directly; JDK 17+ runs
+  Gradle on JDK 17 and selects the matrix JDK through a Java toolchain. This
+  guards Java 8 compatibility and prevents regressions on current feature
+  releases. JaCoCo is 0.8.16.
+- **lint**: Ubuntu on JDK 17, runs `lint` (license + Spotless).
+- **Pages** (`.github/workflows/pages.yml`): builds Javadoc for main, tools and
+  examples, assembles README/DEVELOP/IMPLEMENTATIONS/examples/public-fixtures
+  pages via the Java tool `tools/src/main/java/org/dcp/tools/DocsSiteBuilder.java`,
+  builds the site with Jekyll and deploys to GitHub Pages on version tag pushes
+  (`v*.*.*`) and manual dispatch.
 
 ### Release
 
@@ -260,12 +281,16 @@ requests and manual dispatch:
 1. Resolves the release version from the tag (`v1.2.3` -> `1.2.3`); manual
    dispatch produces `0.0.0-dev-<short-sha>`.
 2. Runs `clean test build -PreleaseVersion=<version>`.
-3. On tags, publishes to GitHub Packages at
+3. On tags, publishes both `org.dcp:dcp-java` and `org.dcp:dcp-java-tools` to
+   GitHub Packages at
    `https://maven.pkg.github.com/DataCompressionPrimitives/DCP-Java` using
-   `GITHUB_TOKEN` (`packages: write`).
-4. Stages `dcp-java-<version>.jar`, `-sources.jar`, `-javadoc.jar` and
-   `checksums.txt`, uploads them as a workflow artifact, and creates a GitHub
-   Release with those assets and generated release notes.
+   `GITHUB_TOKEN` (`packages: write`), skipping publication when both versions
+   already exist.
+4. Stages `dcp-java-<version>.jar`, `dcp-java-<version>-sources.jar`,
+   `dcp-java-<version>-javadoc.jar`, and the corresponding
+   `dcp-java-tools-<version>*.jar` artifacts plus `checksums.txt`, uploads them
+   as a workflow artifact, and creates a GitHub Release with those assets and
+   generated release notes.
 
 Consumers can use GitHub Packages coordinates for Gradle/Maven/Ivy, or download
 the release jar directly; see `README.md` for scaffold snippets.
@@ -276,8 +301,8 @@ Coordinates:
 
 ```text
 groupId:    org.dcp
-artifactId: dcp-java
-version:    <tag without leading v, or 1.2.0 default>
+artifactId: dcp-java (library), dcp-java-tools (documentation tooling)
+version:    <tag without leading v, or 1.3.0 default>
 ```
 
 Artifacts:
@@ -285,13 +310,16 @@ Artifacts:
 - `dcp-java-<version>.jar`
 - `dcp-java-<version>-sources.jar`
 - `dcp-java-<version>-javadoc.jar`
-- matching `.pom` when published to a Maven repository
+- `dcp-java-tools-<version>.jar`
+- `dcp-java-tools-<version>-sources.jar`
+- `dcp-java-tools-<version>-javadoc.jar`
+- matching `.pom` files when published to a Maven repository
 
 Local check:
 
 ```sh
 ./gradlew publishToMavenLocal
-# then add ~/.m2 to repositories and depend on org.dcp:dcp-java:1.2.0
+# then add ~/.m2 to repositories and depend on org.dcp:dcp-java:1.3.0
 ```
 
 Remote checks:
@@ -300,7 +328,7 @@ Remote checks:
 - GitHub Packages requires a token with `read:packages` for consumers.
 - Direct release jars require no authentication.
 - Verified: Apache Maven 3.9.9 resolves and compiles a consumer against
-  `org.dcp:dcp-java:1.2.0` from GitHub Packages at
+  `org.dcp:dcp-java:1.3.0` from GitHub Packages at
   `https://maven.pkg.github.com/DataCompressionPrimitives/DCP-Java`.
 
 ## Documentation maintenance
@@ -316,6 +344,9 @@ Documentation is part of every change, not a follow-up:
 - Update `examples/README.md` and
   `examples/src/test/resources/public/README.md` when examples, run commands,
   or public fixtures change.
+- Keep Javadoc coverage current for every source set: main library, examples
+  and tools. `buildDocsSite` publishes all three Javadoc trees alongside the
+  Markdown pages.
 - Keep prose paths and artifact coordinates checked against `build.gradle`,
   `settings.gradle`, and `.github/workflows/*.yml`; fix documentation in the
   same commit as the code change.
@@ -329,8 +360,10 @@ Documentation is part of every change, not a follow-up:
    project resolves `org.dcp:dcp-java:<version>`.
 4. Commit on `main` with a clean message and push.
 5. Tag the release `vX.Y.Z` and push the tag.
-6. Watch CI and the Release workflow; verify the GitHub Release assets,
-   `checksums.txt`, and the GitHub Packages version.
+6. Watch CI, the Java compatibility matrix, the Pages workflow and the Release
+   workflow; verify the GitHub Release assets (`dcp-java-*` and
+   `dcp-java-tools-*`), `checksums.txt`, Javadoc pages and both GitHub Packages
+   versions.
 7. Verify the README consumption snippets still match the published artifact
    and repository URL.
 
