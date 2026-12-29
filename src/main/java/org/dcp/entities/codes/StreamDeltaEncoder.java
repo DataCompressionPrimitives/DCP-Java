@@ -6,7 +6,7 @@
  *
  * <p>http://www.apache.org/licenses/LICENSE-2.0
  */
-package org.dcp.entities.specialized;
+package org.dcp.entities.codes;
 
 import org.dcp.entities.bit.BitStreamCodec;
 import org.dcp.io.BitInputStream;

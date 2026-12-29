@@ -60,10 +60,10 @@ This document will provide a list of various primitives and links to their imple
 
 | Primitive              | Implemented | Filename                                           | Example (if not implemented) |
 |----------------------:|:-----------:|--------------------------------------------------------|:-----------------------------|
-| Smaz Coded String      | ✅ | [SmazCodec](src/main/java/org/dcp/entities/symbol/SmazCodec.java) | X |
-| Varicode String        | ✅ | [VaricodeCodec](src/main/java/org/dcp/entities/symbol/VaricodeCodec.java) | X |
-| Morse Coded String     | ✅ | [MorseCodec](src/main/java/org/dcp/entities/symbol/MorseCodec.java) | X |
-| Variable Name Coded String | ✅ | [VariableNameCodec](src/main/java/org/dcp/entities/symbol/VariableNameCodec.java) | X |
+| Smaz Coded String      | ✅ | [SmazCodec](src/main/java/org/dcp/entities/codes/SmazCodec.java) | X |
+| Varicode String        | ✅ | [VaricodeCodec](src/main/java/org/dcp/entities/codes/VaricodeCodec.java) | X |
+| Morse Coded String     | ✅ | [MorseCodec](src/main/java/org/dcp/entities/codes/MorseCodec.java) | X |
+| Variable Name Coded String | ✅ | [VariableNameCodec](src/main/java/org/dcp/entities/codes/VariableNameCodec.java) | X |
 | Symbol Table           | ✅ | [SymbolTable](src/main/java/org/dcp/entities/symbol/SymbolTable.java) | X |
 | Generic Trie           | ✅ | [Trie](src/main/java/org/dcp/entities/symbol/Trie.java), [StringTrie](src/main/java/org/dcp/entities/symbol/StringTrie.java) | X |
 
@@ -156,7 +156,7 @@ This document will provide a list of various primitives and links to their imple
 | Motion Predictor                          | ✅ | [MotionPredictor](src/main/java/org/dcp/entities/specialized/MotionPredictor.java) | X |
 | Background Value Finder                    | ✅ | [BackgroundValueFinder](src/main/java/org/dcp/entities/specialized/BackgroundValueFinder.java) | X |
 | Shape Binner                              | ✅ | [ShapeBinner](src/main/java/org/dcp/entities/specialized/ShapeBinner.java) | X |
-| Stream Delta Encoder                      | ✅ | [StreamDeltaEncoder](src/main/java/org/dcp/entities/specialized/StreamDeltaEncoder.java) | X |
+| Stream Delta Encoder                      | ✅ | [StreamDeltaEncoder](src/main/java/org/dcp/entities/codes/StreamDeltaEncoder.java) | X |
 | FFT / DCT Signal Math                     | ✅ | [FastFourierTransform](src/main/java/org/dcp/entities/signal/FastFourierTransform.java), [DiscreteCosineTransform](src/main/java/org/dcp/entities/signal/DiscreteCosineTransform.java) | X |
 | Predictive Filtering (None/Sub/Up/Average/Paeth) | ✅ | [PredictiveFilter](src/main/java/org/dcp/entities/specialized/PredictiveFilter.java) | X |
 | Canonical Huffman Encoding and SerDe | ✅ | [CanonicalHuffmanCodec](src/main/java/org/dcp/entities/codes/CanonicalHuffmanCodec.java), [CanonicalHuffman](src/main/java/org/dcp/entities/codes/CanonicalHuffman.java) | X |

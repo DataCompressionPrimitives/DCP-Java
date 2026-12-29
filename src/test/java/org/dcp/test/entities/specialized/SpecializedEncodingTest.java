@@ -13,11 +13,11 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
+import org.dcp.entities.codes.StreamDeltaEncoder;
 import org.dcp.entities.specialized.BackgroundValueFinder;
 import org.dcp.entities.specialized.ColorFormatConvertor;
 import org.dcp.entities.specialized.MotionPredictor;
 import org.dcp.entities.specialized.ShapeBinner;
-import org.dcp.entities.specialized.StreamDeltaEncoder;
 import org.dcp.entities.specialized.WaveGenerator;
 import org.dcp.test.entities.codes.CodecTestSupport;
 import org.junit.Test;

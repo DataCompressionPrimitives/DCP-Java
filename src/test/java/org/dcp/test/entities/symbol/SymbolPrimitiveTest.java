@@ -15,12 +15,12 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 import java.nio.charset.StandardCharsets;
-import org.dcp.entities.symbol.MorseCodec;
-import org.dcp.entities.symbol.SmazCodec;
+import org.dcp.entities.codes.MorseCodec;
+import org.dcp.entities.codes.SmazCodec;
+import org.dcp.entities.codes.VariableNameCodec;
+import org.dcp.entities.codes.VaricodeCodec;
 import org.dcp.entities.symbol.StringTrie;
 import org.dcp.entities.symbol.SymbolTable;
-import org.dcp.entities.symbol.VariableNameCodec;
-import org.dcp.entities.symbol.VaricodeCodec;
 import org.dcp.io.BitOutputStream;
 import org.dcp.io.impl.MockBitInputStream;
 import org.dcp.io.impl.MockBitOutputStream;

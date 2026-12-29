@@ -32,9 +32,9 @@ import org.dcp.entities.codes.RangeCodec;
 import org.dcp.entities.codes.RunLengthCodec;
 import org.dcp.entities.codes.ShannonFanoCodec;
 import org.dcp.entities.codes.SnappyCodec;
+import org.dcp.entities.codes.StreamDeltaEncoder;
 import org.dcp.entities.codes.TunstallCodec;
 import org.dcp.entities.codes.ZstandardCodec;
-import org.dcp.entities.specialized.StreamDeltaEncoder;
 import org.dcp.test.entities.codes.CodecTestSupport;
 import org.junit.Test;
 

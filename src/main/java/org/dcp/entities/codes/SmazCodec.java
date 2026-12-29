@@ -6,7 +6,7 @@
  *
  * <p>http://www.apache.org/licenses/LICENSE-2.0
  */
-package org.dcp.entities.symbol;
+package org.dcp.entities.codes;
 
 import static org.dcp.entities.Constants.BITS_IN_A_BYTE;
 
