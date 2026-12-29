@@ -13,9 +13,12 @@ DCP-Java is a small Java 8 library built around three ideas:
 2. **One streaming contract for codecs.** `encodeTo` receives both the output
    stream and the input stream; `decodeFrom` receives both input and output
    streams. The hint carries only the framing information a codec needs.
-3. **Readable implementations over micro-optimized blobs.** Shared helpers
-   (`BitStreamCodecSupport`, `ArithmeticCodingEngine`, `PrefixCodecSupport`,
-   `LossyCodecSupport`) keep bit conventions and validation consistent.
+3. **Readable implementations over micro-optimized blobs.** Shared helpers keep
+   bit conventions and validation consistent: `BitUtil` owns general low-level
+   fixed-width bit-field I/O, `BitStreamCodecSupport` owns codec-facing primitive,
+   byte and double helpers, `ArithmeticCodingEngine`/`AdaptiveFrequencyModel`
+   own entropy coding models, and `PrefixCodecSupport`/`CanonicalHuffman` own
+   prefix-code construction.
 
 ### Layer map
 
@@ -250,7 +253,7 @@ Coordinates:
 ```text
 groupId:    org.dcp
 artifactId: dcp-java
-version:    <tag without leading v, or 1.0.0 default>
+version:    <tag without leading v, or 1.1.0 default>
 ```
 
 Artifacts:
@@ -264,14 +267,17 @@ Local check:
 
 ```sh
 ./gradlew publishToMavenLocal
-# then add ~/.m2 to repositories and depend on org.dcp:dcp-java:1.0.0
+# then add ~/.m2 to repositories and depend on org.dcp:dcp-java:1.1.0
 ```
 
 Remote checks:
 
-- Gradle/Maven/Ivy snippets are in `README.md` under "Use from another project".
+- Gradle, Maven, Ivy, sbt, Leiningen, Clojure CLI and Groovy Grape snippets are in `README.md` under "Use from another project".
 - GitHub Packages requires a token with `read:packages` for consumers.
 - Direct release jars require no authentication.
+- Verified: Apache Maven 3.9.9 resolves and compiles a consumer against
+  `org.dcp:dcp-java:1.1.0` from GitHub Packages at
+  `https://maven.pkg.github.com/DataCompressionPrimitives/DCP-Java`.
 
 ## Documentation maintenance
 

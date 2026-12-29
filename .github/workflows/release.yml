@@ -49,8 +49,27 @@ jobs:
       - name: Test and build
         run: bash ./gradlew clean test build -PreleaseVersion=${{ steps.version.outputs.version }} --console=plain
 
-      - name: Publish to GitHub Packages
+      - name: Check GitHub Packages version
+        id: package_check
         if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="${{ steps.version.outputs.version }}"
+          url="https://maven.pkg.github.com/DataCompressionPrimitives/DCP-Java/org/dcp/dcp-java/${version}/dcp-java-${version}.pom"
+          status=$(curl -s -o /dev/null -w "%{http_code}" -u "${GITHUB_ACTOR}:${GITHUB_TOKEN}" "$url")
+          echo "Package status for ${version}: ${status}"
+          if [ "$status" = "200" ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Publish to GitHub Packages
+        if: startsWith(github.ref, 'refs/tags/v') && steps.package_check.outputs.exists != 'true'
         env:
           GITHUB_ACTOR: ${{ github.actor }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -83,3 +102,4 @@ jobs:
             dist/dcp-java-*.jar
             dist/checksums.txt
           generate_release_notes: true
+          overwrite_files: true
