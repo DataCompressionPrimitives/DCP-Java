@@ -21,19 +21,17 @@ import org.dcp.io.BitOutputStream;
  * <p>Streaming hint: the number of input bytes for {@link #encodeTo} and the number of decoded
  * output bytes for {@link #decodeFrom}.
  */
-public final class VaricodeCodec implements BitStreamCodec<Integer> {
+public final class VaricodeCodec implements BitStreamCodec<Long> {
 
   public VaricodeCodec() {}
 
   @Override
   public void encodeTo(
-      final BitOutputStream bitOutputStream,
-      final BitInputStream bitInputStream,
-      final Integer hint) {
+      final BitOutputStream bitOutputStream, final BitInputStream bitInputStream, final Long hint) {
     if (hint == null || hint < 0) {
       throw new IllegalArgumentException("Varicode length hint must be non-negative.");
     }
-    for (int index = 0; index < hint; index++) {
+    for (long index = 0; index < hint; index++) {
       final long value = new UnsignedInteger(8).readFrom(bitInputStream).value();
       new EliasGammaInteger(value).writeTo(bitOutputStream);
     }
@@ -41,13 +39,11 @@ public final class VaricodeCodec implements BitStreamCodec<Integer> {
 
   @Override
   public void decodeFrom(
-      final BitInputStream bitInputStream,
-      final BitOutputStream bitOutputStream,
-      final Integer hint) {
+      final BitInputStream bitInputStream, final BitOutputStream bitOutputStream, final Long hint) {
     if (hint == null || hint < 0) {
       throw new IllegalArgumentException("Varicode length hint must be non-negative.");
     }
-    for (int index = 0; index < hint; index++) {
+    for (long index = 0; index < hint; index++) {
       final long value = new EliasGammaInteger().readFrom(bitInputStream).value();
       if (value < 0 || value > 255) {
         throw new IllegalArgumentException(

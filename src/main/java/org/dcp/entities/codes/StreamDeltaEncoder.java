@@ -13,20 +13,18 @@ import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
 
 /** Streaming byte delta encoder/decoder using modulo-256 differences. */
-public final class StreamDeltaEncoder implements BitStreamCodec<Integer> {
+public final class StreamDeltaEncoder implements BitStreamCodec<Long> {
 
   public StreamDeltaEncoder() {}
 
   @Override
   public void encodeTo(
-      final BitOutputStream bitOutputStream,
-      final BitInputStream bitInputStream,
-      final Integer hint) {
+      final BitOutputStream bitOutputStream, final BitInputStream bitInputStream, final Long hint) {
     if (hint == null || hint < 0) {
       throw new IllegalArgumentException("Stream delta length hint must be non-negative.");
     }
     int previous = 0;
-    for (int index = 0; index < hint; index++) {
+    for (long index = 0; index < hint; index++) {
       final int current = bitInputStream.readByte() & 0xFF;
       bitOutputStream.writeByte((current - previous) & 0xFF);
       previous = current;
@@ -35,14 +33,12 @@ public final class StreamDeltaEncoder implements BitStreamCodec<Integer> {
 
   @Override
   public void decodeFrom(
-      final BitInputStream bitInputStream,
-      final BitOutputStream bitOutputStream,
-      final Integer hint) {
+      final BitInputStream bitInputStream, final BitOutputStream bitOutputStream, final Long hint) {
     if (hint == null || hint < 0) {
       throw new IllegalArgumentException("Stream delta length hint must be non-negative.");
     }
     int previous = 0;
-    for (int index = 0; index < hint; index++) {
+    for (long index = 0; index < hint; index++) {
       previous = (previous + (bitInputStream.readByte() & 0xFF)) & 0xFF;
       bitOutputStream.writeByte(previous);
     }

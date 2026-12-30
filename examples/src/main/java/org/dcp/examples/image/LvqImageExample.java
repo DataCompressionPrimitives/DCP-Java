@@ -91,30 +91,30 @@ public final class LvqImageExample {
     }
     final int bitsPerIndex =
         actualCodes <= 1 ? 1 : 32 - Integer.numberOfLeadingZeros(actualCodes - 1);
-    final ByteArrayBitOutputStream output = new ByteArrayBitOutputStream();
-    new UnsignedInteger(width, 16).writeTo(output);
-    new UnsignedInteger(height, 16).writeTo(output);
-    new UnsignedInteger(blockSize, 8).writeTo(output);
-    new UnsignedInteger(actualCodes, 8).writeTo(output);
-    for (final double[] vector : codebook) {
-      for (final double value : vector) {
-        new UnsignedInteger(clamp(value), 8).writeTo(output);
-      }
-    }
-    for (final double[] block : blocks) {
-      int winner = 0;
-      double bestDistance = distance(block, codebook[0]);
-      for (int code = 1; code < actualCodes; code++) {
-        final double candidate = distance(block, codebook[code]);
-        if (candidate < bestDistance) {
-          bestDistance = candidate;
-          winner = code;
+    try (ByteArrayBitOutputStream output = new ByteArrayBitOutputStream()) {
+      new UnsignedInteger(width, 16).writeTo(output);
+      new UnsignedInteger(height, 16).writeTo(output);
+      new UnsignedInteger(blockSize, 8).writeTo(output);
+      new UnsignedInteger(actualCodes, 8).writeTo(output);
+      for (final double[] vector : codebook) {
+        for (final double value : vector) {
+          new UnsignedInteger(clamp(value), 8).writeTo(output);
         }
       }
-      new UnsignedInteger(winner, bitsPerIndex).writeTo(output);
+      for (final double[] block : blocks) {
+        int winner = 0;
+        double bestDistance = distance(block, codebook[0]);
+        for (int code = 1; code < actualCodes; code++) {
+          final double candidate = distance(block, codebook[code]);
+          if (candidate < bestDistance) {
+            bestDistance = candidate;
+            winner = code;
+          }
+        }
+        new UnsignedInteger(winner, bitsPerIndex).writeTo(output);
+      }
+      return output.toByteArray();
     }
-    output.flushBits();
-    return output.toByteArray();
   }
 
   public static int[] decode(final byte[] encoded) {

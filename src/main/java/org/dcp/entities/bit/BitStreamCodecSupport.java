@@ -33,6 +33,8 @@ public final class BitStreamCodecSupport {
       final BitOutputStream bitOutputStream, final long value, final int sizeInBits) {
     if (sizeInBits <= Constants.BITS_IN_A_LONG - 1) {
       new UnsignedInteger(value, sizeInBits).writeTo(bitOutputStream);
+    } else if (sizeInBits == Constants.BITS_IN_A_LONG) {
+      BitUtil.writeUnsignedLong(bitOutputStream, value, sizeInBits);
     } else {
       new BigUnsignedInteger(java.math.BigInteger.valueOf(value), sizeInBits)
           .writeTo(bitOutputStream);
@@ -42,6 +44,9 @@ public final class BitStreamCodecSupport {
   public static long readUnsigned(final BitInputStream bitInputStream, final int sizeInBits) {
     if (sizeInBits <= Constants.BITS_IN_A_LONG - 1) {
       return new UnsignedInteger(sizeInBits).readFrom(bitInputStream).value();
+    }
+    if (sizeInBits == Constants.BITS_IN_A_LONG) {
+      return BitUtil.readUnsignedLong(bitInputStream, sizeInBits);
     }
     return new BigUnsignedInteger(sizeInBits).readFrom(bitInputStream).value().longValue();
   }
@@ -122,6 +127,17 @@ public final class BitStreamCodecSupport {
 
   public static long readSigned(final BitInputStream bitInputStream, final int sizeInBits) {
     return new Integer(sizeInBits).readFrom(bitInputStream).value();
+  }
+
+  public static int checkedIntLength(final Long hint, final String codecName) {
+    if (hint == null || hint < 0) {
+      throw new IllegalArgumentException(codecName + " length hint must be non-negative.");
+    }
+    if (hint > java.lang.Integer.MAX_VALUE) {
+      throw new IllegalArgumentException(
+          codecName + " length hint exceeds " + java.lang.Integer.MAX_VALUE + ". Value: " + hint);
+    }
+    return hint.intValue();
   }
 
   public static byte[] readBytes(final BitInputStream bitInputStream, final int count) {

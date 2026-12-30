@@ -22,15 +22,13 @@ import org.dcp.io.BitOutputStream;
  * <p>An adaptive finite-state bit model is cloned when a state becomes sufficiently frequent, and
  * bits are arithmetic coded using the state's zero/one counts.
  */
-public final class DmcCodec implements BitStreamCodec<Integer> {
+public final class DmcCodec implements BitStreamCodec<Long> {
 
   public DmcCodec() {}
 
   @Override
   public void encodeTo(
-      final BitOutputStream bitOutputStream,
-      final BitInputStream bitInputStream,
-      final Integer hint) {
+      final BitOutputStream bitOutputStream, final BitInputStream bitInputStream, final Long hint) {
     if (hint == null || hint < 0) {
       throw new IllegalArgumentException("DMC length hint must be non-negative.");
     }
@@ -38,7 +36,7 @@ public final class DmcCodec implements BitStreamCodec<Integer> {
     final Model model = new Model();
     final ArithmeticCodingEngine.Encoder encoder =
         new ArithmeticCodingEngine.Encoder(bitOutputStream);
-    for (int index = 0; index < hint; index++) {
+    for (long index = 0; index < hint; index++) {
       final int inputByte = bitInputStream.readByte() & 0xFF;
       for (int bitIndex = 7; bitIndex >= 0; bitIndex--) {
         final int bit = (inputByte >>> bitIndex) & 1;
@@ -59,9 +57,7 @@ public final class DmcCodec implements BitStreamCodec<Integer> {
 
   @Override
   public void decodeFrom(
-      final BitInputStream bitInputStream,
-      final BitOutputStream bitOutputStream,
-      final Integer hint) {
+      final BitInputStream bitInputStream, final BitOutputStream bitOutputStream, final Long hint) {
     if (hint == null || hint < 0) {
       throw new IllegalArgumentException("DMC length hint must be non-negative.");
     }
@@ -69,7 +65,7 @@ public final class DmcCodec implements BitStreamCodec<Integer> {
     final Model model = new Model();
     final ArithmeticCodingEngine.Decoder decoder =
         new ArithmeticCodingEngine.Decoder(bitInputStream);
-    for (int byteIndex = 0; byteIndex < hint; byteIndex++) {
+    for (long byteIndex = 0; byteIndex < hint; byteIndex++) {
       int value = 0;
       for (int bitIndex = 7; bitIndex >= 0; bitIndex--) {
         final State state = model.current();

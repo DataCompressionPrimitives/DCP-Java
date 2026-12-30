@@ -24,22 +24,20 @@ import org.dcp.io.BitOutputStream;
  * list of following symbols. A hit codes the list index with a unary code; a miss codes an escape
  * bit plus the literal byte.
  */
-public final class AcbCodec implements BitStreamCodec<Integer> {
+public final class AcbCodec implements BitStreamCodec<Long> {
 
   public AcbCodec() {}
 
   @Override
   public void encodeTo(
-      final BitOutputStream bitOutputStream,
-      final BitInputStream bitInputStream,
-      final Integer hint) {
+      final BitOutputStream bitOutputStream, final BitInputStream bitInputStream, final Long hint) {
     if (hint == null || hint < 0) {
       throw new IllegalArgumentException("ACB length hint must be non-negative.");
     }
     final HashMap<Long, ArrayList<Integer>> contexts = new HashMap<>();
     long history = 0;
     int historyLength = 0;
-    for (int index = 0; index < hint; index++) {
+    for (long index = 0; index < hint; index++) {
       final int symbol = bitInputStream.readByte() & 0xFF;
       final long key = contextKey(history, historyLength);
       ArrayList<Integer> predictions = contexts.get(key);
@@ -70,16 +68,14 @@ public final class AcbCodec implements BitStreamCodec<Integer> {
 
   @Override
   public void decodeFrom(
-      final BitInputStream bitInputStream,
-      final BitOutputStream bitOutputStream,
-      final Integer hint) {
+      final BitInputStream bitInputStream, final BitOutputStream bitOutputStream, final Long hint) {
     if (hint == null || hint < 0) {
       throw new IllegalArgumentException("ACB length hint must be non-negative.");
     }
     final HashMap<Long, ArrayList<Integer>> contexts = new HashMap<>();
     long history = 0;
     int historyLength = 0;
-    for (int index = 0; index < hint; index++) {
+    for (long index = 0; index < hint; index++) {
       final long key = contextKey(history, historyLength);
       ArrayList<Integer> predictions = contexts.get(key);
       final int symbol;

@@ -20,17 +20,19 @@ import org.dcp.io.BitOutputStream;
  * <p>Encodes and decodes standard frame headers and raw/RLE blocks directly over the supplied bit
  * streams without buffering the complete payload.
  */
-public final class ZstandardCodec implements BitStreamCodec<Integer> {
+public final class ZstandardCodec implements BitStreamCodec<Long> {
 
   public ZstandardCodec() {}
 
   @Override
   public void encodeTo(
-      final BitOutputStream bitOutputStream,
-      final BitInputStream bitInputStream,
-      final Integer hint) {
+      final BitOutputStream bitOutputStream, final BitInputStream bitInputStream, final Long hint) {
     if (hint == null || hint < 0) {
       throw new IllegalArgumentException("Zstandard length hint must be non-negative.");
+    }
+    if (hint > MAXIMUM_FRAME_CONTENT_SIZE) {
+      throw new IllegalArgumentException(
+          String.format("Zstandard content size out of range: %d", hint));
     }
     bitOutputStream.writeByte(MAGIC0);
     bitOutputStream.writeByte(MAGIC1);
@@ -43,9 +45,9 @@ public final class ZstandardCodec implements BitStreamCodec<Integer> {
       return;
     }
     final byte[] chunk = new byte[ENCODE_BLOCK_SIZE];
-    int remaining = hint;
+    long remaining = hint;
     while (remaining > 0) {
-      final int chunkSize = Math.min(ENCODE_BLOCK_SIZE, remaining);
+      final int chunkSize = (int) Math.min(ENCODE_BLOCK_SIZE, remaining);
       bitInputStream.readBytes(chunk, 0, chunkSize);
       final boolean lastBlock = chunkSize >= remaining;
       final byte firstByte = chunk[0];
@@ -69,9 +71,7 @@ public final class ZstandardCodec implements BitStreamCodec<Integer> {
 
   @Override
   public void decodeFrom(
-      final BitInputStream bitInputStream,
-      final BitOutputStream bitOutputStream,
-      final Integer hint) {
+      final BitInputStream bitInputStream, final BitOutputStream bitOutputStream, final Long hint) {
     if ((bitInputStream.readByte() & 0xFF) != MAGIC0
         || (bitInputStream.readByte() & 0xFF) != MAGIC1
         || (bitInputStream.readByte() & 0xFF) != MAGIC2
@@ -120,7 +120,7 @@ public final class ZstandardCodec implements BitStreamCodec<Integer> {
       if (fcsBytes == 2) {
         expectedLength += FRAME_CONTENT_SIZE_TWO_BYTE_OFFSET;
       }
-      if (expectedLength < 0 || expectedLength > Integer.MAX_VALUE) {
+      if (expectedLength < 0 || expectedLength > MAXIMUM_FRAME_CONTENT_SIZE) {
         throw new IllegalArgumentException(
             String.format("Zstandard content size out of range: %d", expectedLength));
       }
@@ -169,7 +169,7 @@ public final class ZstandardCodec implements BitStreamCodec<Integer> {
       } else {
         throw new IllegalArgumentException("Reserved Zstandard block type.");
       }
-      if (decodedBytes > Integer.MAX_VALUE - 8) {
+      if (decodedBytes > MAXIMUM_FRAME_CONTENT_SIZE) {
         throw new IllegalArgumentException("Zstandard output too large.");
       }
     }
@@ -195,6 +195,7 @@ public final class ZstandardCodec implements BitStreamCodec<Integer> {
   private static final int FRAME_HEADER_FCS_FLAG = 2;
   private static final int FRAME_HEADER_SINGLE_SEGMENT = 1;
   private static final int FRAME_HEADER_FCS_BYTES = 4;
+  private static final long MAXIMUM_FRAME_CONTENT_SIZE = 0xFFFFFFFFL;
   private static final int FRAME_HEADER_DESCRIPTOR =
       (FRAME_HEADER_FCS_FLAG << 6) | (FRAME_HEADER_SINGLE_SEGMENT << 5);
   private static final int FRAME_CONTENT_SIZE_TWO_BYTE_OFFSET = 256;

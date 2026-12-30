@@ -24,7 +24,7 @@ import org.dcp.io.BitOutputStream;
  * <p>Streaming hint: the number of ASCII characters for {@link #encodeTo} and the number of decoded
  * characters for {@link #decodeFrom}.
  */
-public final class MorseCodec implements BitStreamCodec<Integer> {
+public final class MorseCodec implements BitStreamCodec<Long> {
 
   private static final int DOT = 1;
   private static final int DASH = 2;
@@ -38,13 +38,11 @@ public final class MorseCodec implements BitStreamCodec<Integer> {
 
   @Override
   public void encodeTo(
-      final BitOutputStream bitOutputStream,
-      final BitInputStream bitInputStream,
-      final Integer hint) {
+      final BitOutputStream bitOutputStream, final BitInputStream bitInputStream, final Long hint) {
     if (hint == null || hint < 0) {
       throw new IllegalArgumentException("Morse length hint must be non-negative.");
     }
-    for (int index = 0; index < hint; index++) {
+    for (long index = 0; index < hint; index++) {
       final char character = (char) new UnsignedInteger(8).readFrom(bitInputStream).value();
       if (character == ' ') {
         writeToken(bitOutputStream, WORD_SPACE);
@@ -64,14 +62,12 @@ public final class MorseCodec implements BitStreamCodec<Integer> {
 
   @Override
   public void decodeFrom(
-      final BitInputStream bitInputStream,
-      final BitOutputStream bitOutputStream,
-      final Integer hint) {
+      final BitInputStream bitInputStream, final BitOutputStream bitOutputStream, final Long hint) {
     if (hint == null || hint < 0) {
       throw new IllegalArgumentException("Morse length hint must be non-negative.");
     }
     final StringBuilder currentMorse = new StringBuilder();
-    int produced = 0;
+    long produced = 0;
     while (produced < hint) {
       final int token = (int) new UnsignedInteger(2).readFrom(bitInputStream).value();
       if (token == DOT) {

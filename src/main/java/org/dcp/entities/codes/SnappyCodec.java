@@ -9,6 +9,7 @@
 package org.dcp.entities.codes;
 
 import org.dcp.entities.bit.BitStreamCodec;
+import org.dcp.entities.bit.BitStreamCodecSupport;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
 
@@ -19,7 +20,7 @@ import org.dcp.io.BitOutputStream;
  * directly. The decoder uses a fixed 64 KiB history window and writes decoded bytes as they are
  * reconstructed.
  */
-public final class SnappyCodec implements BitStreamCodec<Integer> {
+public final class SnappyCodec implements BitStreamCodec<Long> {
 
   private static final int WINDOW_SIZE = 1 << 16;
   private static final int WINDOW_MASK = WINDOW_SIZE - 1;
@@ -28,14 +29,10 @@ public final class SnappyCodec implements BitStreamCodec<Integer> {
 
   @Override
   public void encodeTo(
-      final BitOutputStream bitOutputStream,
-      final BitInputStream bitInputStream,
-      final Integer hint) {
-    if (hint == null || hint < 0) {
-      throw new IllegalArgumentException("Snappy length hint must be non-negative.");
-    }
-    final byte[] input = new byte[hint];
-    bitInputStream.readBytes(input, 0, hint);
+      final BitOutputStream bitOutputStream, final BitInputStream bitInputStream, final Long hint) {
+    final int length = BitStreamCodecSupport.checkedIntLength(hint, "Snappy");
+    final byte[] input = new byte[length];
+    bitInputStream.readBytes(input, 0, length);
     writeVarint(bitOutputStream, input.length);
     if (input.length == 0) return;
     final Lz77MatchFinder finder = new Lz77MatchFinder(input, 65535, 4, 256);
@@ -61,9 +58,7 @@ public final class SnappyCodec implements BitStreamCodec<Integer> {
 
   @Override
   public void decodeFrom(
-      final BitInputStream bitInputStream,
-      final BitOutputStream bitOutputStream,
-      final Integer hint) {
+      final BitInputStream bitInputStream, final BitOutputStream bitOutputStream, final Long hint) {
     final long uncompressedLength = readVarint(bitInputStream);
     if (uncompressedLength < 0 || uncompressedLength > Integer.MAX_VALUE) {
       throw new IllegalArgumentException(

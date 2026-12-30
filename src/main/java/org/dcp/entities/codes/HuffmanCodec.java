@@ -20,28 +20,22 @@ import org.dcp.io.BitOutputStream;
  * <p>Encoded bytes contain a 32-bit symbol count, a serialized prefix tree, and the Huffman coded
  * symbols padded to a byte boundary.
  */
-public final class HuffmanCodec implements BitStreamCodec<Integer> {
+public final class HuffmanCodec implements BitStreamCodec<Long> {
 
   public HuffmanCodec() {}
 
   @Override
   public void encodeTo(
-      final BitOutputStream bitOutputStream,
-      final BitInputStream bitInputStream,
-      final Integer hint) {
-    if (hint == null || hint < 0) {
-      throw new IllegalArgumentException("HuffmanCodec length hint must be non-negative.");
-    }
-    if (hint == 0) return;
-    final byte[] input = BitStreamCodecSupport.readBytes(bitInputStream, hint);
+      final BitOutputStream bitOutputStream, final BitInputStream bitInputStream, final Long hint) {
+    final int length = BitStreamCodecSupport.checkedIntLength(hint, "HuffmanCodec");
+    if (length == 0) return;
+    final byte[] input = BitStreamCodecSupport.readBytes(bitInputStream, length);
     PrefixCodecSupport.encodePayload(bitOutputStream, input, buildTree(input));
   }
 
   @Override
   public void decodeFrom(
-      final BitInputStream bitInputStream,
-      final BitOutputStream bitOutputStream,
-      final Integer hint) {
+      final BitInputStream bitInputStream, final BitOutputStream bitOutputStream, final Long hint) {
     if (hint == null || hint < 0) {
       throw new IllegalArgumentException("HuffmanCodec length hint must be non-negative.");
     }

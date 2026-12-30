@@ -46,20 +46,20 @@ public final class CodecTestSupport {
     return output.toByteArray();
   }
 
-  public static byte[] encode(final BitStreamCodec<Integer> codec, final byte[] input) {
-    return encode(codec, input, Integer.valueOf(input.length));
+  public static byte[] encode(final BitStreamCodec<Long> codec, final byte[] input) {
+    return encode(codec, input, Long.valueOf(input.length));
   }
 
   public static byte[] decode(
-      final BitStreamCodec<Integer> codec, final byte[] encoded, final int hint) {
-    return decode(codec, encoded, Integer.valueOf(hint));
+      final BitStreamCodec<Long> codec, final byte[] encoded, final long hint) {
+    return decode(codec, encoded, Long.valueOf(hint));
   }
 
-  public static byte[] decodeRaw(final BitStreamCodec<Integer> codec, final byte[] encoded) {
-    return decode(codec, encoded, (Integer) null);
+  public static byte[] decodeRaw(final BitStreamCodec<Long> codec, final byte[] encoded) {
+    return decode(codec, encoded, (Long) null);
   }
 
-  public static byte[] roundTrip(final BitStreamCodec<Integer> codec, final byte[] input) {
+  public static byte[] roundTrip(final BitStreamCodec<Long> codec, final byte[] input) {
     final byte[] encoded = encode(codec, input);
     return decode(codec, encoded, input.length);
   }

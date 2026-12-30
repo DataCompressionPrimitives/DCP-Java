@@ -21,15 +21,13 @@ import org.dcp.io.BitOutputStream;
  * count 1 for every byte value. Encoded data stores the original length followed by arithmetic
  * coded bits and zero padding for decoder look-ahead.
  */
-public final class ArithmeticCodec implements BitStreamCodec<Integer> {
+public final class ArithmeticCodec implements BitStreamCodec<Long> {
 
   public ArithmeticCodec() {}
 
   @Override
   public void encodeTo(
-      final BitOutputStream bitOutputStream,
-      final BitInputStream bitInputStream,
-      final Integer hint) {
+      final BitOutputStream bitOutputStream, final BitInputStream bitInputStream, final Long hint) {
     if (hint == null || hint < 0) {
       throw new IllegalArgumentException("Arithmetic length hint must be non-negative.");
     }
@@ -37,7 +35,7 @@ public final class ArithmeticCodec implements BitStreamCodec<Integer> {
     final AdaptiveFrequencyModel model = new AdaptiveFrequencyModel();
     final ArithmeticCodingEngine.Encoder encoder =
         new ArithmeticCodingEngine.Encoder(bitOutputStream);
-    for (int index = 0; index < hint; index++) {
+    for (long index = 0; index < hint; index++) {
       final int symbol = bitInputStream.readByte() & 0xFF;
       final long symbolLow = model.cumulative(symbol);
       final long symbolHigh = symbolLow + model.frequency(symbol);
@@ -50,9 +48,7 @@ public final class ArithmeticCodec implements BitStreamCodec<Integer> {
 
   @Override
   public void decodeFrom(
-      final BitInputStream bitInputStream,
-      final BitOutputStream bitOutputStream,
-      final Integer hint) {
+      final BitInputStream bitInputStream, final BitOutputStream bitOutputStream, final Long hint) {
     if (hint == null || hint < 0) {
       throw new IllegalArgumentException("Arithmetic length hint must be non-negative.");
     }
@@ -60,7 +56,7 @@ public final class ArithmeticCodec implements BitStreamCodec<Integer> {
     final AdaptiveFrequencyModel model = new AdaptiveFrequencyModel();
     final ArithmeticCodingEngine.Decoder decoder =
         new ArithmeticCodingEngine.Decoder(bitInputStream);
-    for (int index = 0; index < hint; index++) {
+    for (long index = 0; index < hint; index++) {
       final long value = decoder.value(model.total());
       final int symbol = model.symbolForValue(value);
       final long symbolLow = model.cumulative(symbol);

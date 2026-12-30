@@ -22,28 +22,22 @@ import org.dcp.io.BitOutputStream;
  * close to equal as possible. The serialized format is shared with {@link HuffmanCodec}: a 32-bit
  * symbol count, a prefix tree, and the coded symbols padded to a byte boundary.
  */
-public final class ShannonFanoCodec implements BitStreamCodec<Integer> {
+public final class ShannonFanoCodec implements BitStreamCodec<Long> {
 
   public ShannonFanoCodec() {}
 
   @Override
   public void encodeTo(
-      final BitOutputStream bitOutputStream,
-      final BitInputStream bitInputStream,
-      final Integer hint) {
-    if (hint == null || hint < 0) {
-      throw new IllegalArgumentException("ShannonFanoCodec length hint must be non-negative.");
-    }
-    if (hint == 0) return;
-    final byte[] input = BitStreamCodecSupport.readBytes(bitInputStream, hint);
+      final BitOutputStream bitOutputStream, final BitInputStream bitInputStream, final Long hint) {
+    final int length = BitStreamCodecSupport.checkedIntLength(hint, "ShannonFanoCodec");
+    if (length == 0) return;
+    final byte[] input = BitStreamCodecSupport.readBytes(bitInputStream, length);
     PrefixCodecSupport.encodePayload(bitOutputStream, input, buildTree(input));
   }
 
   @Override
   public void decodeFrom(
-      final BitInputStream bitInputStream,
-      final BitOutputStream bitOutputStream,
-      final Integer hint) {
+      final BitInputStream bitInputStream, final BitOutputStream bitOutputStream, final Long hint) {
     if (hint == null || hint < 0) {
       throw new IllegalArgumentException("ShannonFanoCodec length hint must be non-negative.");
     }

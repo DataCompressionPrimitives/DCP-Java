@@ -22,20 +22,18 @@ import org.dcp.io.BitOutputStream;
  * <p>Streaming hint: the number of input bytes for {@link #encodeTo} and the number of decoded
  * output bytes for {@link #decodeFrom}.
  */
-public final class MoveToFrontCodec implements BitStreamCodec<Integer> {
+public final class MoveToFrontCodec implements BitStreamCodec<Long> {
 
   public MoveToFrontCodec() {}
 
   @Override
   public void encodeTo(
-      final BitOutputStream bitOutputStream,
-      final BitInputStream bitInputStream,
-      final Integer hint) {
+      final BitOutputStream bitOutputStream, final BitInputStream bitInputStream, final Long hint) {
     if (hint == null || hint < 0) {
       throw new IllegalArgumentException("MTF length hint must be non-negative.");
     }
     final int[] list = initialList();
-    for (int index = 0; index < hint; index++) {
+    for (long index = 0; index < hint; index++) {
       final int symbol = (int) new UnsignedInteger(8).readFrom(bitInputStream).value();
       final int position = findPosition(list, symbol);
       new UnsignedInteger(position, 8).writeTo(bitOutputStream);
@@ -45,14 +43,12 @@ public final class MoveToFrontCodec implements BitStreamCodec<Integer> {
 
   @Override
   public void decodeFrom(
-      final BitInputStream bitInputStream,
-      final BitOutputStream bitOutputStream,
-      final Integer hint) {
+      final BitInputStream bitInputStream, final BitOutputStream bitOutputStream, final Long hint) {
     if (hint == null || hint < 0) {
       throw new IllegalArgumentException("MTF length hint must be non-negative.");
     }
     final int[] list = initialList();
-    for (int index = 0; index < hint; index++) {
+    for (long index = 0; index < hint; index++) {
       final int position = (int) new UnsignedInteger(8).readFrom(bitInputStream).value();
       final int symbol = list[position];
       new UnsignedInteger(symbol, 8).writeTo(bitOutputStream);

@@ -21,7 +21,7 @@ public class CodecCoverageTest {
   public void testCodecsOnPublicJpegBytes() throws Exception {
     final byte[] payload = PublicDatasetSupport.readResource("/public/libjpeg-turbo/testorig.jpg");
     int compressed = 0;
-    for (final BitStreamCodec<Integer> codec : CodecShowcaseExample.codecs()) {
+    for (final BitStreamCodec<Long> codec : CodecShowcaseExample.codecs()) {
       final byte[] encoded = CodecTestSupport.encode(codec, payload);
       final byte[] decoded = CodecTestSupport.decode(codec, encoded, payload.length);
       assertArrayEquals(codec.getClass().getSimpleName(), payload, decoded);
@@ -33,7 +33,7 @@ public class CodecCoverageTest {
   @Test
   public void testCodecsOnSyntheticPayload() {
     final byte[] payload = CodecShowcaseExample.samplePayload();
-    for (final BitStreamCodec<Integer> codec : CodecShowcaseExample.codecs()) {
+    for (final BitStreamCodec<Long> codec : CodecShowcaseExample.codecs()) {
       final byte[] encoded = ExampleStreams.encode(codec, payload);
       final byte[] decoded = ExampleStreams.decode(codec, encoded, payload.length);
       assertArrayEquals(codec.getClass().getSimpleName(), payload, decoded);
@@ -47,7 +47,7 @@ public class CodecCoverageTest {
                 + "interleaved ANS compress symbolic and textual streams. ")
             .toString()
             .getBytes(java.nio.charset.StandardCharsets.UTF_8);
-    for (final BitStreamCodec<Integer> codec : CodecShowcaseExample.extendedCodecs()) {
+    for (final BitStreamCodec<Long> codec : CodecShowcaseExample.extendedCodecs()) {
       final byte[] encoded = CodecTestSupport.encode(codec, payload);
       final byte[] decoded = CodecTestSupport.decode(codec, encoded, payload.length);
       assertArrayEquals(codec.getClass().getSimpleName(), payload, decoded);

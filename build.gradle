@@ -28,7 +28,7 @@ if (spotlessSupported) {
 // Project Metadata
 // =====================
 group = 'org.dcp'
-version = providers.gradleProperty('releaseVersion').orElse('1.3.0').get()
+version = providers.gradleProperty('releaseVersion').orElse('2.0.0').get()
 base {
     archivesName = 'dcp-java'
 }
@@ -229,8 +229,33 @@ tasks.register('toolsJavadocJar', Jar) {
     from layout.buildDirectory.dir('docs/javadocTools')
 }
 
+tasks.register('examplesJar', Jar) {
+    group = 'Build'
+    description = 'Assembles the examples jar.'
+    archiveBaseName.set('dcp-java-examples')
+    from sourceSets.examples.output
+}
+
+tasks.register('examplesSourcesJar', Jar) {
+    group = 'Build'
+    description = 'Assembles the examples sources jar.'
+    archiveBaseName.set('dcp-java-examples')
+    archiveClassifier.set('sources')
+    from sourceSets.examples.allSource
+}
+
+tasks.register('examplesJavadocJar', Jar) {
+    group = 'Build'
+    description = 'Assembles the examples Javadoc jar.'
+    archiveBaseName.set('dcp-java-examples')
+    archiveClassifier.set('javadoc')
+    dependsOn 'javadocExamples'
+    from layout.buildDirectory.dir('docs/javadocExamples')
+}
+
 tasks.named('assemble') {
     dependsOn 'toolsJar', 'toolsSourcesJar', 'toolsJavadocJar'
+    dependsOn 'examplesJar', 'examplesSourcesJar', 'examplesJavadocJar'
 }
 
 tasks.named('build') {
@@ -314,6 +339,34 @@ publishing {
             pom {
                 name = 'Data Compression Primitives (DCP) for Java - tools'
                 description = 'Documentation and build tools for Data Compression Primitives for Java.'
+                url = 'https://github.com/DataCompressionPrimitives/DCP-Java'
+                licenses {
+                    license {
+                        name = 'Apache License, Version 2.0'
+                        url = 'https://www.apache.org/licenses/LICENSE-2.0'
+                    }
+                }
+                scm {
+                    connection = 'scm:git:https://github.com/DataCompressionPrimitives/DCP-Java.git'
+                    developerConnection = 'scm:git:ssh://git@github.com/DataCompressionPrimitives/DCP-Java.git'
+                    url = 'https://github.com/DataCompressionPrimitives/DCP-Java'
+                }
+                developers {
+                    developer {
+                        id = 'guilt'
+                        name = 'Karthik Kumar Viswanathan'
+                    }
+                }
+            }
+        }
+        examplesJava(MavenPublication) {
+            artifactId = 'dcp-java-examples'
+            artifact tasks.named('examplesJar')
+            artifact tasks.named('examplesSourcesJar')
+            artifact tasks.named('examplesJavadocJar')
+            pom {
+                name = 'Data Compression Primitives (DCP) for Java - examples'
+                description = 'Runnable example codecs and datasets for Data Compression Primitives for Java.'
                 url = 'https://github.com/DataCompressionPrimitives/DCP-Java'
                 licenses {
                     license {

@@ -27,23 +27,26 @@ import org.dcp.entities.codes.HuffmanCodec;
 import org.dcp.io.impl.ByteArrayBitInputStream;
 import org.dcp.io.impl.ByteArrayBitOutputStream;
 
-BitStreamCodec<Integer> codec = new HuffmanCodec();
+BitStreamCodec<Long> codec = new HuffmanCodec();
 byte[] input = "compression primitives".getBytes(java.nio.charset.StandardCharsets.UTF_8);
 
-ByteArrayBitOutputStream encoded = new ByteArrayBitOutputStream();
-codec.encodeTo(encoded, new ByteArrayBitInputStream(input), input.length);
-encoded.flushBits();
-byte[] compressed = encoded.toByteArray();
+byte[] compressed;
+try (ByteArrayBitOutputStream encoded = new ByteArrayBitOutputStream()) {
+    codec.encodeTo(encoded, new ByteArrayBitInputStream(input), (long) input.length);
+    compressed = encoded.toByteArray();
+}
 
-ByteArrayBitOutputStream decoded = new ByteArrayBitOutputStream();
-codec.decodeFrom(new ByteArrayBitInputStream(compressed), decoded, input.length);
-decoded.flushBits();
-byte[] restored = decoded.toByteArray();
+byte[] restored;
+try (ByteArrayBitOutputStream decoded = new ByteArrayBitOutputStream()) {
+    codec.decodeFrom(new ByteArrayBitInputStream(compressed), decoded, (long) input.length);
+    restored = decoded.toByteArray();
+}
 ```
 
-The `Integer` hint is the number of bytes to encode and, for `decodeFrom`, the
-number of decoded bytes to produce. Other codec families can define their own
-hint type.
+`BitOutputStream` extends `Closeable`; `close()` calls `flushBits()`, so
+try-with-resources flushes trailing bits automatically. The `Long` hint is the
+number of bytes to encode and, for `decodeFrom`, the number of decoded bytes to
+produce. Other codec families can define their own hint type.
 
 For streaming I/O use `ChannelBitInputStream` / `ChannelBitOutputStream` around
 `java.nio.channels.ReadableByteChannel` / `WritableByteChannel`. Both provide
@@ -59,8 +62,7 @@ buffered byte fast paths, emit no extra framing, and expose
 | Arrays and containers | Array, IndexedArray, SparseArray, MapSerDe, ObjectSerDe, RoaringBitmap |
 | Prefix and statistical codecs | Huffman, canonical Huffman, adaptive Huffman, Shannon-Fano, Tunstall, Arithmetic, Range, interleaved ANS, ACB, CABAC, DMC, CTW, PPM, N-gram |
 | Dictionary and transform codecs | RLE, MTF, BPE, LZ77 (`LzCodec`), trie-backed LZW (`LzwCodec`), hash-chain `Lz77MatchFinder`, Snappy, Zstandard subset, Brotli, BWT, Delta |
-| Signal math and time series | `FastFourierTransform`, `DiscreteCosineTransform`, `DiscreteWaveletTransform` (Haar/5-3/9-7 lifting), `ModifiedDiscreteCosineTransform`, `TimeSeriesCodec` (delta-of-delta, Gorilla XOR doubles) |
-| Signal math and filters | `FastFourierTransform`, `DiscreteCosineTransform` (1D/2D), `DiscreteWaveletTransform` (float/int Haar/5-3/9-7), `ModifiedDiscreteCosineTransform` (direct + FFT fast path), `HadamardTransform`, scalar/vector quantization, `PredictiveFilter`, `PerceptualWeights`, `WaveGenerator` |
+| Signal math, transforms and filtering | `FastFourierTransform`, `DiscreteCosineTransform` (1D/2D), `DiscreteWaveletTransform` (float/int Haar/5-3/9-7 lifting), `ModifiedDiscreteCosineTransform` (direct + FFT fast path), `HadamardTransform`, `TimeSeriesCodec` (delta-of-delta, Gorilla XOR doubles), scalar/vector quantization, `PredictiveFilter`, `PerceptualWeights`, `WaveGenerator` |
 | Video primitives | `Quadtree`, `IntraPredictor`, `MotionPredictor`, `LoopFilter` |
 | Deduplication primitives | `RollingHash`, `ContentDefinedChunker` |
 | Columnar/analytical primitives | `FrameOfReference` (FOR + bit-packing), `ByteStreamSplit` (32/64-bit BSS), `AlpCodec` (lossless float/double), `FsstCodec` (static substring dictionary) |
@@ -68,17 +70,18 @@ buffered byte fast paths, emit no extra framing, and expose
 | Learned compression | `LatentHyperprior`, `LatentEntropyModel`, `LaplaceLatentEntropyModel`, `LatentResidualCodec` |
 | Symbol codecs | Morse, Varicode, Smaz, VariableName, DNA-style `SymbolSequenceCodec`, generic `Trie<T>` and string `StringTrie` |
 | Lossy primitives | Banding, clustering, vector/scalar quantizers, PCA-style sampling, LVQ example, Bloom filter, HyperLogLog |
-| Examples | DNA symbols, PNG decoding, baseline JPEG encoding, LVQ images, MP3-style audio, MP4-style I/P/B frames |
+| Examples | DNA symbols, PNG decoding, baseline JPEG encoding, JPEG 2000 wavelet imaging, LVQ images, MP3-style audio, MP4-style I/P/B frames, VVC-style intra frame, codec showcase |
 
 See the [implementation status table](IMPLEMENTATIONS.md) for the full list.
 
 ## Use from another project
 
-Published artifacts use group `org.dcp`: the library artifact `dcp-java` and
-the documentation tool artifact `dcp-java-tools` share the release version
-(`1.3.0` for the current release). Releases are published to GitHub Packages
-and attached to GitHub Releases as `dcp-java-<version>.jar` and
-`dcp-java-tools-<version>.jar`, plus sources and Javadoc jars for both.
+Published artifacts use group `org.dcp`: the library artifact `dcp-java`, the
+documentation tool artifact `dcp-java-tools`, and the example artifact
+`dcp-java-examples` share the release version (`2.0.0` for the current
+release). Releases are published to GitHub Packages and attached to GitHub
+Releases as `dcp-java-<version>.jar`, `dcp-java-tools-<version>.jar` and
+`dcp-java-examples-<version>.jar`, plus sources and Javadoc jars for all three.
 
 ### Gradle
 
@@ -95,7 +98,7 @@ repositories {
 }
 
 dependencies {
-    implementation("org.dcp:dcp-java:1.3.0")
+    implementation("org.dcp:dcp-java:2.0.0")
 }
 ```
 
@@ -103,6 +106,7 @@ Kotlin DSL:
 
 ```kotlin
 repositories {
+    mavenCentral()
     maven {
         url = uri("https://maven.pkg.github.com/DataCompressionPrimitives/DCP-Java")
         credentials {
@@ -115,13 +119,13 @@ repositories {
 }
 
 dependencies {
-    implementation("org.dcp:dcp-java:1.3.0")
+    implementation("org.dcp:dcp-java:2.0.0")
 }
 ```
 
 ### Maven
 
-Verified with Maven 3.9.9 against GitHub Packages (`org.dcp:dcp-java:1.3.0`). Add the GitHub Packages repository to `pom.xml`:
+Verified with Maven 3.9.9 against GitHub Packages. Add the GitHub Packages repository to `pom.xml`:
 
 ```xml
 <repositories>
@@ -135,7 +139,7 @@ Verified with Maven 3.9.9 against GitHub Packages (`org.dcp:dcp-java:1.3.0`). Ad
   <dependency>
     <groupId>org.dcp</groupId>
     <artifactId>dcp-java</artifactId>
-    <version>1.3.0</version>
+    <version>2.0.0</version>
   </dependency>
 </dependencies>
 ```
@@ -175,7 +179,7 @@ Add credentials in `~/.m2/settings.xml` (use a GitHub token with
 
 ```xml
 <dependencies>
-  <dependency org="org.dcp" name="dcp-java" rev="1.3.0"/>
+  <dependency org="org.dcp" name="dcp-java" rev="2.0.0"/>
 </dependencies>
 ```
 
@@ -189,7 +193,7 @@ credentials += Credentials(
   sys.env("GITHUB_ACTOR"),
   sys.env("GITHUB_TOKEN")
 )
-libraryDependencies += "org.dcp" % "dcp-java" % "1.3.0"
+libraryDependencies += "org.dcp" % "dcp-java" % "2.0.0"
 ```
 
 ### Clojure (Leiningen / deps.edn)
@@ -200,14 +204,14 @@ Leiningen `project.clj`:
 :repositories [["github" {:url "https://maven.pkg.github.com/DataCompressionPrimitives/DCP-Java"
                           :username :env/GITHUB_ACTOR
                           :password :env/GITHUB_TOKEN}]]
-:dependencies [[org.dcp/dcp-java "1.3.0"]]
+:dependencies [[org.dcp/dcp-java "2.0.0"]]
 ```
 
 Clojure CLI `deps.edn` (uses `~/.m2/settings.xml` GitHub credentials):
 
 ```clojure
 {:mvn/repos {"github" {:url "https://maven.pkg.github.com/DataCompressionPrimitives/DCP-Java"}}
- :deps {org.dcp/dcp-java {:mvn/version "1.3.0"}}}
+ :deps {org.dcp/dcp-java {:mvn/version "2.0.0"}}}
 ```
 
 ### Groovy Grape
@@ -216,7 +220,7 @@ Clojure CLI `deps.edn` (uses `~/.m2/settings.xml` GitHub credentials):
 @Grapes([
   @GrabResolver(name = "github",
       root = "https://maven.pkg.github.com/DataCompressionPrimitives/DCP-Java"),
-  @Grab("org.dcp:dcp-java:1.3.0")
+  @Grab("org.dcp:dcp-java:2.0.0")
 ])
 ```
 
@@ -227,8 +231,8 @@ Download `dcp-java-<version>.jar` from the
 and put it on the classpath:
 
 ```sh
-javac -cp dcp-java-1.3.0.jar MyApp.java
-java -cp .:dcp-java-1.3.0.jar MyApp
+javac -cp dcp-java-2.0.0.jar MyApp.java
+java -cp .:dcp-java-2.0.0.jar MyApp
 ```
 
 On Windows use `;` instead of `:` in the classpath.
@@ -241,7 +245,7 @@ Build and install into the local Maven repository without any remote account:
 ./gradlew publishToMavenLocal
 ```
 
-Then consume `org.dcp:dcp-java:1.3.0` from `~/.m2/repository` as usual.
+Then consume `org.dcp:dcp-java:2.0.0` from `~/.m2/repository` as usual.
 
 ## Streaming model
 
@@ -258,12 +262,19 @@ Important properties:
 
 - Output is written directly to the supplied `BitOutputStream`; input is read
   directly from the supplied `BitInputStream`.
-- `encodeTo` never requires the input to be buffered by the caller. Some
-  codecs that need a frequency table internally buffer the hinted input, while
-  decode paths stream output.
-- Byte codecs use an `Integer` hint: input byte count for encoding and decoded
-  byte count for decoding. Self-describing formats such as Zstandard frames can
-  ignore or validate the decode hint.
+- `encodeTo` never requires the input to be buffered by the caller, but some
+  codecs internally buffer the hinted input during encoding. This includes
+  two-pass statistical/table-building codecs and match-finding codecs such as
+  `HuffmanCodec`, `CanonicalHuffmanCodec`, `ShannonFanoCodec`, `TunstallCodec`,
+  `AnsCodec`, `InterleavedAnsCodec`, `BpeCodec`, `BurrowsWheelerCodec`,
+  `FsstCodec`, `LzCodec`, `LzwCodec`, `BrotliCodec` and `SnappyCodec`; plan
+  memory for `hint` bytes plus their tables. Decode paths stream output.
+- Byte codecs use a `Long` hint: input byte count for encoding and decoded byte
+  count for decoding. Fixed-hint codecs honor that exact count. Self-describing
+  formats such as Zstandard frames carry their own sizes and may validate or
+  ignore the decode hint; they never silently truncate a fixed-hint stream.
+  Array-backed codecs may reject hints above `Integer.MAX_VALUE` with a clear
+  error; streaming paths use `long` counters.
 - The legacy `byte[] encode(...)` / `byte[] decode(...)` codec APIs were
   removed; tests use the shared streaming test helper in
   `src/test/java/org/dcp/test/entities/codes/CodecTestSupport.java`, or the
@@ -280,11 +291,22 @@ keys into canonical symbol instances. `SymbolSequenceCodec` compresses an
 SymbolSequenceCodec<DNASymbol> codec =
     new SymbolSequenceCodec<>(DNASymbol::fromKey);
 ByteArrayBitOutputStream out = new ByteArrayBitOutputStream();
-codec.writeTo(out, new SymbolIterator<>(DNASymbol.alphabet(), dnaKeys));
+try (out) {
+    codec.writeTo(out, new SymbolIterator<>(DNASymbol.alphabet(), dnaKeys));
+}
+List<DNASymbol> restored =
+    codec.readFrom(new ByteArrayBitInputStream(out.toByteArray()));
 ```
+
+`SymbolSequenceCodec` uses `writeTo` / `readFrom` for the symbol-sequence
+contract rather than the byte-oriented `encodeTo` / `decodeFrom` pair.
 
 The DNA example compresses a real 500-base TP53 transcript fragment
 (`NM_000546.6:1-500`) from 500 bases to 157 bytes and reconstructs it exactly.
+Of those bytes, 125 are the 2-bit-per-base payload; the other 32 are the
+self-describing header (4-byte symbol count, 4-byte alphabet size and four
+6-byte alphabet entries), so this is a lossless packing example rather than an
+entropy-coded gain.
 The `DNASymbol` test fixture deliberately gives A, C, G and T the same
 `indexValue` (0) to prove uniqueness comes from the multiton key, not the index.
 
@@ -318,17 +340,18 @@ sources and attribution.
 
 ## Build and test
 
-Requirements: JDK 8+ and the Gradle wrapper. The library is compiled for Java
-8 bytecode. JDK 25 and newer are tested through Gradle Java toolchains while
-Gradle itself runs on JDK 17.
+Requirements: the Gradle wrapper runs directly on JDK 8-24. The library always
+targets Java 8 bytecode, including when compiled with a newer JDK. JDK 25 and
+newer are tested by running Gradle on JDK 17 and selecting the target JDK via a
+Java toolchain.
 
 ```sh
 ./gradlew test                 # unit, codec, error, performance, example tests
-./gradlew clean build          # library and tools jars, sources, Javadoc, checks
+./gradlew clean build          # library, tools and examples jars, sources, Javadoc, checks
 ./gradlew lint                 # license headers and spotless formatting
 ./gradlew format               # auto-format and add license headers
 ./gradlew buildDocsSite        # Javadoc for all source sets and the Pages site
-./gradlew publishToMavenLocal  # install org.dcp:dcp-java and dcp-java-tools
+./gradlew publishToMavenLocal  # install org.dcp:dcp-java, dcp-java-tools and dcp-java-examples
 ```
 
 On Windows use `gradlew.bat`. To build with JDK 25 or newer, run Gradle with

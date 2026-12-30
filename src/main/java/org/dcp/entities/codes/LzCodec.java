@@ -23,7 +23,7 @@ import org.dcp.io.BitOutputStream;
  * <p>Tokens are a literal flag plus 8-bit byte, or a match flag plus a 12-bit backward distance
  * (1..4096) and 8-bit length minus three (3..258). The decoder keeps only a sliding window.
  */
-public final class LzCodec implements BitStreamCodec<Integer> {
+public final class LzCodec implements BitStreamCodec<Long> {
 
   private static final int WINDOW_BITS = 12;
   private static final int WINDOW_SIZE = 1 << WINDOW_BITS;
@@ -36,14 +36,10 @@ public final class LzCodec implements BitStreamCodec<Integer> {
 
   @Override
   public void encodeTo(
-      final BitOutputStream bitOutputStream,
-      final BitInputStream bitInputStream,
-      final Integer hint) {
-    if (hint == null || hint < 0) {
-      throw new IllegalArgumentException("LZ length hint must be non-negative.");
-    }
-    if (hint == 0) return;
-    final byte[] input = BitStreamCodecSupport.readBytes(bitInputStream, hint);
+      final BitOutputStream bitOutputStream, final BitInputStream bitInputStream, final Long hint) {
+    final int length = BitStreamCodecSupport.checkedIntLength(hint, "LZ");
+    if (length == 0) return;
+    final byte[] input = BitStreamCodecSupport.readBytes(bitInputStream, length);
     final Lz77MatchFinder finder =
         new Lz77MatchFinder(input, MAXIMUM_DISTANCE, MINIMUM_MATCH, MAXIMUM_MATCH);
     int position = 0;
@@ -69,20 +65,18 @@ public final class LzCodec implements BitStreamCodec<Integer> {
 
   @Override
   public void decodeFrom(
-      final BitInputStream bitInputStream,
-      final BitOutputStream bitOutputStream,
-      final Integer hint) {
+      final BitInputStream bitInputStream, final BitOutputStream bitOutputStream, final Long hint) {
     if (hint == null || hint < 0) {
       throw new IllegalArgumentException("LZ length hint must be non-negative.");
     }
     final byte[] window = new byte[WINDOW_SIZE];
-    int outputPosition = 0;
+    long outputPosition = 0;
     while (outputPosition < hint) {
       final boolean isMatch = bitInputStream.readBit().value();
       if (!isMatch) {
         final int literal =
             (int) new UnsignedInteger(BITS_IN_A_BYTE).readFrom(bitInputStream).value();
-        window[outputPosition % WINDOW_SIZE] = (byte) literal;
+        window[(int) (outputPosition % WINDOW_SIZE)] = (byte) literal;
         bitOutputStream.writeByte(literal);
         outputPosition++;
       } else {
@@ -100,8 +94,8 @@ public final class LzCodec implements BitStreamCodec<Integer> {
           throw new IllegalArgumentException("LZ match exceeds declared output length.");
         }
         for (int offset = 0; offset < matchLength; offset++) {
-          final byte value = window[(outputPosition - distance) % WINDOW_SIZE];
-          window[outputPosition % WINDOW_SIZE] = value;
+          final byte value = window[(int) ((outputPosition - distance) % WINDOW_SIZE)];
+          window[(int) (outputPosition % WINDOW_SIZE)] = value;
           bitOutputStream.writeByte(value & 0xFF);
           outputPosition++;
         }

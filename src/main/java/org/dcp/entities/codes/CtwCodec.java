@@ -20,7 +20,7 @@ import org.dcp.io.BitOutputStream;
  * <p>Bits are coded MSB-first using an adaptive binary context tree of depth {@code depth}. Each
  * node mixes a Krichevsky-Trofimov estimator with the weighted probability of its two children.
  */
-public final class CtwCodec implements BitStreamCodec<Integer> {
+public final class CtwCodec implements BitStreamCodec<Long> {
 
   private final int depth;
 
@@ -38,9 +38,7 @@ public final class CtwCodec implements BitStreamCodec<Integer> {
 
   @Override
   public void encodeTo(
-      final BitOutputStream bitOutputStream,
-      final BitInputStream bitInputStream,
-      final Integer hint) {
+      final BitOutputStream bitOutputStream, final BitInputStream bitInputStream, final Long hint) {
     if (hint == null || hint < 0) {
       throw new IllegalArgumentException("CTW length hint must be non-negative.");
     }
@@ -51,7 +49,7 @@ public final class CtwCodec implements BitStreamCodec<Integer> {
         new ArithmeticCodingEngine.Encoder(bitOutputStream);
     final long historyMask = (1L << depth) - 1;
     long history = 0;
-    for (int index = 0; index < hint; index++) {
+    for (long index = 0; index < hint; index++) {
       final int inputByte = bitInputStream.readByte() & 0xFF;
       for (int bitIndex = 7; bitIndex >= 0; bitIndex--) {
         final int bit = (inputByte >>> bitIndex) & 1;
@@ -75,9 +73,7 @@ public final class CtwCodec implements BitStreamCodec<Integer> {
 
   @Override
   public void decodeFrom(
-      final BitInputStream bitInputStream,
-      final BitOutputStream bitOutputStream,
-      final Integer hint) {
+      final BitInputStream bitInputStream, final BitOutputStream bitOutputStream, final Long hint) {
     if (hint == null || hint < 0) {
       throw new IllegalArgumentException("CTW length hint must be non-negative.");
     }
@@ -92,7 +88,7 @@ public final class CtwCodec implements BitStreamCodec<Integer> {
         new ArithmeticCodingEngine.Decoder(bitInputStream);
     final long historyMask = (1L << streamDepth) - 1;
     long history = 0;
-    for (int byteIndex = 0; byteIndex < hint; byteIndex++) {
+    for (long byteIndex = 0; byteIndex < hint; byteIndex++) {
       int value = 0;
       for (int bitIndex = 7; bitIndex >= 0; bitIndex--) {
         model.preparePath(history);

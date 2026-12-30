@@ -25,7 +25,7 @@ import org.dcp.io.BitOutputStream;
  * <p>Uses contexts up to order 5 with escape method C and a uniform order -1 model. The streaming
  * decoder needs only the hint of how many bytes to decode.
  */
-public final class PpmCodec implements BitStreamCodec<Integer> {
+public final class PpmCodec implements BitStreamCodec<Long> {
 
   private static final int MAXIMUM_ORDER = 5;
   private static final int RESCALE_THRESHOLD = 1 << 14;
@@ -64,9 +64,7 @@ public final class PpmCodec implements BitStreamCodec<Integer> {
 
   @Override
   public void encodeTo(
-      final BitOutputStream bitOutputStream,
-      final BitInputStream bitInputStream,
-      final Integer hint) {
+      final BitOutputStream bitOutputStream, final BitInputStream bitInputStream, final Long hint) {
     if (hint == null || hint < 0) {
       throw new IllegalArgumentException("PPM length hint must be non-negative.");
     }
@@ -75,7 +73,7 @@ public final class PpmCodec implements BitStreamCodec<Integer> {
         new ArithmeticCodingEngine.Encoder(bitOutputStream);
     long history = 0;
     int historyLength = 0;
-    for (int index = 0; index < hint; index++) {
+    for (long index = 0; index < hint; index++) {
       final int symbol = bitInputStream.readByte() & 0xFF;
       boolean found = false;
       for (int order = Math.min(MAXIMUM_ORDER, historyLength); order >= 0; order--) {
@@ -109,9 +107,7 @@ public final class PpmCodec implements BitStreamCodec<Integer> {
 
   @Override
   public void decodeFrom(
-      final BitInputStream bitInputStream,
-      final BitOutputStream bitOutputStream,
-      final Integer hint) {
+      final BitInputStream bitInputStream, final BitOutputStream bitOutputStream, final Long hint) {
     if (hint == null || hint < 0) {
       throw new IllegalArgumentException("PPM length hint must be non-negative.");
     }
@@ -120,7 +116,7 @@ public final class PpmCodec implements BitStreamCodec<Integer> {
         new ArithmeticCodingEngine.Decoder(bitInputStream);
     long history = 0;
     int historyLength = 0;
-    for (int index = 0; index < hint; index++) {
+    for (long index = 0; index < hint; index++) {
       int symbol = -1;
       for (int order = Math.min(MAXIMUM_ORDER, historyLength); order >= 0; order--) {
         final Context context = contexts.get(contextKey(history, order));

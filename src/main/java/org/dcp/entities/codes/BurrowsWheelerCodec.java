@@ -18,19 +18,15 @@ import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
 
 /** Burrows-Wheeler Transform (regular cyclic rotations) and inverse, with binary serialization. */
-public final class BurrowsWheelerCodec implements BitStreamCodec<Integer> {
+public final class BurrowsWheelerCodec implements BitStreamCodec<Long> {
 
   public BurrowsWheelerCodec() {}
 
   @Override
   public void encodeTo(
-      final BitOutputStream bitOutputStream,
-      final BitInputStream bitInputStream,
-      final Integer hint) {
-    if (hint == null || hint < 0) {
-      throw new IllegalArgumentException("BWT length hint must be non-negative.");
-    }
-    final byte[] input = BitStreamCodecSupport.readBytes(bitInputStream, hint);
+      final BitOutputStream bitOutputStream, final BitInputStream bitInputStream, final Long hint) {
+    final int length = BitStreamCodecSupport.checkedIntLength(hint, "BWT");
+    final byte[] input = BitStreamCodecSupport.readBytes(bitInputStream, length);
     final Result result = forward(input);
     new UnsignedInteger(result.primaryIndex, BITS_IN_AN_INT).writeTo(bitOutputStream);
     BitStreamCodecSupport.writeBytes(bitOutputStream, result.lastColumn);
@@ -38,14 +34,10 @@ public final class BurrowsWheelerCodec implements BitStreamCodec<Integer> {
 
   @Override
   public void decodeFrom(
-      final BitInputStream bitInputStream,
-      final BitOutputStream bitOutputStream,
-      final Integer hint) {
-    if (hint == null || hint < 0) {
-      throw new IllegalArgumentException("BWT length hint must be non-negative.");
-    }
+      final BitInputStream bitInputStream, final BitOutputStream bitOutputStream, final Long hint) {
+    final int length = BitStreamCodecSupport.checkedIntLength(hint, "BWT");
     final long primaryIndex = new UnsignedInteger(BITS_IN_AN_INT).readFrom(bitInputStream).value();
-    final byte[] lastColumn = BitStreamCodecSupport.readBytes(bitInputStream, hint);
+    final byte[] lastColumn = BitStreamCodecSupport.readBytes(bitInputStream, length);
     final byte[] decoded = inverse(lastColumn, (int) primaryIndex);
     BitStreamCodecSupport.writeBytes(bitOutputStream, decoded);
   }

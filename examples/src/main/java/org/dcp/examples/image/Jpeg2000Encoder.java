@@ -54,17 +54,17 @@ public final class Jpeg2000Encoder {
     final byte[] varints = ExampleStreams.toVarints(quantized);
     final byte[] compressed = ExampleStreams.encode(new RangeCodec(), varints);
 
-    final ByteArrayBitOutputStream output = new ByteArrayBitOutputStream();
-    output.writeBytes(MAGIC);
-    new UnsignedInteger(width, 16).writeTo(output);
-    new UnsignedInteger(height, 16).writeTo(output);
-    new UnsignedInteger(levels, 8).writeTo(output);
-    new Decimal(quantizationStep).writeTo(output);
-    new UnsignedInteger(varints.length, 32).writeTo(output);
-    new UnsignedInteger(compressed.length, 32).writeTo(output);
-    output.writeBytes(compressed);
-    output.flushBits();
-    return output.toByteArray();
+    try (ByteArrayBitOutputStream output = new ByteArrayBitOutputStream()) {
+      output.writeBytes(MAGIC);
+      new UnsignedInteger(width, 16).writeTo(output);
+      new UnsignedInteger(height, 16).writeTo(output);
+      new UnsignedInteger(levels, 8).writeTo(output);
+      new Decimal(quantizationStep).writeTo(output);
+      new UnsignedInteger(varints.length, 32).writeTo(output);
+      new UnsignedInteger(compressed.length, 32).writeTo(output);
+      output.writeBytes(compressed);
+      return output.toByteArray();
+    }
   }
 
   public static int[] decode(final byte[] encoded) {

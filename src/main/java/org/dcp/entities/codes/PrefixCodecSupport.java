@@ -80,10 +80,10 @@ final class PrefixCodecSupport {
   static void decodePayload(
       final BitInputStream bitInputStream,
       final BitOutputStream bitOutputStream,
-      final int length) {
+      final long length) {
     if (length == 0) return;
     final Node root = readTree(bitInputStream, 0);
-    for (int index = 0; index < length; index++) {
+    for (long index = 0; index < length; index++) {
       bitOutputStream.writeByte(decodeSymbol(bitInputStream, root));
     }
   }

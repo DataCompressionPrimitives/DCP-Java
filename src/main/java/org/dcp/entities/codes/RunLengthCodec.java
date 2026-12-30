@@ -22,7 +22,7 @@ import org.dcp.io.BitOutputStream;
  * <p>Streaming hint: the number of input bytes for {@link #encodeTo} and the number of decoded
  * output bytes for {@link #decodeFrom}.
  */
-public final class RunLengthCodec implements BitStreamCodec<Integer> {
+public final class RunLengthCodec implements BitStreamCodec<Long> {
 
   private static final int MAXIMUM_RUN_LENGTH = 65535;
 
@@ -30,13 +30,11 @@ public final class RunLengthCodec implements BitStreamCodec<Integer> {
 
   @Override
   public void encodeTo(
-      final BitOutputStream bitOutputStream,
-      final BitInputStream bitInputStream,
-      final Integer hint) {
+      final BitOutputStream bitOutputStream, final BitInputStream bitInputStream, final Long hint) {
     if (hint == null || hint < 0) {
       throw new IllegalArgumentException("Run-length length hint must be non-negative.");
     }
-    int remaining = hint;
+    long remaining = hint;
     if (remaining == 0) return;
     int currentSymbol = (int) new UnsignedInteger(8).readFrom(bitInputStream).value();
     int runLength = 1;
@@ -63,13 +61,11 @@ public final class RunLengthCodec implements BitStreamCodec<Integer> {
 
   @Override
   public void decodeFrom(
-      final BitInputStream bitInputStream,
-      final BitOutputStream bitOutputStream,
-      final Integer hint) {
+      final BitInputStream bitInputStream, final BitOutputStream bitOutputStream, final Long hint) {
     if (hint == null || hint < 0) {
       throw new IllegalArgumentException("Run-length length hint must be non-negative.");
     }
-    int produced = 0;
+    long produced = 0;
     while (produced < hint) {
       final int symbol = (int) new UnsignedInteger(8).readFrom(bitInputStream).value();
       final int runLength = (int) new UnsignedInteger(16).readFrom(bitInputStream).value();

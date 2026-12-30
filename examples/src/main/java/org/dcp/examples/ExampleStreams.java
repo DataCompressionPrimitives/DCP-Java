@@ -20,20 +20,20 @@ public final class ExampleStreams {
 
   private ExampleStreams() {}
 
-  public static byte[] encode(final BitStreamCodec<Integer> codec, final byte[] input) {
-    final ByteArrayBitOutputStream output = new ByteArrayBitOutputStream();
-    codec.encodeTo(output, new ByteArrayBitInputStream(input), input.length);
-    output.flushBits();
-    return output.toByteArray();
+  public static byte[] encode(final BitStreamCodec<Long> codec, final byte[] input) {
+    try (ByteArrayBitOutputStream output = new ByteArrayBitOutputStream()) {
+      codec.encodeTo(output, new ByteArrayBitInputStream(input), (long) input.length);
+      return output.toByteArray();
+    }
   }
 
   public static byte[] decode(
-      final BitStreamCodec<Integer> codec, final byte[] encoded, final int length) {
-    final ByteArrayBitOutputStream output = new ByteArrayBitOutputStream();
-    final BitInputStream input = new ByteArrayBitInputStream(encoded);
-    codec.decodeFrom(input, output, length);
-    output.flushBits();
-    return output.toByteArray();
+      final BitStreamCodec<Long> codec, final byte[] encoded, final long length) {
+    try (ByteArrayBitOutputStream output = new ByteArrayBitOutputStream()) {
+      final BitInputStream input = new ByteArrayBitInputStream(encoded);
+      codec.decodeFrom(input, output, length);
+      return output.toByteArray();
+    }
   }
 
   public static byte[] toVarints(final int[] values) {

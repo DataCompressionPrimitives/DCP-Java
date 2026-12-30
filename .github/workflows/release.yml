@@ -60,7 +60,7 @@ jobs:
           set -euo pipefail
           version="${{ steps.version.outputs.version }}"
           all_exist=true
-          for artifact in dcp-java dcp-java-tools; do
+          for artifact in dcp-java dcp-java-tools dcp-java-examples; do
             url="https://maven.pkg.github.com/DataCompressionPrimitives/DCP-Java/org/dcp/${artifact}/${version}/${artifact}-${version}.pom"
             status=$(curl -s -o /dev/null -w "%{http_code}" -u "${GITHUB_ACTOR}:${GITHUB_TOKEN}" "$url")
             echo "Package status for ${artifact} ${version}: ${status}"
@@ -92,7 +92,10 @@ jobs:
           cp "build/libs/dcp-java-tools-${{ steps.version.outputs.version }}.jar" dist/
           cp "build/libs/dcp-java-tools-${{ steps.version.outputs.version }}-sources.jar" dist/
           cp "build/libs/dcp-java-tools-${{ steps.version.outputs.version }}-javadoc.jar" dist/
-          (cd dist && sha256sum dcp-java-* > checksums.txt)
+          cp "build/libs/dcp-java-examples-${{ steps.version.outputs.version }}.jar" dist/
+          cp "build/libs/dcp-java-examples-${{ steps.version.outputs.version }}-sources.jar" dist/
+          cp "build/libs/dcp-java-examples-${{ steps.version.outputs.version }}-javadoc.jar" dist/
+          (cd dist && sha256sum dcp-*.jar > checksums.txt)
           ls -lh dist
 
       - name: Upload build artifacts
@@ -108,8 +111,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            dist/dcp-java-*.jar
-            dist/dcp-java-tools-*.jar
+            dist/dcp-*.jar
             dist/checksums.txt
           generate_release_notes: true
           overwrite_files: true

@@ -42,7 +42,7 @@ public final class CodecShowcaseExample {
     return builder.toString().getBytes(StandardCharsets.UTF_8);
   }
 
-  public static List<BitStreamCodec<Integer>> codecs() {
+  public static List<BitStreamCodec<Long>> codecs() {
     return Arrays.asList(
         new HuffmanCodec(),
         new CanonicalHuffmanCodec(),
@@ -54,7 +54,7 @@ public final class CodecShowcaseExample {
         new ZstandardCodec());
   }
 
-  public static List<BitStreamCodec<Integer>> extendedCodecs() {
+  public static List<BitStreamCodec<Long>> extendedCodecs() {
     return Arrays.asList(
         new TunstallCodec(),
         new PpmCodec(),
@@ -68,7 +68,7 @@ public final class CodecShowcaseExample {
 
   public static void main(final String[] args) {
     final byte[] input = samplePayload();
-    for (final BitStreamCodec<Integer> codec : codecs()) {
+    for (final BitStreamCodec<Long> codec : codecs()) {
       final byte[] encoded = ExampleStreams.encode(codec, input);
       final byte[] decoded = ExampleStreams.decode(codec, encoded, input.length);
       System.out.printf(

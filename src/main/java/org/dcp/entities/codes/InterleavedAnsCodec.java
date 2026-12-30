@@ -17,7 +17,7 @@ import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
 
 /** Interleaved multi-state rANS codec sharing AnsCodec's normalized frequency table format. */
-public final class InterleavedAnsCodec implements BitStreamCodec<Integer> {
+public final class InterleavedAnsCodec implements BitStreamCodec<Long> {
 
   private static final int MAXIMUM_LANES = 8;
 
@@ -35,13 +35,10 @@ public final class InterleavedAnsCodec implements BitStreamCodec<Integer> {
   }
 
   @Override
-  public void encodeTo(
-      final BitOutputStream output, final BitInputStream input, final Integer hint) {
-    if (hint == null || hint < 0) {
-      throw new IllegalArgumentException("Interleaved ANS length hint must be non-negative.");
-    }
-    if (hint == 0) return;
-    final byte[] bytes = BitStreamCodecSupport.readBytes(input, hint);
+  public void encodeTo(final BitOutputStream output, final BitInputStream input, final Long hint) {
+    final int length = BitStreamCodecSupport.checkedIntLength(hint, "Interleaved ANS");
+    if (length == 0) return;
+    final byte[] bytes = BitStreamCodecSupport.readBytes(input, length);
     final long[] counts = new long[256];
     for (final byte value : bytes) counts[value & 0xFF]++;
     final int[] frequencies = AnsFrequencyTable.normalize(counts, bytes.length);
@@ -67,7 +64,7 @@ public final class InterleavedAnsCodec implements BitStreamCodec<Integer> {
     for (int lane = 0; lane < lanes; lane++) states[lane] = AnsCodec.RANS_L;
     final List<Byte> emitted = new ArrayList<>();
     for (int index = bytes.length - 1; index >= 0; index--) {
-      final int lane = index % lanes;
+      final int lane = (int) (index % lanes);
       final int symbol = bytes[index] & 0xFF;
       final int frequency = frequencies[symbol];
       final int cumulativeFrequency = cumulative[symbol];
@@ -97,7 +94,7 @@ public final class InterleavedAnsCodec implements BitStreamCodec<Integer> {
 
   @Override
   public void decodeFrom(
-      final BitInputStream input, final BitOutputStream output, final Integer hint) {
+      final BitInputStream input, final BitOutputStream output, final Long hint) {
     if (hint == null || hint < 0) {
       throw new IllegalArgumentException("Interleaved ANS length hint must be non-negative.");
     }
@@ -137,8 +134,8 @@ public final class InterleavedAnsCodec implements BitStreamCodec<Integer> {
       }
       states[lane] = state;
     }
-    for (int index = 0; index < hint; index++) {
-      final int lane = index % lanes;
+    for (long index = 0; index < hint; index++) {
+      final int lane = (int) (index % lanes);
       long state = states[lane];
       final int slot = (int) (state & (AnsFrequencyTable.TOTAL_FREQUENCY - 1));
       int symbol = 0;

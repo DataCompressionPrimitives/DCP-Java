@@ -24,7 +24,7 @@ import org.dcp.io.BitOutputStream;
  * <p>Fixed 12-bit codes cover literal bytes 0-255, CLEAR 256, END 257 and dictionary phrases
  * 258-4095. When the dictionary fills, the encoder emits CLEAR and both sides reset.
  */
-public final class LzwCodec implements BitStreamCodec<Integer> {
+public final class LzwCodec implements BitStreamCodec<Long> {
 
   private static final int CODE_BITS = 12;
   private static final int CLEAR_CODE = 256;
@@ -36,20 +36,16 @@ public final class LzwCodec implements BitStreamCodec<Integer> {
 
   @Override
   public void encodeTo(
-      final BitOutputStream bitOutputStream,
-      final BitInputStream bitInputStream,
-      final Integer hint) {
-    if (hint == null || hint < 0) {
-      throw new IllegalArgumentException("LZW length hint must be non-negative.");
-    }
-    if (hint == 0) return;
-    final byte[] input = BitStreamCodecSupport.readBytes(bitInputStream, hint);
+      final BitOutputStream bitOutputStream, final BitInputStream bitInputStream, final Long hint) {
+    final int length = BitStreamCodecSupport.checkedIntLength(hint, "LZW");
+    if (length == 0) return;
+    final byte[] input = BitStreamCodecSupport.readBytes(bitInputStream, length);
     final Trie<Byte> dictionary = new Trie<>();
     initializeDictionary(dictionary);
     int nextCode = FIRST_CODE;
     int currentCode = -1;
     int phraseLength = 0;
-    final Byte[] phrase = new Byte[hint];
+    final Byte[] phrase = new Byte[length];
     for (final byte value : input) {
       final int nextByte = value & 0xFF;
       phrase[phraseLength] = value;
@@ -80,9 +76,7 @@ public final class LzwCodec implements BitStreamCodec<Integer> {
 
   @Override
   public void decodeFrom(
-      final BitInputStream bitInputStream,
-      final BitOutputStream bitOutputStream,
-      final Integer hint) {
+      final BitInputStream bitInputStream, final BitOutputStream bitOutputStream, final Long hint) {
     if (hint == null || hint < 0) {
       throw new IllegalArgumentException("LZW length hint must be non-negative.");
     }

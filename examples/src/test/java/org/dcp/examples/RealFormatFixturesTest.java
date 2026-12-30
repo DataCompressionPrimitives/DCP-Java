@@ -52,14 +52,14 @@ public class RealFormatFixturesTest {
   }
 
   private static void roundTripWithCoreCodecs(final byte[] payload) {
-    final List<BitStreamCodec<Integer>> codecs =
+    final List<BitStreamCodec<Long>> codecs =
         Arrays.asList(
             new RangeCodec(),
             new LzCodec(),
             new LzwCodec(),
             new CanonicalHuffmanCodec(),
             new AnsCodec());
-    for (final BitStreamCodec<Integer> codec : codecs) {
+    for (final BitStreamCodec<Long> codec : codecs) {
       final byte[] encoded = CodecTestSupport.encode(codec, payload);
       assertArrayEquals(
           codec.getClass().getSimpleName(),

@@ -51,24 +51,26 @@ import org.junit.Test;
 
 public class StreamingCodecTest {
 
-  private static byte[] encodeStream(final BitStreamCodec<Integer> codec, final byte[] input) {
+  private static byte[] encodeStream(final BitStreamCodec<Long> codec, final byte[] input) {
     final ByteArrayOutputStream output = new ByteArrayOutputStream();
-    final BitOutputStream bitOutputStream = new ChannelBitOutputStream(Channels.newChannel(output));
     final BitInputStream bitInputStream =
         new ChannelBitInputStream(Channels.newChannel(new ByteArrayInputStream(input)));
-    codec.encodeTo(bitOutputStream, bitInputStream, input.length);
-    bitOutputStream.flushBits();
+    try (BitOutputStream bitOutputStream =
+        new ChannelBitOutputStream(Channels.newChannel(output))) {
+      codec.encodeTo(bitOutputStream, bitInputStream, (long) input.length);
+    }
     return output.toByteArray();
   }
 
   private static byte[] decodeStream(
-      final BitStreamCodec<Integer> codec, final byte[] encoded, final int lengthHint) {
+      final BitStreamCodec<Long> codec, final byte[] encoded, final int lengthHint) {
     final ByteArrayOutputStream output = new ByteArrayOutputStream();
-    final BitOutputStream bitOutputStream = new ChannelBitOutputStream(Channels.newChannel(output));
     final BitInputStream bitInputStream =
         new ChannelBitInputStream(Channels.newChannel(new ByteArrayInputStream(encoded)));
-    codec.decodeFrom(bitInputStream, bitOutputStream, lengthHint);
-    bitOutputStream.flushBits();
+    try (BitOutputStream bitOutputStream =
+        new ChannelBitOutputStream(Channels.newChannel(output))) {
+      codec.decodeFrom(bitInputStream, bitOutputStream, (long) lengthHint);
+    }
     return output.toByteArray();
   }
 
@@ -106,7 +108,7 @@ public class StreamingCodecTest {
   public void testAllBlockCodecsStreaming() {
     final byte[] input =
         "Stream all codecs with hints and shared primitives. ".getBytes(StandardCharsets.UTF_8);
-    final List<BitStreamCodec<Integer>> codecs =
+    final List<BitStreamCodec<Long>> codecs =
         Arrays.asList(
             new AcbCodec(),
             new AnsCodec(),
@@ -131,7 +133,7 @@ public class StreamingCodecTest {
             new ZstandardCodec(),
             new SmazCodec(),
             new VariableNameCodec());
-    for (final BitStreamCodec<Integer> codec : codecs) {
+    for (final BitStreamCodec<Long> codec : codecs) {
       final byte[] encoded = encodeStream(codec, input);
       assertArrayEquals(
           codec.getClass().getSimpleName(), input, decodeStream(codec, encoded, input.length));

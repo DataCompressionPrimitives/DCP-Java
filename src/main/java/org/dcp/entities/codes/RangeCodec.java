@@ -19,15 +19,13 @@ import org.dcp.io.BitOutputStream;
  * <p>Uses a 32-bit range coder with byte renormalization and an adapting frequency model shared
  * with the encoder and decoder.
  */
-public final class RangeCodec implements BitStreamCodec<Integer> {
+public final class RangeCodec implements BitStreamCodec<Long> {
 
   public RangeCodec() {}
 
   @Override
   public void encodeTo(
-      final BitOutputStream bitOutputStream,
-      final BitInputStream bitInputStream,
-      final Integer hint) {
+      final BitOutputStream bitOutputStream, final BitInputStream bitInputStream, final Long hint) {
     if (hint == null || hint < 0) {
       throw new IllegalArgumentException("Range length hint must be non-negative.");
     }
@@ -35,7 +33,7 @@ public final class RangeCodec implements BitStreamCodec<Integer> {
     final AdaptiveFrequencyModel model = new AdaptiveFrequencyModel();
     long low = 0;
     long range = MASK;
-    for (int index = 0; index < hint; index++) {
+    for (long index = 0; index < hint; index++) {
       final int symbol = bitInputStream.readByte() & 0xFF;
       final long symbolLow = model.cumulative(symbol);
       final long symbolHigh = symbolLow + model.frequency(symbol);
@@ -69,9 +67,7 @@ public final class RangeCodec implements BitStreamCodec<Integer> {
 
   @Override
   public void decodeFrom(
-      final BitInputStream bitInputStream,
-      final BitOutputStream bitOutputStream,
-      final Integer hint) {
+      final BitInputStream bitInputStream, final BitOutputStream bitOutputStream, final Long hint) {
     if (hint == null || hint < 0) {
       throw new IllegalArgumentException("Range length hint must be non-negative.");
     }
@@ -83,7 +79,7 @@ public final class RangeCodec implements BitStreamCodec<Integer> {
     }
     long low = 0;
     long range = MASK;
-    for (int index = 0; index < hint; index++) {
+    for (long index = 0; index < hint; index++) {
       range /= model.total();
       final long offset = (code - low) & MASK;
       final long value = offset / range;

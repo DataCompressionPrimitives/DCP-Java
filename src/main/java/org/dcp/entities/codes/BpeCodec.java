@@ -28,24 +28,20 @@ import org.dcp.io.BitOutputStream;
  * smaller token pair) until no pair repeats or a maximum merge count is reached. The merge table
  * and token stream are serialized in the header.
  */
-public final class BpeCodec implements BitStreamCodec<Integer> {
+public final class BpeCodec implements BitStreamCodec<Long> {
 
   public BpeCodec() {}
 
   @Override
   public void encodeTo(
-      final BitOutputStream bitOutputStream,
-      final BitInputStream bitInputStream,
-      final Integer hint) {
-    if (hint == null || hint < 0) {
-      throw new IllegalArgumentException("BPE length hint must be non-negative.");
-    }
-    if (hint == 0) {
+      final BitOutputStream bitOutputStream, final BitInputStream bitInputStream, final Long hint) {
+    final int length = BitStreamCodecSupport.checkedIntLength(hint, "BPE");
+    if (length == 0) {
       BitStreamCodecSupport.writeUnsigned(bitOutputStream, 0, 32);
       return;
     }
-    final byte[] input = new byte[hint];
-    bitInputStream.readBytes(input, 0, hint);
+    final byte[] input = new byte[length];
+    bitInputStream.readBytes(input, 0, length);
     int[] sequence = new int[input.length];
     for (int index = 0; index < input.length; index++) {
       sequence[index] = input[index] & 0xFF;
@@ -102,9 +98,7 @@ public final class BpeCodec implements BitStreamCodec<Integer> {
 
   @Override
   public void decodeFrom(
-      final BitInputStream bitInputStream,
-      final BitOutputStream bitOutputStream,
-      final Integer hint) {
+      final BitInputStream bitInputStream, final BitOutputStream bitOutputStream, final Long hint) {
     final long tokenCount = BitStreamCodecSupport.readUnsigned(bitInputStream, 32);
     if (tokenCount < 0 || tokenCount > Integer.MAX_VALUE) {
       throw new IllegalArgumentException(

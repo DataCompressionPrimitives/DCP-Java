@@ -11,6 +11,7 @@ package org.dcp.entities.codes;
 import java.util.ArrayList;
 import java.util.List;
 import org.dcp.entities.bit.BitStreamCodec;
+import org.dcp.entities.bit.BitStreamCodecSupport;
 import org.dcp.entities.entropy.AnsFrequencyTable;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
@@ -21,21 +22,17 @@ import org.dcp.io.BitOutputStream;
  * <p>Builds an order-0 frequency table normalized to a total of 4096, serializes the table in the
  * header, encodes symbols in reverse with an rANS state, and decodes forward.
  */
-public final class AnsCodec implements BitStreamCodec<Integer> {
+public final class AnsCodec implements BitStreamCodec<Long> {
 
   public AnsCodec() {}
 
   @Override
   public void encodeTo(
-      final BitOutputStream bitOutputStream,
-      final BitInputStream bitInputStream,
-      final Integer hint) {
-    if (hint == null || hint < 0) {
-      throw new IllegalArgumentException("ANS length hint must be non-negative.");
-    }
-    if (hint == 0) return;
-    final byte[] input = new byte[hint];
-    bitInputStream.readBytes(input, 0, hint);
+      final BitOutputStream bitOutputStream, final BitInputStream bitInputStream, final Long hint) {
+    final int length = BitStreamCodecSupport.checkedIntLength(hint, "ANS");
+    if (length == 0) return;
+    final byte[] input = new byte[length];
+    bitInputStream.readBytes(input, 0, length);
     final long[] counts = new long[256];
     for (final byte symbol : input) {
       counts[symbol & 0xFF]++;
@@ -87,9 +84,7 @@ public final class AnsCodec implements BitStreamCodec<Integer> {
 
   @Override
   public void decodeFrom(
-      final BitInputStream bitInputStream,
-      final BitOutputStream bitOutputStream,
-      final Integer hint) {
+      final BitInputStream bitInputStream, final BitOutputStream bitOutputStream, final Long hint) {
     if (hint == null || hint < 0) {
       throw new IllegalArgumentException("ANS length hint must be non-negative.");
     }
@@ -127,7 +122,7 @@ public final class AnsCodec implements BitStreamCodec<Integer> {
     if (state < RANS_L) {
       throw new IllegalArgumentException("ANS initial state is invalid.");
     }
-    for (int index = 0; index < hint; index++) {
+    for (long index = 0; index < hint; index++) {
       final int slot = (int) (state & (AnsFrequencyTable.TOTAL_FREQUENCY - 1));
       int symbol = 0;
       while (symbol < 256 && slot >= cumulative[symbol] + frequencies[symbol]) {

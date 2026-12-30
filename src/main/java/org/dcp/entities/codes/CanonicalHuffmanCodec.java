@@ -9,6 +9,7 @@
 package org.dcp.entities.codes;
 
 import org.dcp.entities.bit.BitStreamCodec;
+import org.dcp.entities.bit.BitStreamCodecSupport;
 import org.dcp.entities.primitives.UnsignedInteger;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
@@ -19,19 +20,16 @@ import org.dcp.io.BitOutputStream;
  * <p>The payload stores only the alphabet's symbols and canonical code lengths, followed by the
  * coded bit sequence. This is a compact alternative to the tree-serialized {@link HuffmanCodec}.
  */
-public final class CanonicalHuffmanCodec implements BitStreamCodec<Integer> {
+public final class CanonicalHuffmanCodec implements BitStreamCodec<Long> {
 
   public CanonicalHuffmanCodec() {}
 
   @Override
-  public void encodeTo(
-      final BitOutputStream output, final BitInputStream input, final Integer hint) {
-    if (hint == null || hint < 0) {
-      throw new IllegalArgumentException("Canonical Huffman length hint must be non-negative.");
-    }
-    if (hint == 0) return;
-    final byte[] bytes = new byte[hint];
-    input.readBytes(bytes, 0, hint);
+  public void encodeTo(final BitOutputStream output, final BitInputStream input, final Long hint) {
+    final int length = BitStreamCodecSupport.checkedIntLength(hint, "Canonical Huffman");
+    if (length == 0) return;
+    final byte[] bytes = new byte[length];
+    input.readBytes(bytes, 0, length);
     final long[] frequencies = new long[256];
     for (final byte value : bytes) frequencies[value & 0xFF]++;
     final int[] symbols = new int[256];
@@ -61,7 +59,7 @@ public final class CanonicalHuffmanCodec implements BitStreamCodec<Integer> {
 
   @Override
   public void decodeFrom(
-      final BitInputStream input, final BitOutputStream output, final Integer hint) {
+      final BitInputStream input, final BitOutputStream output, final Long hint) {
     if (hint == null || hint < 0) {
       throw new IllegalArgumentException("Canonical Huffman length hint must be non-negative.");
     }
@@ -79,7 +77,7 @@ public final class CanonicalHuffmanCodec implements BitStreamCodec<Integer> {
       lengths[index] = (int) new UnsignedInteger(16).readFrom(input).value();
     }
     final CanonicalHuffman.Table table = CanonicalHuffman.fromCodeLengths(symbols, lengths);
-    for (int index = 0; index < hint; index++) {
+    for (long index = 0; index < hint; index++) {
       output.writeByte(table.readSymbol(input));
     }
   }

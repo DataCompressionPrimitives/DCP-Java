@@ -29,7 +29,7 @@ import org.dcp.io.BitOutputStream;
  * definition record; later occurrences write a name reference. Non-identifier bytes are written as
  * literal records. Streaming hints give the input and decoded byte lengths.
  */
-public final class VariableNameCodec implements BitStreamCodec<Integer> {
+public final class VariableNameCodec implements BitStreamCodec<Long> {
 
   private static final int RECORD_LITERAL = 0;
   private static final int RECORD_NAME_DEFINITION = 1;
@@ -39,25 +39,19 @@ public final class VariableNameCodec implements BitStreamCodec<Integer> {
 
   @Override
   public void encodeTo(
-      final BitOutputStream bitOutputStream,
-      final BitInputStream bitInputStream,
-      final Integer hint) {
-    if (hint == null || hint < 0) {
-      throw new IllegalArgumentException("Variable-name length hint must be non-negative.");
-    }
-    encodeRecords(bitOutputStream, BitStreamCodecSupport.readBytes(bitInputStream, hint));
+      final BitOutputStream bitOutputStream, final BitInputStream bitInputStream, final Long hint) {
+    final int length = BitStreamCodecSupport.checkedIntLength(hint, "Variable-name");
+    encodeRecords(bitOutputStream, BitStreamCodecSupport.readBytes(bitInputStream, length));
   }
 
   @Override
   public void decodeFrom(
-      final BitInputStream bitInputStream,
-      final BitOutputStream bitOutputStream,
-      final Integer hint) {
+      final BitInputStream bitInputStream, final BitOutputStream bitOutputStream, final Long hint) {
     if (hint == null || hint < 0) {
       throw new IllegalArgumentException("Variable-name length hint must be non-negative.");
     }
     final List<byte[]> names = new ArrayList<>();
-    int produced = 0;
+    long produced = 0;
     while (produced < hint) {
       final int record = (int) new UnsignedInteger(BITS_IN_A_BYTE).readFrom(bitInputStream).value();
       if (record == RECORD_LITERAL) {

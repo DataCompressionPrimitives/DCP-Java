@@ -60,41 +60,42 @@ public final class Mp4BpFrameExample {
         throw new IllegalArgumentException("Invalid frame dimensions.");
       }
     }
-    final ByteArrayBitOutputStream output = new ByteArrayBitOutputStream();
-    output.writeBytes(MAGIC);
-    new UnsignedInteger(WIDTH, 16).writeTo(output);
-    new UnsignedInteger(HEIGHT, 16).writeTo(output);
-    new UnsignedInteger(frames.size(), 16).writeTo(output);
-    int encodedFrameCount = 0;
-    final List<byte[]> codingOrder = new ArrayList<>();
-    for (int start = 0; start + 4 <= frames.size(); start += 4) {
-      codingOrder.add(encodeI(frames.get(start), start, output));
-      codingOrder.add(encodeP(frames.get(start + 3), frames.get(start), start, start + 3, output));
-      codingOrder.add(
-          encodeB(
-              frames.get(start + 1),
-              frames.get(start),
-              frames.get(start + 3),
-              start,
-              start + 3,
-              start + 1,
-              output));
-      codingOrder.add(
-          encodeB(
-              frames.get(start + 2),
-              frames.get(start),
-              frames.get(start + 3),
-              start,
-              start + 3,
-              start + 2,
-              output));
-      encodedFrameCount += 4;
+    try (ByteArrayBitOutputStream output = new ByteArrayBitOutputStream()) {
+      output.writeBytes(MAGIC);
+      new UnsignedInteger(WIDTH, 16).writeTo(output);
+      new UnsignedInteger(HEIGHT, 16).writeTo(output);
+      new UnsignedInteger(frames.size(), 16).writeTo(output);
+      int encodedFrameCount = 0;
+      final List<byte[]> codingOrder = new ArrayList<>();
+      for (int start = 0; start + 4 <= frames.size(); start += 4) {
+        codingOrder.add(encodeI(frames.get(start), start, output));
+        codingOrder.add(
+            encodeP(frames.get(start + 3), frames.get(start), start, start + 3, output));
+        codingOrder.add(
+            encodeB(
+                frames.get(start + 1),
+                frames.get(start),
+                frames.get(start + 3),
+                start,
+                start + 3,
+                start + 1,
+                output));
+        codingOrder.add(
+            encodeB(
+                frames.get(start + 2),
+                frames.get(start),
+                frames.get(start + 3),
+                start,
+                start + 3,
+                start + 2,
+                output));
+        encodedFrameCount += 4;
+      }
+      if (encodedFrameCount != frames.size() || codingOrder.size() != frames.size()) {
+        throw new IllegalStateException("Frame count mismatch.");
+      }
+      return output.toByteArray();
     }
-    if (encodedFrameCount != frames.size() || codingOrder.size() != frames.size()) {
-      throw new IllegalStateException("Frame count mismatch.");
-    }
-    output.flushBits();
-    return output.toByteArray();
   }
 
   private static byte[] encodeI(

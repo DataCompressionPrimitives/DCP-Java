@@ -68,13 +68,20 @@ util/                                 BitUtil (single-field raw bit fields), Zig
 - Prefer streaming and in-place forms. Avoid full intermediate buffers when a
   direct reconstruction is possible.
 - Prefer composition of existing helpers over new parallel implementations.
+- Codec byte-length hints use `Long` (never `Integer`/`int`); as many byte
+  codecs as possible use `long` counters and streaming loops. Validate
+  `Integer.MAX_VALUE` only at unavoidable Java array/collection boundaries.
+- Example and test helpers must use try-with-resources for output streams and
+  `final` locals, avoiding unnecessary materialized copies.
 
 ### Bit streams and metrics
 
 `BitInputStream` and `BitOutputStream` expose both bit operations (`readBit`,
 `writeBit`, `readByte`, `writeByte`, `readBytes`, `writeBytes`) and `flushBits`.
-The channel-backed implementations use an 8 KiB buffer and aligned byte fast
-paths; the byte-array implementations are growable in-memory streams.
+`BitOutputStream` extends `Closeable`; its default `close()` calls `flushBits()`,
+so try-with-resources flushes trailing bits automatically. The channel-backed
+implementations use an 8 KiB buffer and aligned byte fast paths; the byte-array
+implementations are growable in-memory streams.
 
 `BitStreamMetrics` counts bits/bytes read and written plus flushes, and is
 available via `metrics()` on the supplied stream. Codecs do not depend on the
@@ -82,15 +89,25 @@ concrete stream implementation.
 
 ### Codec hint contract
 
-Byte codecs use `BitStreamCodec<Integer>`:
+Byte codecs use `BitStreamCodec<Long>`:
 
 - `encodeTo(..., hint)` reads exactly `hint` input bytes and writes the codec
   payload.
 - `decodeFrom(..., hint)` produces exactly `hint` decoded bytes when the format
   does not carry its own length; self-describing formats may validate the hint
   or ignore it when null.
+- Length hints are always `Long` at codec boundaries. Do not introduce
+  `BitStreamCodec<Integer>` or primitive `int` length hints. Use `long`
+  counters in streaming paths; array-backed codecs may validate
+  `hint <= Integer.MAX_VALUE` and fail with a clear error.
 - No implicit 32-bit length header is written by the codec. Callers that need
   length framing provide it in their own container or hint.
+- Some encode paths are two-pass and buffer the hinted input internally for
+  frequency tables or match finding (for example `HuffmanCodec`,
+  `CanonicalHuffmanCodec`, `ShannonFanoCodec`, `TunstallCodec`, `AnsCodec`,
+  `InterleavedAnsCodec`, `BpeCodec`, `BurrowsWheelerCodec`, `FsstCodec`,
+  `LzCodec`, `LzwCodec`, `BrotliCodec`, `SnappyCodec`). Decode paths stream
+  output; callers should budget memory for the hinted input plus codec tables.
 
 Examples of payload decisions:
 
@@ -167,7 +184,7 @@ Commands:
 
 ```sh
 ./gradlew test                 # all library and example tests
-./gradlew clean build          # compile, test, library/tools jars, sources, Javadoc
+./gradlew clean build          # compile, test, library/tools/examples jars, sources, Javadoc
 ./gradlew lint                 # license header check + spotless check
 ./gradlew format               # apply license headers + google-java-format
 ./gradlew examplesClasses      # compile examples only
@@ -175,7 +192,7 @@ Commands:
 ./gradlew javadocExamples      # Javadoc for examples
 ./gradlew buildDocsSite        # all Javadoc plus the GitHub Pages site
 ./gradlew runExample -Pexample=org.dcp.examples.dna.DnaCompressionExample
-./gradlew publishToMavenLocal  # install org.dcp:dcp-java and dcp-java-tools in ~/.m2
+./gradlew publishToMavenLocal  # install org.dcp:dcp-java, dcp-java-tools and dcp-java-examples in ~/.m2
 ```
 
 Windows uses `gradlew.bat` with the same task names. `build.gradle` encodes
@@ -259,8 +276,8 @@ requests and manual dispatch:
 
 - **test** matrix: `ubuntu-latest`, `windows-latest`, `macos-latest` with
   Temurin JDK 17 and Gradle; runs `clean test`; on Linux also builds the
-  library and tools jars (`assemble`), uploads `build/libs/*.jar` as an
-  artifact, runs every example main via `runExample` and uploads the JaCoCo
+  library, tools and examples jars (`assemble`), uploads `build/libs/*.jar` as
+  an artifact, runs every example main via `runExample` and uploads the JaCoCo
   report.
 - **java-compat** matrix: `ubuntu-latest` with Temurin JDK 8, 17, 21, 25 and
   27; each runs `clean test build`. JDK 8 runs Gradle directly; JDK 17+ runs
@@ -281,16 +298,15 @@ requests and manual dispatch:
 1. Resolves the release version from the tag (`v1.2.3` -> `1.2.3`); manual
    dispatch produces `0.0.0-dev-<short-sha>`.
 2. Runs `clean test build -PreleaseVersion=<version>`.
-3. On tags, publishes both `org.dcp:dcp-java` and `org.dcp:dcp-java-tools` to
-   GitHub Packages at
+3. On tags, publishes `org.dcp:dcp-java`, `org.dcp:dcp-java-tools` and
+   `org.dcp:dcp-java-examples` to GitHub Packages at
    `https://maven.pkg.github.com/DataCompressionPrimitives/DCP-Java` using
-   `GITHUB_TOKEN` (`packages: write`), skipping publication when both versions
-   already exist.
-4. Stages `dcp-java-<version>.jar`, `dcp-java-<version>-sources.jar`,
-   `dcp-java-<version>-javadoc.jar`, and the corresponding
-   `dcp-java-tools-<version>*.jar` artifacts plus `checksums.txt`, uploads them
-   as a workflow artifact, and creates a GitHub Release with those assets and
-   generated release notes.
+   `GITHUB_TOKEN` (`packages: write`), skipping publication when all three
+   versions already exist.
+4. Stages the `dcp-java-<version>*.jar`, `dcp-java-tools-<version>*.jar` and
+   `dcp-java-examples-<version>*.jar` artifacts plus `checksums.txt`, uploads
+   them as a workflow artifact, and creates a GitHub Release with those assets
+   and generated release notes.
 
 Consumers can use GitHub Packages coordinates for Gradle/Maven/Ivy, or download
 the release jar directly; see `README.md` for scaffold snippets.
@@ -301,8 +317,8 @@ Coordinates:
 
 ```text
 groupId:    org.dcp
-artifactId: dcp-java (library), dcp-java-tools (documentation tooling)
-version:    <tag without leading v, or 1.3.0 default>
+artifactId: dcp-java (library), dcp-java-tools (documentation tooling), dcp-java-examples (examples)
+version:    <tag without leading v, or 2.0.0 default>
 ```
 
 Artifacts:
@@ -313,13 +329,16 @@ Artifacts:
 - `dcp-java-tools-<version>.jar`
 - `dcp-java-tools-<version>-sources.jar`
 - `dcp-java-tools-<version>-javadoc.jar`
+- `dcp-java-examples-<version>.jar`
+- `dcp-java-examples-<version>-sources.jar`
+- `dcp-java-examples-<version>-javadoc.jar`
 - matching `.pom` files when published to a Maven repository
 
 Local check:
 
 ```sh
 ./gradlew publishToMavenLocal
-# then add ~/.m2 to repositories and depend on org.dcp:dcp-java:1.3.0
+# then add ~/.m2 to repositories and depend on org.dcp:dcp-java:2.0.0
 ```
 
 Remote checks:
@@ -328,7 +347,7 @@ Remote checks:
 - GitHub Packages requires a token with `read:packages` for consumers.
 - Direct release jars require no authentication.
 - Verified: Apache Maven 3.9.9 resolves and compiles a consumer against
-  `org.dcp:dcp-java:1.3.0` from GitHub Packages at
+  the published `org.dcp:dcp-java` release from GitHub Packages at
   `https://maven.pkg.github.com/DataCompressionPrimitives/DCP-Java`.
 
 ## Documentation maintenance
@@ -345,27 +364,48 @@ Documentation is part of every change, not a follow-up:
   `examples/src/test/resources/public/README.md` when examples, run commands,
   or public fixtures change.
 - Keep Javadoc coverage current for every source set: main library, examples
-  and tools. `buildDocsSite` publishes all three Javadoc trees alongside the
-  Markdown pages.
+  and tools. Every public package keeps a `package-info.java` so generated
+  package summaries are readable. `buildDocsSite` publishes all three Javadoc
+  trees alongside the Markdown pages.
 - Keep prose paths and artifact coordinates checked against `build.gradle`,
   `settings.gradle`, and `.github/workflows/*.yml`; fix documentation in the
   same commit as the code change.
 
+### Versioning and release process
+
+- Use semantic versioning: breaking public API changes (for example the
+  `BitStreamCodec<Long>` hint migration) require a major version bump;
+  backward-compatible features bump minor; fixes and documentation bump patch.
+- The Gradle default `version` in `build.gradle` and all README/DEVELOP
+  consumption snippets must use the same current version. Update every
+  occurrence in one change and search for stale versions before tagging.
+- Automatic update flow: commit and push to `develop` first, wait for CI
+  (test matrix, Java compatibility matrix and lint) to succeed, fast-forward
+  `main` to the validated commit, push `main`, then tag `vX.Y.Z` on `main` and
+  push the tag. The tag triggers the Release and Pages workflows.
+- The `github-pages` environment must allow tag deployments matching
+  `v*.*.*` (in addition to `main`), otherwise the Pages build succeeds but
+  deployment is rejected by the environment protection rule.
+
 ## Release checklist
 
-1. Update `README.md`, `DEVELOP.md`, `IMPLEMENTATIONS.md` and examples for
-   accuracy; run `./gradlew format` if needed.
-2. Run `./gradlew lint clean test build`.
+1. Update version strings in `build.gradle`, `README.md` and `DEVELOP.md`;
+   update `IMPLEMENTATIONS.md`, examples and release docs for accuracy; run
+   `./gradlew format` if needed.
+2. Run `./gradlew lint clean test build buildDocsSite`.
 3. Optionally run `./gradlew publishToMavenLocal` and verify a tiny consumer
-   project resolves `org.dcp:dcp-java:<version>`.
-4. Commit on `main` with a clean message and push.
-5. Tag the release `vX.Y.Z` and push the tag.
-6. Watch CI, the Java compatibility matrix, the Pages workflow and the Release
-   workflow; verify the GitHub Release assets (`dcp-java-*` and
-   `dcp-java-tools-*`), `checksums.txt`, Javadoc pages and both GitHub Packages
-   versions.
-7. Verify the README consumption snippets still match the published artifact
-   and repository URL.
+   resolves `org.dcp:dcp-java:<version>`, `org.dcp:dcp-java-tools:<version>`
+   and `org.dcp:dcp-java-examples:<version>`.
+4. Commit on `develop` with a clean message and push `develop`.
+5. Wait for CI on `develop` (including the JDK 8/17/21/25/27 compatibility
+   matrix) to succeed.
+6. Fast-forward `main` to the validated `develop` commit and push `main`.
+7. Tag `vX.Y.Z` on that commit and push the tag.
+8. Watch the Pages and Release workflows; verify the GitHub Release assets
+   (`dcp-java-*`, `dcp-java-tools-*` and `dcp-java-examples-*`),
+   `checksums.txt`, Javadoc pages and all three GitHub Packages versions.
+9. Verify the README consumption snippets, Javadoc version title and artifact
+   coordinates match the published release; search for stale version strings.
 
 ## Scope and known limitations
 
@@ -374,7 +414,8 @@ Documentation is part of every change, not a follow-up:
 - Example JPEG encoding is baseline 8-bit grayscale only; PNG decoding supports
   non-interlaced 8-bit color types 0/2/6; MP3/MP4 examples are simplified
   DCP-powered pipelines rather than full standards-compliant bitstream encoders.
-- The library targets Java 8 bytecode; CI runs on JDK 17 to build and test.
+- The library targets Java 8 bytecode. CI builds directly with JDK 8 and tests
+  JDK 17, 21, 25 and 27 through Gradle toolchains on a JDK 17 runner.
 - `UnsignedInteger` long-backed constructors cover widths 0-63; use `BigUnsignedInteger` for 64-bit or wider values.
 - `UnaryInteger` rejects values or decoded streams above `UnaryInteger.MAXIMUM_REASONABLE_VALUE` (1,048,576) to avoid pathological unary expansion; Rice/Golomb inherit that bound on quotients.
 - `FastFourierTransform` supports power-of-two lengths and precomputes twiddle tables per transform to avoid multiplicative drift; `ModifiedDiscreteCosineTransform.forwardFast`/`inverseFast` use an FFT path for power-of-two windows and fall back to the direct path otherwise; `DiscreteWaveletTransform` also offers reversible integer Haar and 5/3 lifting.

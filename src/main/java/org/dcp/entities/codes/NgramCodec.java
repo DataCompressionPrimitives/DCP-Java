@@ -26,7 +26,7 @@ import org.dcp.io.BitOutputStream;
  * 1 for every symbol 0..255). Symbols are arithmetic coded and the decoder needs only the hint of
  * how many bytes to decode.
  */
-public final class NgramCodec implements BitStreamCodec<Integer> {
+public final class NgramCodec implements BitStreamCodec<Long> {
 
   private static final int MAXIMUM_ORDER = 6;
   private static final int DEFAULT_ORDER = 4;
@@ -72,9 +72,7 @@ public final class NgramCodec implements BitStreamCodec<Integer> {
 
   @Override
   public void encodeTo(
-      final BitOutputStream bitOutputStream,
-      final BitInputStream bitInputStream,
-      final Integer hint) {
+      final BitOutputStream bitOutputStream, final BitInputStream bitInputStream, final Long hint) {
     if (hint == null || hint < 0) {
       throw new IllegalArgumentException("N-gram length hint must be non-negative.");
     }
@@ -85,7 +83,7 @@ public final class NgramCodec implements BitStreamCodec<Integer> {
     final long historyMask = (1L << (MAXIMUM_ORDER * BITS_IN_A_BYTE)) - 1;
     long history = 0;
     int historyLength = 0;
-    for (int index = 0; index < hint; index++) {
+    for (long index = 0; index < hint; index++) {
       final int symbol = bitInputStream.readByte() & 0xFF;
       final long key = contextKey(history, historyLength, order);
       Context context = contexts.get(key);
@@ -110,9 +108,7 @@ public final class NgramCodec implements BitStreamCodec<Integer> {
 
   @Override
   public void decodeFrom(
-      final BitInputStream bitInputStream,
-      final BitOutputStream bitOutputStream,
-      final Integer hint) {
+      final BitInputStream bitInputStream, final BitOutputStream bitOutputStream, final Long hint) {
     if (hint == null || hint < 0) {
       throw new IllegalArgumentException("N-gram length hint must be non-negative.");
     }
@@ -128,7 +124,7 @@ public final class NgramCodec implements BitStreamCodec<Integer> {
     final long historyMask = (1L << (MAXIMUM_ORDER * BITS_IN_A_BYTE)) - 1;
     long history = 0;
     int historyLength = 0;
-    for (int index = 0; index < hint; index++) {
+    for (long index = 0; index < hint; index++) {
       final long key = contextKey(history, historyLength, decodedOrder);
       Context context = contexts.get(key);
       if (context == null) {

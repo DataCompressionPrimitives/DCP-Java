@@ -46,35 +46,35 @@ public final class Mp3AudioExample {
 
   public static byte[] encode(final short[] samples) {
     final int frameCount = (samples.length + FRAME_SIZE - 1) / FRAME_SIZE;
-    final ByteArrayBitOutputStream output = new ByteArrayBitOutputStream();
-    output.writeBytes(MAGIC);
-    new UnsignedInteger(samples.length, 32).writeTo(output);
-    for (int frame = 0; frame < frameCount; frame++) {
-      final double[] samplesInFrame = new double[FRAME_SIZE];
-      for (int n = 0; n < FRAME_SIZE; n++) {
-        final int sampleIndex = frame * FRAME_SIZE + n;
-        samplesInFrame[n] = sampleIndex < samples.length ? samples[sampleIndex] : 0.0;
-      }
-      final double[] normalized = DiscreteCosineTransform.forward(samplesInFrame);
-      double peak = 0.0;
-      for (final double value : normalized) peak = Math.max(peak, Math.abs(value));
-      final double step = peak > 0.0 ? peak / 127.0 : 1.0;
-      final int[] quantizedValues = ScalarQuantizer.quantize(normalized, step);
-      final byte[] quantized = new byte[FRAME_SIZE];
-      for (int k = 0; k < FRAME_SIZE; k++) {
-        final int value = quantizedValues[k];
-        if (value < -128 || value > 127) {
-          throw new IllegalStateException("Adaptive MP3 example quantization overflow.");
+    try (ByteArrayBitOutputStream output = new ByteArrayBitOutputStream()) {
+      output.writeBytes(MAGIC);
+      new UnsignedInteger(samples.length, 32).writeTo(output);
+      for (int frame = 0; frame < frameCount; frame++) {
+        final double[] samplesInFrame = new double[FRAME_SIZE];
+        for (int n = 0; n < FRAME_SIZE; n++) {
+          final int sampleIndex = frame * FRAME_SIZE + n;
+          samplesInFrame[n] = sampleIndex < samples.length ? samples[sampleIndex] : 0.0;
         }
-        quantized[k] = (byte) value;
+        final double[] normalized = DiscreteCosineTransform.forward(samplesInFrame);
+        double peak = 0.0;
+        for (final double value : normalized) peak = Math.max(peak, Math.abs(value));
+        final double step = peak > 0.0 ? peak / 127.0 : 1.0;
+        final int[] quantizedValues = ScalarQuantizer.quantize(normalized, step);
+        final byte[] quantized = new byte[FRAME_SIZE];
+        for (int k = 0; k < FRAME_SIZE; k++) {
+          final int value = quantizedValues[k];
+          if (value < -128 || value > 127) {
+            throw new IllegalStateException("Adaptive MP3 example quantization overflow.");
+          }
+          quantized[k] = (byte) value;
+        }
+        final byte[] compressed = ExampleStreams.encode(new RangeCodec(), quantized);
+        new UnsignedInteger(Float.floatToIntBits((float) step), 32).writeTo(output);
+        new UnsignedInteger(compressed.length, 32).writeTo(output);
+        output.writeBytes(compressed);
       }
-      final byte[] compressed = ExampleStreams.encode(new RangeCodec(), quantized);
-      new UnsignedInteger(Float.floatToIntBits((float) step), 32).writeTo(output);
-      new UnsignedInteger(compressed.length, 32).writeTo(output);
-      output.writeBytes(compressed);
+      return output.toByteArray();
     }
-    output.flushBits();
-    return output.toByteArray();
   }
 
   public static short[] decode(final byte[] encoded) {

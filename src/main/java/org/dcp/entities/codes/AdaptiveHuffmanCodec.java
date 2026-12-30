@@ -18,21 +18,20 @@ import org.dcp.io.BitOutputStream;
  * <p>Both encoder and decoder start from uniform byte frequencies and rebuild the canonical code
  * after every symbol. No code table is transmitted; adaptation is deterministic on both sides.
  */
-public final class AdaptiveHuffmanCodec implements BitStreamCodec<Integer> {
+public final class AdaptiveHuffmanCodec implements BitStreamCodec<Long> {
 
   private static final int SYMBOL_COUNT = 256;
 
   public AdaptiveHuffmanCodec() {}
 
   @Override
-  public void encodeTo(
-      final BitOutputStream output, final BitInputStream input, final Integer hint) {
+  public void encodeTo(final BitOutputStream output, final BitInputStream input, final Long hint) {
     if (hint == null || hint < 0) {
       throw new IllegalArgumentException("Adaptive Huffman length hint must be non-negative.");
     }
     final long[] weights = initialWeights();
     final int[] symbols = symbols();
-    for (int index = 0; index < hint; index++) {
+    for (long index = 0; index < hint; index++) {
       final int symbol = input.readByte() & 0xFF;
       final CanonicalHuffman.Table table =
           CanonicalHuffman.build(symbols, weights, CanonicalHuffman.MAXIMUM_CODE_BITS);
@@ -43,13 +42,13 @@ public final class AdaptiveHuffmanCodec implements BitStreamCodec<Integer> {
 
   @Override
   public void decodeFrom(
-      final BitInputStream input, final BitOutputStream output, final Integer hint) {
+      final BitInputStream input, final BitOutputStream output, final Long hint) {
     if (hint == null || hint < 0) {
       throw new IllegalArgumentException("Adaptive Huffman length hint must be non-negative.");
     }
     final long[] weights = initialWeights();
     final int[] symbols = symbols();
-    for (int index = 0; index < hint; index++) {
+    for (long index = 0; index < hint; index++) {
       final CanonicalHuffman.Table table =
           CanonicalHuffman.build(symbols, weights, CanonicalHuffman.MAXIMUM_CODE_BITS);
       final int symbol = table.readSymbol(input);

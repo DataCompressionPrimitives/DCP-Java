@@ -46,11 +46,11 @@ jobs:
         if: runner.os == 'Windows'
         run: .\gradlew.bat clean test --console=plain
 
-      - name: Build library and tools jars (Linux)
+      - name: Build library, tools and examples jars (Linux)
         if: runner.os == 'Linux'
         run: bash ./gradlew assemble --console=plain
 
-      - name: Upload library and tools jars
+      - name: Upload library, tools and examples jars
         if: runner.os == 'Linux'
         uses: actions/upload-artifact@v4
         with:

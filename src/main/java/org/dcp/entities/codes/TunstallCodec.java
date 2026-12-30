@@ -25,7 +25,7 @@ import org.dcp.io.BitOutputStream;
  * codeBits}-bit code. A trailing partial phrase is padded with byte value 0 to complete a leaf; the
  * original length stored in the header trims padding during decoding.
  */
-public final class TunstallCodec implements BitStreamCodec<Integer> {
+public final class TunstallCodec implements BitStreamCodec<Long> {
 
   private final int codeBits;
 
@@ -43,15 +43,11 @@ public final class TunstallCodec implements BitStreamCodec<Integer> {
 
   @Override
   public void encodeTo(
-      final BitOutputStream bitOutputStream,
-      final BitInputStream bitInputStream,
-      final Integer hint) {
-    if (hint == null || hint < 0) {
-      throw new IllegalArgumentException("Tunstall length hint must be non-negative.");
-    }
-    if (hint == 0) return;
-    final byte[] input = new byte[hint];
-    bitInputStream.readBytes(input, 0, hint);
+      final BitOutputStream bitOutputStream, final BitInputStream bitInputStream, final Long hint) {
+    final int length = BitStreamCodecSupport.checkedIntLength(hint, "Tunstall");
+    if (length == 0) return;
+    final byte[] input = new byte[length];
+    bitInputStream.readBytes(input, 0, length);
 
     final long[] frequencies = new long[256];
     for (final byte symbol : input) {
@@ -157,9 +153,7 @@ public final class TunstallCodec implements BitStreamCodec<Integer> {
 
   @Override
   public void decodeFrom(
-      final BitInputStream bitInputStream,
-      final BitOutputStream bitOutputStream,
-      final Integer hint) {
+      final BitInputStream bitInputStream, final BitOutputStream bitOutputStream, final Long hint) {
     if (hint == null || hint < 0) {
       throw new IllegalArgumentException("Tunstall length hint must be non-negative.");
     }

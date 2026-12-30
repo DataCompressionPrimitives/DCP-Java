@@ -25,30 +25,24 @@ import org.dcp.io.BitOutputStream;
  * <p>Uses a small built-in dictionary of common byte substrings (codes below 254). Code 254 is
  * followed by a one-byte literal run length and the raw literal bytes.
  */
-public final class SmazCodec implements BitStreamCodec<Integer> {
+public final class SmazCodec implements BitStreamCodec<Long> {
 
   public SmazCodec() {}
 
   @Override
   public void encodeTo(
-      final BitOutputStream bitOutputStream,
-      final BitInputStream bitInputStream,
-      final Integer hint) {
-    if (hint == null || hint < 0) {
-      throw new IllegalArgumentException("Smaz length hint must be non-negative.");
-    }
-    encodeRecords(bitOutputStream, BitStreamCodecSupport.readBytes(bitInputStream, hint));
+      final BitOutputStream bitOutputStream, final BitInputStream bitInputStream, final Long hint) {
+    final int length = BitStreamCodecSupport.checkedIntLength(hint, "Smaz");
+    encodeRecords(bitOutputStream, BitStreamCodecSupport.readBytes(bitInputStream, length));
   }
 
   @Override
   public void decodeFrom(
-      final BitInputStream bitInputStream,
-      final BitOutputStream bitOutputStream,
-      final Integer hint) {
+      final BitInputStream bitInputStream, final BitOutputStream bitOutputStream, final Long hint) {
     if (hint == null || hint < 0) {
       throw new IllegalArgumentException("Smaz length hint must be non-negative.");
     }
-    int produced = 0;
+    long produced = 0;
     while (produced < hint) {
       final int code = (int) new UnsignedInteger(BITS_IN_A_BYTE).readFrom(bitInputStream).value();
       if (code < DICTIONARY.length) {

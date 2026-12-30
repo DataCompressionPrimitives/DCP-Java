@@ -62,10 +62,10 @@ public final class DnaCompressionExample {
 
   public static byte[] encode(final String dna) {
     final SymbolSequenceCodec<DNASymbol> codec = new SymbolSequenceCodec<>(DNASymbol::fromKey);
-    final ByteArrayBitOutputStream output = new ByteArrayBitOutputStream();
-    codec.writeTo(output, strand(dna));
-    output.flushBits();
-    return output.toByteArray();
+    try (ByteArrayBitOutputStream output = new ByteArrayBitOutputStream()) {
+      codec.writeTo(output, strand(dna));
+      return output.toByteArray();
+    }
   }
 
   public static String decode(final byte[] encoded) {

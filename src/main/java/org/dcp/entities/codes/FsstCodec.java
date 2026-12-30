@@ -25,7 +25,7 @@ import org.dcp.io.BitOutputStream;
  * in the payload, then greedily substitutes longest matching symbols. Byte value 255 is the literal
  * escape code.
  */
-public final class FsstCodec implements BitStreamCodec<Integer> {
+public final class FsstCodec implements BitStreamCodec<Long> {
 
   private static final int MAXIMUM_SYMBOL_LENGTH = 4;
   private static final int MAXIMUM_DICTIONARY_SIZE = 255;
@@ -34,13 +34,10 @@ public final class FsstCodec implements BitStreamCodec<Integer> {
   public FsstCodec() {}
 
   @Override
-  public void encodeTo(
-      final BitOutputStream output, final BitInputStream input, final Integer hint) {
-    if (hint == null || hint < 0) {
-      throw new IllegalArgumentException("FSST length hint must be non-negative.");
-    }
-    if (hint == 0) return;
-    final byte[] bytes = BitStreamCodecSupport.readBytes(input, hint);
+  public void encodeTo(final BitOutputStream output, final BitInputStream input, final Long hint) {
+    final int inputLength = BitStreamCodecSupport.checkedIntLength(hint, "FSST");
+    if (inputLength == 0) return;
+    final byte[] bytes = BitStreamCodecSupport.readBytes(input, inputLength);
     final List<byte[]> dictionary = train(bytes);
     final Map<Long, Integer> codeBySymbol = new HashMap<>();
     output.writeByte(dictionary.size());
@@ -77,7 +74,7 @@ public final class FsstCodec implements BitStreamCodec<Integer> {
 
   @Override
   public void decodeFrom(
-      final BitInputStream input, final BitOutputStream output, final Integer hint) {
+      final BitInputStream input, final BitOutputStream output, final Long hint) {
     if (hint == null || hint < 0) {
       throw new IllegalArgumentException("FSST length hint must be non-negative.");
     }
@@ -92,7 +89,7 @@ public final class FsstCodec implements BitStreamCodec<Integer> {
       dictionary[code] = new byte[length];
       input.readBytes(dictionary[code], 0, length);
     }
-    int produced = 0;
+    long produced = 0;
     while (produced < hint) {
       final int code = input.readByte() & 0xFF;
       if (code == ESCAPE_CODE) {

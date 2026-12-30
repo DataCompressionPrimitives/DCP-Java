@@ -15,7 +15,7 @@ import org.dcp.io.BitOutputStream;
  * Streaming codec that transforms values between a bit input stream and a bit output stream.
  *
  * <p>The hint parameter carries the framing information a streaming codec needs instead of
- * embedding lengths in its output. Byte codecs use an {@link Integer} length hint; codecs that need
+ * embedding lengths in its output. Byte codecs use a {@link Long} length hint; codecs that need
  * additional parameters can define a dedicated hint type.
  */
 public interface BitStreamCodec<H> {

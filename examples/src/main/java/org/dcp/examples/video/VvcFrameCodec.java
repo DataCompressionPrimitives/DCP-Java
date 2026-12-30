@@ -106,16 +106,16 @@ public final class VvcFrameCodec {
     }
     final byte[] varintData = varints.toByteArray();
     final byte[] compressed = ExampleStreams.encode(new RangeCodec(), varintData);
-    final ByteArrayBitOutputStream output = new ByteArrayBitOutputStream();
-    output.writeBytes(MAGIC);
-    new UnsignedInteger(width, 16).writeTo(output);
-    new UnsignedInteger(height, 16).writeTo(output);
-    new Decimal(quantizationStep).writeTo(output);
-    new UnsignedInteger(varintData.length, 32).writeTo(output);
-    new UnsignedInteger(compressed.length, 32).writeTo(output);
-    output.writeBytes(compressed);
-    output.flushBits();
-    return output.toByteArray();
+    try (ByteArrayBitOutputStream output = new ByteArrayBitOutputStream()) {
+      output.writeBytes(MAGIC);
+      new UnsignedInteger(width, 16).writeTo(output);
+      new UnsignedInteger(height, 16).writeTo(output);
+      new Decimal(quantizationStep).writeTo(output);
+      new UnsignedInteger(varintData.length, 32).writeTo(output);
+      new UnsignedInteger(compressed.length, 32).writeTo(output);
+      output.writeBytes(compressed);
+      return output.toByteArray();
+    }
   }
 
   public static int[] decode(final byte[] encoded) {
