@@ -14,6 +14,7 @@ import org.dcp.entities.lossy.ScalarQuantizer;
 import org.dcp.entities.primitives.UnsignedInteger;
 import org.dcp.entities.signal.DiscreteCosineTransform;
 import org.dcp.entities.specialized.WaveGenerator;
+import org.dcp.examples.ExampleMetrics;
 import org.dcp.examples.ExampleStreams;
 import org.dcp.io.impl.ByteArrayBitInputStream;
 import org.dcp.io.impl.ByteArrayBitOutputStream;
@@ -105,14 +106,7 @@ public final class Mp3AudioExample {
   }
 
   public static double snr(final short[] original, final short[] reconstructed) {
-    double signal = 0.0;
-    double noise = 0.0;
-    for (int index = 0; index < original.length; index++) {
-      signal += (double) original[index] * original[index];
-      final double difference = original[index] - reconstructed[index];
-      noise += difference * difference;
-    }
-    return noise == 0.0 ? Double.POSITIVE_INFINITY : 10.0 * Math.log10(signal / noise);
+    return ExampleMetrics.snr(original, reconstructed);
   }
 
   public static void main(final String[] args) {

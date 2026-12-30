@@ -9,6 +9,7 @@
 package org.dcp.examples.image;
 
 import org.dcp.entities.primitives.UnsignedInteger;
+import org.dcp.examples.ExampleMetrics;
 import org.dcp.io.impl.ByteArrayBitInputStream;
 import org.dcp.io.impl.ByteArrayBitOutputStream;
 
@@ -154,16 +155,7 @@ public final class LvqImageExample {
   }
 
   public static double psnr(final int[] original, final int[] reconstructed) {
-    if (original.length != reconstructed.length) {
-      throw new IllegalArgumentException("Image sizes must match.");
-    }
-    double error = 0.0;
-    for (int index = 0; index < original.length; index++) {
-      final double difference = original[index] - reconstructed[index];
-      error += difference * difference;
-    }
-    final double mse = error / original.length;
-    return mse == 0.0 ? Double.POSITIVE_INFINITY : 10.0 * Math.log10((255.0 * 255.0) / mse);
+    return ExampleMetrics.psnr(original, reconstructed);
   }
 
   private static double distance(final double[] first, final double[] second) {

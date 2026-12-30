@@ -174,3 +174,65 @@ This document will provide a list of various primitives and links to their imple
 | FSST Static Symbol Table | ✅ | [FsstCodec](src/main/java/org/dcp/entities/codes/FsstCodec.java) |
 | ALP Lossless Float Compression | ✅ | [AlpCodec](src/main/java/org/dcp/entities/codes/AlpCodec.java) |
 | Base-128 Varint | ✅ | [Base128Varint](src/main/java/org/dcp/entities/primitives/Base128Varint.java) |
+
+### Composable Foundations, Containers and Integrity
+
+| Feature | Implemented | Filename |
+| -------------------------------: | :-----------: | ----------------------------------------------------------------- |
+| Invertible Bit-Stream Transform | ✅ | [BitStreamTransform](src/main/java/org/dcp/entities/transform/BitStreamTransform.java) |
+| Transform + Codec Composition | ✅ | [ChainedBitStreamCodec](src/main/java/org/dcp/entities/transform/ChainedBitStreamCodec.java) |
+| Progressive Decoder Hint | ✅ | [ProgressiveHint](src/main/java/org/dcp/entities/bit/ProgressiveHint.java) |
+| Seekable Independent Chunks | ✅ | [SeekableChunkCodec](src/main/java/org/dcp/entities/bit/SeekableChunkCodec.java) |
+| Configurable CRC (including FT8 0x6757) | ✅ | [Crc](src/main/java/org/dcp/entities/integrity/Crc.java) |
+| SHA-256 Digest Helpers | ✅ | [Sha256](src/main/java/org/dcp/entities/integrity/Sha256.java) |
+| Buffering Codec Marker | ✅ | [BufferingBitStreamCodec](src/main/java/org/dcp/entities/bit/BufferingBitStreamCodec.java) |
+| Tabled ANS (tANS) Codec | ✅ | [TansCodec](src/main/java/org/dcp/entities/codes/TansCodec.java) |
+| Transform Graph DAG Framing | ✅ | [TransformGraphCodec](src/main/java/org/dcp/entities/transform/TransformGraphCodec.java) |
+| Compressed-Domain Query Helpers | ✅ | [CompressedQuerySupport](src/main/java/org/dcp/entities/succinct/CompressedQuerySupport.java) |
+| RFC 9842 dcb Shared Dictionary Framing | ✅ | [DcbCodec](src/main/java/org/dcp/entities/codes/DcbCodec.java), [SharedDictionaryHint](src/main/java/org/dcp/entities/codes/SharedDictionaryHint.java) |
+| RFC 9842 dcz Shared Dictionary Framing | ✅ | [DczCodec](src/main/java/org/dcp/entities/codes/DczCodec.java) |
+| Use-As-Dictionary / Available-Dictionary Helpers | ✅ | [DictionaryTransportSupport](src/main/java/org/dcp/entities/codes/DictionaryTransportSupport.java) |
+| Group-Wise INT4/INT3/NF4 Quantization + Outliers | ✅ | [GroupWiseQuantizer](src/main/java/org/dcp/entities/lossy/GroupWiseQuantizer.java) |
+| Token Arithmetic Coding (caller distributions) | ✅ | [TokenArithmeticCodec](src/main/java/org/dcp/entities/codes/TokenArithmeticCodec.java) |
+| Error-Bounded Orthogonal Block Float Compression | ✅ | [OrthogonalBlockFloatCodec](src/main/java/org/dcp/entities/lossy/OrthogonalBlockFloatCodec.java) |
+| Seeded Sparse-Sign JL Sketching | ✅ | [JohnsonLindenstraussSketch](src/main/java/org/dcp/entities/lossy/JohnsonLindenstraussSketch.java) |
+| KV-Cache Delta Coding + Channel Outliers | ✅ | [KvCacheDeltaCodec](src/main/java/org/dcp/entities/lossy/KvCacheDeltaCodec.java) |
+| Matryoshka Ordered-Prefix Vector Quantization | ✅ | [MatryoshkaVectorQuantizer](src/main/java/org/dcp/entities/lossy/MatryoshkaVectorQuantizer.java) |
+| Top-K Sparse Delta + Error Feedback | ✅ | [TopKSparseDeltaCodec](src/main/java/org/dcp/entities/lossy/TopKSparseDeltaCodec.java) |
+| Symplectic Particle Integrator | ✅ | [SymplecticIntegrator](src/main/java/org/dcp/entities/specialized/SymplecticIntegrator.java) |
+| Event-Camera Quadtree + Timestamp Deltas | ✅ | [EventCameraQuadtree](src/main/java/org/dcp/entities/specialized/EventCameraQuadtree.java) |
+| Tensor-Train / MPS Core Packing | ✅ | [TensorTrainPacking](src/main/java/org/dcp/entities/lossy/TensorTrainPacking.java) |
+| SIREN Coordinate Demo | ✅ | [SirenCoordinateExample](examples/src/main/java/org/dcp/examples/learned/SirenCoordinateExample.java) |
+| Gaussian Splat Morton LOD + Residuals | ✅ | [GaussianSplatLod](src/main/java/org/dcp/entities/graphics/GaussianSplatLod.java) |
+| Quaternion Slerp Spline | ✅ | [QuaternionSpline](src/main/java/org/dcp/entities/graphics/QuaternionSpline.java) |
+| Error-Bounded Keyframe Decimation | ✅ | [KeyframeDecimator](src/main/java/org/dcp/entities/specialized/KeyframeDecimator.java) |
+| Blendshape Mutual-Exclusion Bitmasks | ✅ | [BlendshapeMask](src/main/java/org/dcp/entities/graphics/BlendshapeMask.java) |
+| Motion-Matching Feature Index | ✅ | [MotionMatchingIndex](src/main/java/org/dcp/entities/graphics/MotionMatchingIndex.java) |
+| Spherical-Harmonic Lightmap Probe | ✅ | [SphericalHarmonicProbe](src/main/java/org/dcp/entities/graphics/SphericalHarmonicProbe.java) |
+| XOR Rollback State Deltas | ✅ | [XorRollbackDelta](src/main/java/org/dcp/entities/specialized/XorRollbackDelta.java) |
+| 3D Morton Ordering | ✅ | [Morton3D](src/main/java/org/dcp/entities/graphics/Morton3D.java) |
+| Smallest-Three Quaternion Packing + Stage | ✅ | [SmallestThreeQuaternion](src/main/java/org/dcp/entities/graphics/SmallestThreeQuaternion.java), [SmallestThreeQuaternionTransform](src/main/java/org/dcp/entities/graphics/SmallestThreeQuaternionTransform.java) |
+| Octahedral Unit-Normal Packing + Stage | ✅ | [OctahedralNormal](src/main/java/org/dcp/entities/graphics/OctahedralNormal.java), [OctahedralNormalTransform](src/main/java/org/dcp/entities/graphics/OctahedralNormalTransform.java) |
+| Real-World 3D Mesh Example (Utah Teapot) | ✅ | [TeapotMeshCompressionExample](examples/src/main/java/org/dcp/examples/graphics/TeapotMeshCompressionExample.java) |
+| Splat Attribute Atlas + Wavelet | ✅ | [SplatAttributeAtlas](src/main/java/org/dcp/entities/graphics/SplatAttributeAtlas.java) |
+| Meshlet Cluster Page (Local Indices) | ✅ | [MeshletClusterPage](src/main/java/org/dcp/entities/graphics/MeshletClusterPage.java) |
+| Texture Endpoint/Selector Transcoding | ✅ | [TextureBlockTranscoder](src/main/java/org/dcp/entities/graphics/TextureBlockTranscoder.java) |
+| Virtual Texture Mip Deltas | ✅ | [VirtualTextureMipDelta](src/main/java/org/dcp/entities/graphics/VirtualTextureMipDelta.java) |
+| Pose-Space Deformation Matrices | ✅ | [PoseSpaceDeformation](src/main/java/org/dcp/entities/graphics/PoseSpaceDeformation.java) |
+| 1/8-Rate Latent Temporal Conditioning | ✅ | [LatentTemporalConditioner](src/main/java/org/dcp/entities/video/LatentTemporalConditioner.java) |
+| Film-Grain Side Channel | ✅ | [FilmGrainSideChannel](src/main/java/org/dcp/entities/video/FilmGrainSideChannel.java) |
+| L2-Normalized Factorized RVQ | ✅ | [FactorizedRvq](src/main/java/org/dcp/entities/audio/FactorizedRvq.java) |
+| APRS Base-91 | ✅ | [AprsBase91](src/main/java/org/dcp/entities/radio/AprsBase91.java) |
+| FT8 77-bit Payload + CRC-14 Framing | ✅ | [Ft8CrcFrame](src/main/java/org/dcp/entities/radio/Ft8CrcFrame.java) |
+| Next-Gen Video Example | Yes | [NextGenVideoExample](examples/src/main/java/org/dcp/examples/video/NextGenVideoExample.java) |
+| Teapot Splat LOD Example | Yes | [TeapotSplatLodExample](examples/src/main/java/org/dcp/examples/graphics/TeapotSplatLodExample.java) |
+| Audio/Radio Example | Yes | [NextGenRadioAudioExample](examples/src/main/java/org/dcp/examples/radio/NextGenRadioAudioExample.java) |
+| FT8/FT4 LDPC(174,91) Parity + Verification | Yes | [Ft8Ldpc](src/main/java/org/dcp/entities/radio/Ft8Ldpc.java) |
+| Sinusoidal Vocoder Frame Coding | Yes | [SinusoidalVocoder](src/main/java/org/dcp/entities/audio/SinusoidalVocoder.java) |
+| Semantic-First Multi-Scale Audio RVQ + ProgressiveHint | Yes | [SemanticAudioRvq](src/main/java/org/dcp/entities/audio/SemanticAudioRvq.java) |
+| LT/Raptor XOR Fountain Coding + StreamCodec Hint | Yes | [XorFountainCodec](src/main/java/org/dcp/entities/radio/XorFountainCodec.java) |
+| Teapot Graph Compression Example | Yes | [TeapotGraphCompressionExample](examples/src/main/java/org/dcp/examples/graphics/TeapotGraphCompressionExample.java) |
+| Splat Fountain LOD Example | Yes | [TeapotSplatFountainExample](examples/src/main/java/org/dcp/examples/graphics/TeapotSplatFountainExample.java) |
+| Shared-Dictionary Telemetry Example | Yes | [SharedDictionaryTelemetryExample](examples/src/main/java/org/dcp/examples/radio/SharedDictionaryTelemetryExample.java) |
+| Event-Camera Morton Example | Yes | [EventCameraMortonExample](examples/src/main/java/org/dcp/examples/graphics/EventCameraMortonExample.java) |
+| Tensor-Train Coordinate Example | Yes | [TensorTrainCoordinateExample](examples/src/main/java/org/dcp/examples/learned/TensorTrainCoordinateExample.java) |

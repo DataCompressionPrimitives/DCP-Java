@@ -31,17 +31,27 @@ org.dcp.io
 org.dcp.entities
   primitives/                            variable-length and fixed-width integers
   array/ object/                         structured serializers
-  bit/                                   Bit, BitBuffer, BitStreamCodec<H>, BitStreamCodecSupport
-  codes/                                 byte-stream compression codecs and columnar encoders
-                                         (FrameOfReference, ByteStreamSplit, AlpCodec)
+  bit/                                   Bit, BitBuffer, BitStreamCodec<H>, BitStreamCodecSupport,
+                                         BufferingBitStreamCodec, ProgressiveHint, SeekableChunkCodec
+  codes/                                 byte-stream compression codecs, columnar encoders
+                                         (FrameOfReference, ByteStreamSplit, AlpCodec),
+                                         tANS and RFC 9842 shared-dictionary transport
+  transform/                             BitStreamTransform<H>, ChainedBitStreamCodec<H>,
+                                         TransformGraphCodec<H>
+  graphics/                              Morton3D, smallest-three quaternions, octahedral normals
+                                         and their BitStreamTransform stages
+  video/                                 temporal latent conditioning, refresh blending, film grain
+  audio/                                 normalized factorized and semantic audio RVQ helpers
+  radio/                                 FT8 CRC framing, APRS Base-91 and fountain primitives
+  integrity/                             configurable Crc and Sha256 helpers
   entropy/                               shared arithmetic engine and adaptive frequency models
   symbol/                                Symbol, SymbolMultiton, SymbolSequenceCodec,
                                          Trie<T>, StringTrie, Morse/Varicode/Smaz/VariableName codecs
-  lossy/                                 quantization and sampler primitives
+  lossy/                                 quantization, group-wise tensor quantization,
+                                         orthogonal max-error float blocks and dimensionality/reduction samplers
   signal/                                FFT, DCT, DWT (Haar/5-3/9-7 lifting), MDCT, Hadamard math
   specialized/                           motion prediction, predictive filters, time-series/deltas, rolling hash/CDC, perceptual weights, color/sample helpers
-  succinct/                              rank/select bit vectors and wavelet trees
-  learned/                               latent entropy models, hyperprior side info, residual codec
+  succinct/                              rank/select bit vectors, wavelet trees and compressed queries
 
 examples/src/main                      runnable use-case examples
 examples/src/test                      example tests and public fixtures
@@ -54,25 +64,83 @@ util/                                 BitUtil (single-field raw bit fields), Zig
 
 - All classes that encode or decode a sequence to/from a `BitOutputStream` /
   `BitInputStream` belong in `codes/`. The former `columnar/` package was
-  consolidated into `codes/`.
+  consolidated into `codes/`. Architecture-mandated composable/container
+  abstractions are the explicit exceptions: `BitStreamTransform` and
+  `ChainedBitStreamCodec` live in `transform/`, while `ProgressiveHint`,
+  `SeekableChunkCodec` and `BufferingBitStreamCodec` live in `bit/`; shared
+  CRC/SHA-256 helpers live in `integrity/`.
 - `BitUtil` contains only primitive fixed-width bit/byte operations on a single
   field. No arrays, no length prefixes, no block headers.
 - Framed writing (length prefixes, block headers, multi-value loops that carry
   framing) lives only in `BitStreamCodecSupport` or in the codec classes that
-  call it. `BitStreamCodecSupport` owns framed and multi-value fixed-width
-  packing helpers.
+  call it. `BitStreamCodecSupport` owns framed, multi-value fixed-width and
+  little-endian byte packing helpers.
 - Do not add methods to the `BitStreamCodec` interface itself; keep it to
   `encodeTo` / `decodeFrom`.
-- Prefer `Constants` for bit/byte widths and symbol limits. No magic `32`, `64`,
-  `8`, `0xFF`, etc. in codec logic.
+- Prefer `Constants` for shared bit/byte widths and symbol limits. No magic `32`, `64`,
+  `8`, `0xFF`, etc. in codec logic. Protocol- or algorithm-specific values (sample-rate
+  limits, quantization maxima, degree thresholds) stay as named `private static final`
+  constants in the owning class, with public constants only when callers need them.
 - Prefer streaming and in-place forms. Avoid full intermediate buffers when a
   direct reconstruction is possible.
 - Prefer composition of existing helpers over new parallel implementations.
+  Deterministic seeded mixing lives in `org.dcp.util.Mix64Util`; compare
+  reconstructed media with `org.dcp.examples.ExampleMetrics` instead of local
+  SNR/PSNR copies.
 - Codec byte-length hints use `Long` (never `Integer`/`int`); as many byte
   codecs as possible use `long` counters and streaming loops. Validate
   `Integer.MAX_VALUE` only at unavoidable Java array/collection boundaries.
 - Example and test helpers must use try-with-resources for output streams and
   `final` locals, avoiding unnecessary materialized copies.
+
+### Designing primitives: hints, constants and iteration
+
+Primitive design is iterative. Start with the smallest explicit API that makes the
+primitive testable, refine it when tests or real use expose a better shape, and
+record the accepted pattern here so later code reuses it instead of growing a
+parallel convention.
+
+#### Hints
+
+- Use an immutable hint when a decoder needs out-of-band context that the payload
+  does not carry, or when a caller wants progressive/streaming limits. Keep every
+  hint constructor validating its fields and every accessor side-effect free.
+- Byte-stream codecs keep using `BitStreamCodec<Long>` length hints. Do not
+  introduce `Integer` length hints or add methods to `BitStreamCodec`.
+- Document exactly what a hint controls and what it ignores on the wire, on
+  prefixes and on null input. Self-describing formats validate the hint or ignore
+  it; prefix formats document that unread trailing data remains in the stream.
+- Current hint patterns:
+  - `SeekableChunkCodec.Hint` carries total length and chunk size.
+  - `SharedDictionaryHint` carries a defensive dictionary copy and content length.
+  - `TokenArithmeticCodec.Hint` carries immutable caller-supplied distributions.
+  - `ProgressiveHint` carries logical unit count, optional max bits and optional
+    quality-layer cutoff; `MatryoshkaVectorQuantizer` uses quality layers, and
+    `SemanticAudioRvq` maps layer 0 to the semantic token and layer `k` to adding
+    scale `k - 1`. Its prefix read leaves later scale tokens unread; its logical
+    unit count and bit limit are validated by the hint but not interpreted by the
+    frame helper.
+  - `XorFountainCodec.Hint` plus `XorFountainCodec.StreamCodec` is a
+    `BitStreamCodec<XorFountainCodec.Hint>` whose hint carries block size,
+    original length, symbol count and seed; the stream header keeps only magic,
+    version and symbol payloads.
+  - Streaming geometry transforms use `Long` unit-count hints.
+- Keep algorithm/configuration parameters explicit when they are part of the
+  API object rather than stream framing (for example `SinusoidalVocoder` sample
+  rate and sinusoid count, `GaussianSplatLod` cluster size, and fixed FT8/APRS
+  protocol constants). Do not add a hint class just to imitate the pattern.
+
+#### Constants and literals
+
+- `Constants` holds shared bit/byte widths and symbol limits such as
+  `BITS_IN_A_SHORT`, `BITS_IN_AN_INT` and `MAXIMUM_SYMBOL_VALUE`.
+- Protocol- or algorithm-specific values stay as named `private static final`
+  constants in the owning class (sample-rate limits, quantization maxima, degree
+  thresholds, spatial/matrix dimensions); promote them to `public` only when
+  callers need them. Prefer descriptive names over explanatory comments.
+- Keep unavoidable literals limited to loop indices, mathematical identities
+  (`0.0`, `1.0`, `2.0`), standard matrix/array index layouts and fixed published
+  test vectors.
 
 ### Bit streams and metrics
 
@@ -103,11 +171,14 @@ Byte codecs use `BitStreamCodec<Long>`:
 - No implicit 32-bit length header is written by the codec. Callers that need
   length framing provide it in their own container or hint.
 - Some encode paths are two-pass and buffer the hinted input internally for
-  frequency tables or match finding (for example `HuffmanCodec`,
+  frequency tables or match finding. Those codecs implement the marker
+  interface `BufferingBitStreamCodec` (for example `HuffmanCodec`,
   `CanonicalHuffmanCodec`, `ShannonFanoCodec`, `TunstallCodec`, `AnsCodec`,
   `InterleavedAnsCodec`, `BpeCodec`, `BurrowsWheelerCodec`, `FsstCodec`,
-  `LzCodec`, `LzwCodec`, `BrotliCodec`, `SnappyCodec`). Decode paths stream
-  output; callers should budget memory for the hinted input plus codec tables.
+  `LzCodec`, `LzwCodec`, `BrotliCodec`, `SnappyCodec`, `SmazCodec`,
+  `VariableNameCodec`). The marker adds no methods; callers can check it to
+  budget memory for the hinted input plus codec tables. Decode paths stream
+  output.
 
 Examples of payload decisions:
 
@@ -125,7 +196,103 @@ Examples of payload decisions:
 Legacy per-codec `byte[] encode(...)` and `byte[] decode(...)` methods were
 removed. Tests that need byte-array convenience use the streaming test helper
 `src/test/java/org/dcp/test/entities/codes/CodecTestSupport.java` or
-call `BitStreamCodec` directly.
+call `BitStreamCodec` directly. The helper also provides lossless roundtrip,
+maximum-absolute-error, and truncated-prefix decodability assertions.
+
+### Composable foundations and integrity
+
+- `BitStreamTransform<H>` defines invertible `forward`/`inverse` bit-stream
+  stages. Stages are domain-neutral, stateless/thread-safe and take their
+  framing through the immutable hint.
+- `ChainedBitStreamCodec<H>` applies transform stages in order before a
+  terminal codec and reverses them after decoding. With stages it materializes
+  each stage boundary through one internal piping helper (O(stage output)
+  memory); zero stages delegate directly.
+- `ProgressiveHint` is an immutable logical-unit count with optional
+  `maxBitsToRead` and `maxQualityLayer` limits (`-1`/unbounded constants,
+  `has*` predicates, `allowsQualityLayer`, `bitLimitReached`, `remainingBits`).
+- `SeekableChunkCodec` wraps any `BitStreamCodec<Long>` in a self-describing
+  container with header, chunk offset table and independent chunks. `encodeTo`
+  buffers the hinted input; `decodeFrom` streams chunks with bounded chunk
+  memory; `encode`/`decode` accept an optional `ExecutorService` and
+  `decodeChunk` provides random access. Invalid magic, version, header,
+  offset tables, truncated payloads and hint mismatches are rejected.
+- `Crc` is an immutable configurable CRC (widths 1–32, optional reflection and
+  top-bit polynomial normalization) with `crc32()` and `ft8()` presets;
+  `Sha256` provides array and streaming digest helpers and constant-time
+  comparison. Neither introduces external dependencies.
+- New primitives are strictly additive: existing codec constructors, wire
+  formats and `BitStreamCodec` methods remain unchanged. Stateless instances
+  pass all lengths/cutoffs/digests through immutable hints.
+- `TansCodec` is a table-driven ANS codec with `FAST`/`CONTIGUOUS` symbol
+  placement; encoding buffers the hinted input and precomputes inverse ranges,
+  while decoding uses precomputed symbol/bit/base tables. It implements
+  `BufferingBitStreamCodec<Long>`.
+- `TransformGraphCodec` writes a self-describing single-path transform DAG
+  header (node IDs + edge indices) before delegating to a chained codec; the
+  decoder resolves nodes from its immutable registry and rejects malformed or
+  disconnected graphs.
+- `WaveletTree` now exposes additive range-count and quantile methods, and
+  `CompressedQuerySupport` provides range count, quantile, equality count/filter
+  helpers for wavelet trees, rank/select vectors and roaring bitmaps.
+- Phase 1 is in progress: progressive DWT bit-plane/zero-tree coding,
+  branchless multi-stream refill, bits-back multiset coding and straight-line
+  grammar synthesis remain to be added.
+- Phase 2 shared-dictionary transport (`DcbCodec`, `DczCodec`) writes the RFC
+  9842 36-byte `dcb` (magic `FF 44 43 42`) and 40-byte `dcz` (skippable-frame
+  magic `5E 2A 4D 18 20 00 00 00`) headers with the 32-byte dictionary SHA-256,
+  wraps the existing Brotli/Zstandard codecs over a dictionary-prefixed
+  stream, and verifies digest/prefix/content length before emitting output.
+  `SharedDictionaryHint` carries a defensive dictionary copy and `Long` content
+  length; `DictionaryTransportSupport` provides header formatting,
+  `Use-As-Dictionary`/`Available-Dictionary` matching helpers and a rolling-hash
+  dictionary coverage ratio. This is dictionary-prefix wrapping over the
+  existing educational codecs, not a full Shared Brotli/raw-dictionary format
+  implementation; WASM/NDJSON columnar, BCJ transforms and JVM class/AST demos
+  remain for the rest of Phase 2.
+- Phase 3 has started: `GroupWiseQuantizer` covers per-group INT4/INT3/NF4
+  grids with exact sparse outlier escape lanes and immutable quantized results;
+  `JohnsonLindenstraussSketch` (in `lossy/` with the other dimensionality
+  samplers) provides seeded sparse-sign sketching for float/double vectors;
+  `OrthogonalBlockFloatCodec` provides strict per-sample error bounds via
+  orthonormal DCT quantization; `TokenArithmeticCodec` performs arithmetic token
+  coding with immutable `Hint` objects and caller-supplied per-position
+  distributions; `KvCacheDeltaCodec` adds sequence-axis delta coding with
+  per-channel int4 quantization and exact outlier escape values;
+  `MatryoshkaVectorQuantizer` emits ordered prefixes limited by
+  `ProgressiveHint` quality layers; `TopKSparseDeltaCodec` exposes top-k sparse
+  updates and dense feedback residuals; `SymplecticIntegrator` provides
+  symplectic Euler trajectories with energy/momentum diagnostics;
+  `EventCameraQuadtree` groups `(x, y, timestamp, polarity)` events into
+  quadtree leaves and stores per-block first timestamp plus deltas. Remaining
+  Phase 3 items are tensor-train/MPS packing (`TensorTrainPacking` core
+  serialization/contraction) and the quantized SIREN example
+  (`examples/.../learned/SirenCoordinateExample.java`).
+- Phase 4 has started with `Morton3D`, `SmallestThreeQuaternion`,
+  `OctahedralNormal` and streaming `SmallestThreeQuaternionTransform` /
+  `OctahedralNormalTransform` stages in `graphics/`; `GaussianSplatLod` adds
+  Morton-sorted cluster parent proxies with exact child position residuals,
+  `QuaternionSpline` provides slerp and `KeyframeDecimator` provides
+  error-bounded linear keyframe selection/reconstruction in `specialized/`;
+  `MotionMatchingIndex` provides immutable nearest-neighbour pose queries,
+  `BlendshapeMask` validates/enforces mutual-exclusion masks,
+  `SphericalHarmonicProbe` evaluates order-2 lightmap probes and
+  `XorRollbackDelta` applies XOR rollback state deltas. Phase 4 completion adds
+  `SplatAttributeAtlas` (2D attribute planes + CDF 5/3 wavelet),
+  `MeshletClusterPage` (localized page indices and positions),
+  `TextureBlockTranscoder` (RGB565 endpoints + 2-bit selectors and BC7/ASTC/ETC2
+  format tags),   `VirtualTextureMipDelta` and `PoseSpaceDeformation` (weighted
+  4x4 matrices + point transforms).
+- Phase 5 is complete: `LatentTemporalConditioner` (1/8 frame-rate integer
+  latents + blended refresh blocks) and `FilmGrainSideChannel` in `video/`;
+  `FactorizedRvq` (with `SKIP` stages for exact/small residuals),
+  `SemanticAudioRvq` (semantic token followed by progressive multi-scale RVQ
+  tokens and bitstream framing) and `SinusoidalVocoder` (DFT peak analysis,
+  synthesis and quantized parameter framing) in `audio/`; `AprsBase91`,
+  `Ft8CrcFrame` (77-bit payload + 14-bit CRC 0x6757), `Ft8Ldpc` (standard
+  FT8/FT4 LDPC(174,91) parity generation and parity-check verification) and
+  `XorFountainCodec` (systematic LT-style XOR fountain symbols with
+  Gaussian-elimination decoding) in `radio/`.
 
 ### Symbol model
 
@@ -231,6 +398,7 @@ See `examples/README.md` for the full inventory. Summary:
   per-frame adaptive quantization and `RangeCodec` payloads. Tests cover a
   synthetic multi-tone signal and a real Google Speech Commands WAV clip.
 - **VVC-style intra frame:** `VvcFrameCodec` uses core `Quadtree`, `IntraPredictor`, `DiscreteCosineTransform`, `ScalarQuantizer`, `RangeCodec` and `LoopFilter` for a simplified VVC-style intra frame pipeline.
+- **Utah teapot mesh:** `TeapotMeshCompressionExample` loads a real public teapot OBJ, Morton-sorts vertices and compresses quantized coordinate columns with `FrameOfReference`.
 - **MP4-style B/P frames:** `Mp4BpFrameExample` encodes I/P/B GOPs in coding
   order, uses `MotionPredictor` for translations, chooses the closer of past
   and future references for B frames, and compresses residuals with
@@ -254,18 +422,51 @@ on its classpath.
 
 ## Testing strategy
 
+- Test classes and files are named after the component or functional area they
+  cover (for example `FactorizedRvqTest`, `Ft8LdpcTest`), not after delivery
+  phases; tests for domain primitives live beside that domain under
+  `org/dcp/test/entities/<domain>/`.
 - `src/test/java/org/dcp/test/entities/codes/` — codec roundtrips, known vectors,
   compression-ratio sanity checks, malformed-input rejection.
 - `src/test/java/org/dcp/test/entities/primitives/` — integer code families,
   boundary and branch coverage.
 - `src/test/java/org/dcp/test/io/` — stream semantics, byte fast paths, metrics.
 - `src/test/java/org/dcp/test/entities/LargeDataPerformanceTest.java` —
-  MB-scale in-memory and file compression roundtrips with coarse timing limits.
+  large-scale in-memory and file compression roundtrips with timing limits,
+  covering every byte codec (including buffering/table codecs), columnar
+  encoders, Base-128 varints, chained transforms and seekable chunks.
 - `examples/src/test/` — real-world use-case tests with public datasets.
 
 Coverage is generated by JaCoCo (`jacocoTestReport` runs after `test`) and
 uploaded by CI. New codecs should include roundtrip, empty, single-symbol,
 all-byte-value, malformed-input and stream-decode tests where applicable.
+New classes also cover hint boundaries, truncated/corrupted input, and
+lossy/error-bound or integrity-mismatch checks where relevant.
+
+Tight checks to add alongside the happy path:
+
+- Known-answer vectors from published protocol definitions; for example the
+  published FT8 payload `000000204def1a8a1988` fixes CRC `0xB2E` and LDPC parity
+  bytes `A8 24 6F 0F 03 A5 BE 9A 42 94 C0`. Keep a second fixed-pattern vector
+  for parity independent of the CRC vector.
+- Exact numeric assertions where the construction is exact (splat position
+  residual reconstruction has max absolute error `0.0`); hand-computed tiny
+  cases for contraction/transform math (for example a three-core tensor-train
+  chain); recovery under seeded erasures, duplicate-symbol rank checks and
+  inconsistent-symbol rejection for fountain decoders.
+- Hint semantics: quality-layer truncation, prefix reconstruction, prefix
+  stream reading, hint validation, and intentional contract changes (prefix
+  frames may carry fewer scales than the available codebooks).
+
+When a test reveals a better design, change the primitive, add the tight test,
+update the affected contract test, and note the rule in this guide. Good
+patterns to reuse once established include `Mix64Util`, `ExampleMetrics`,
+`TestAssertions` and `Base128Varint` rather than local copies.
+
+Definition of done for primitive work: implementation and Javadoc/constants
+are updated, focused tests cover success and failure boundaries, the full gate
+`./gradlew format lint clean test build buildDocsSite` passes, examples and
+status docs are refreshed, and the accepted convention is recorded here.
 
 ## CI / CD
 
@@ -280,10 +481,11 @@ requests and manual dispatch:
   an artifact, runs every example main via `runExample` and uploads the JaCoCo
   report.
 - **java-compat** matrix: `ubuntu-latest` with Temurin JDK 8, 17, 21, 25 and
-  27; each runs `clean test build`. JDK 8 runs Gradle directly; JDK 17+ runs
-  Gradle on JDK 17 and selects the matrix JDK through a Java toolchain. This
-  guards Java 8 compatibility and prevents regressions on current feature
-  releases. JaCoCo is 0.8.16.
+  27; each runs `clean test build` with Gradle on JDK 17 while selecting the
+  matrix JDK through a Java toolchain (JDK 8 omits the `--release` flag and uses
+  source/target 1.8). This guards Java 8 compatibility and prevents regressions
+  on current feature releases without triggering Gradle's old-JVM daemon
+  deprecation warning. JaCoCo is 0.8.16.
 - **lint**: Ubuntu on JDK 17, runs `lint` (license + Spotless).
 - **Pages** (`.github/workflows/pages.yml`): builds Javadoc for main, tools and
   examples, assembles README/DEVELOP/IMPLEMENTATIONS/examples/public-fixtures
@@ -414,8 +616,9 @@ Documentation is part of every change, not a follow-up:
 - Example JPEG encoding is baseline 8-bit grayscale only; PNG decoding supports
   non-interlaced 8-bit color types 0/2/6; MP3/MP4 examples are simplified
   DCP-powered pipelines rather than full standards-compliant bitstream encoders.
-- The library targets Java 8 bytecode. CI builds directly with JDK 8 and tests
-  JDK 17, 21, 25 and 27 through Gradle toolchains on a JDK 17 runner.
+- The library targets Java 8 bytecode. CI tests JDK 8, 17, 21, 25 and 27
+  through Gradle toolchains on a JDK 17 runner; direct Gradle execution on
+  JDK 8 remains supported but emits Gradle's JVM 16-or-older deprecation notice.
 - `UnsignedInteger` long-backed constructors cover widths 0-63; use `BigUnsignedInteger` for 64-bit or wider values.
 - `UnaryInteger` rejects values or decoded streams above `UnaryInteger.MAXIMUM_REASONABLE_VALUE` (1,048,576) to avoid pathological unary expansion; Rice/Golomb inherit that bound on quotients.
 - `FastFourierTransform` supports power-of-two lengths and precomputes twiddle tables per transform to avoid multiplicative drift; `ModifiedDiscreteCosineTransform.forwardFast`/`inverseFast` use an FFT path for power-of-two windows and fall back to the direct path otherwise; `DiscreteWaveletTransform` also offers reversible integer Haar and 5/3 lifting.

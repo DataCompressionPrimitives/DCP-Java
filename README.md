@@ -68,9 +68,14 @@ buffered byte fast paths, emit no extra framing, and expose
 | Columnar/analytical primitives | `FrameOfReference` (FOR + bit-packing), `ByteStreamSplit` (32/64-bit BSS), `AlpCodec` (lossless float/double), `FsstCodec` (static substring dictionary) |
 | Succinct structures | `RankSelectBitVector`, `WaveletTree` |
 | Learned compression | `LatentHyperprior`, `LatentEntropyModel`, `LaplaceLatentEntropyModel`, `LatentResidualCodec` |
+| Compose, progressive & integrity | `BitStreamTransform`, `ChainedBitStreamCodec`, `TransformGraphCodec`, `ProgressiveHint`, `SeekableChunkCodec`, configurable `Crc` (CRC-32 and FT8 0x6757), `Sha256`, `TansCodec`, `CompressedQuerySupport` |
+| Shared-dictionary transport | RFC 9842 `DcbCodec`/`DczCodec` framing, `SharedDictionaryHint`, `DictionaryTransportSupport` (`Use-As-Dictionary`, `Available-Dictionary`, rolling-hash coverage) |
+| Video, audio & radio primitives | `LatentTemporalConditioner`, `FilmGrainSideChannel`, `FactorizedRvq`, `AprsBase91`, `Ft8CrcFrame` |
+| Tensor & dimensionality primitives | `GroupWiseQuantizer` (INT4/INT3/NF4 + outlier escape lanes), `OrthogonalBlockFloatCodec`, `JohnsonLindenstraussSketch`, `TokenArithmeticCodec`, `KvCacheDeltaCodec`, `MatryoshkaVectorQuantizer`, `TopKSparseDeltaCodec`, `SymplecticIntegrator`, `EventCameraQuadtree` |
+| 3D graphics primitives | `Morton3D`, `SmallestThreeQuaternion`/`SmallestThreeQuaternionTransform`, `OctahedralNormal`/`OctahedralNormalTransform`, `GaussianSplatLod`, `SplatAttributeAtlas`, `MeshletClusterPage`, `TextureBlockTranscoder`, `VirtualTextureMipDelta`, `PoseSpaceDeformation`, `QuaternionSpline`, `BlendshapeMask`, `MotionMatchingIndex`, `SphericalHarmonicProbe`, `XorRollbackDelta` |
 | Symbol codecs | Morse, Varicode, Smaz, VariableName, DNA-style `SymbolSequenceCodec`, generic `Trie<T>` and string `StringTrie` |
 | Lossy primitives | Banding, clustering, vector/scalar quantizers, PCA-style sampling, LVQ example, Bloom filter, HyperLogLog |
-| Examples | DNA symbols, PNG decoding, baseline JPEG encoding, JPEG 2000 wavelet imaging, LVQ images, MP3-style audio, MP4-style I/P/B frames, VVC-style intra frame, codec showcase |
+| Examples | DNA symbols, PNG decoding, baseline JPEG encoding, JPEG 2000 wavelet imaging, LVQ images, MP3-style audio, MP4-style I/P/B frames, VVC-style intra frame, next-gen video latents/grain, audio/radio RVQ/APRS/FT8, codec showcase, real Utah teapot mesh, splat LOD/fountain, composable graph compression, shared-dictionary telemetry, event-camera Morton and tensor-train coordinate examples |
 
 See the [implementation status table](IMPLEMENTATIONS.md) for the full list.
 
@@ -263,12 +268,13 @@ Important properties:
 - Output is written directly to the supplied `BitOutputStream`; input is read
   directly from the supplied `BitInputStream`.
 - `encodeTo` never requires the input to be buffered by the caller, but some
-  codecs internally buffer the hinted input during encoding. This includes
-  two-pass statistical/table-building codecs and match-finding codecs such as
-  `HuffmanCodec`, `CanonicalHuffmanCodec`, `ShannonFanoCodec`, `TunstallCodec`,
-  `AnsCodec`, `InterleavedAnsCodec`, `BpeCodec`, `BurrowsWheelerCodec`,
-  `FsstCodec`, `LzCodec`, `LzwCodec`, `BrotliCodec` and `SnappyCodec`; plan
-  memory for `hint` bytes plus their tables. Decode paths stream output.
+  codecs internally buffer the hinted input during encoding. These implement
+  the marker interface `BufferingBitStreamCodec`: `HuffmanCodec`,
+  `CanonicalHuffmanCodec`, `ShannonFanoCodec`, `TunstallCodec`, `AnsCodec`,
+  `InterleavedAnsCodec`, `BpeCodec`, `BurrowsWheelerCodec`, `FsstCodec`,
+  `LzCodec`, `LzwCodec`, `BrotliCodec`, `SnappyCodec`, `SmazCodec` and
+  `VariableNameCodec`. Callers can check the marker to plan memory for `hint`
+  bytes plus codec tables; decode paths stream output.
 - Byte codecs use a `Long` hint: input byte count for encoding and decoded byte
   count for decoding. Fixed-hint codecs honor that exact count. Self-describing
   formats such as Zstandard frames carry their own sizes and may validate or
@@ -325,7 +331,15 @@ The repository includes runnable `main` classes and JUnit tests under
 | MP3 | `org.dcp.examples.audio.Mp3AudioExample` | 576-sample granules, DCT quantization, adaptive range coding |
 | MP4 | `org.dcp.examples.video.Mp4BpFrameExample` | I/B/P GOP with motion prediction and LZ/range residuals |
 | VVC | `org.dcp.examples.video.VvcFrameExample` | Simplified VVC-style intra frame with quadtree, intra modes, DCT/quantization, range coding and deblocking |
+| Next-gen video | `org.dcp.examples.video.NextGenVideoExample` | Combines MP4 B/P GOPs and VVC intra frames with 1/8-rate temporal latents, blended refresh and film-grain side channel |
+| Audio/radio | `org.dcp.examples.radio.NextGenRadioAudioExample` | Factorized + semantic-first multi-scale RVQ with progressive-hint layers and prefix reads, sinusoidal vocoder, APRS Base-91, FT8 CRC + LDPC(174,91), systematic LT fountain coding |
 | Codec showcase | `org.dcp.examples.CodecShowcaseExample` | Compares canonical/adaptive Huffman, LZ/LZW, Brotli, Snappy, Zstandard, ANS/interleaved ANS, range, Tunstall, PPM, ACB, CTW, BPE |
+| Teapot splat LOD | `org.dcp.examples.graphics.TeapotSplatLodExample` | Real teapot vertices as Gaussian splats with Morton clusters, child residuals and wavelet attribute atlas |
+| Teapot graph | `org.dcp.examples.graphics.TeapotGraphCompressionExample` | Composable graph compression: teapot CSR adjacency + Morton vertex order + varint deltas + range coding |
+| Splat fountain LOD | `org.dcp.examples.graphics.TeapotSplatFountainExample` | Teapot splat cluster parent proxies and position residuals as progressive fountain symbols, exact full recovery |
+| Shared-dictionary telemetry | `org.dcp.examples.radio.SharedDictionaryTelemetryExample` | One shared baseline dictionary and sparse residual frames through RFC 9842 dcz/dcb framing |
+| Event-camera Morton | `org.dcp.examples.graphics.EventCameraMortonExample` | Sparse event stream, Morton ordering prefix coherence, quadtree timestamp deltas and varint sizing |
+| Tensor-train coordinate | `org.dcp.examples.learned.TensorTrainCoordinateExample` | INT4 group-wise quantized TT cores, packing and point queries by contraction |
 
 Run one from Gradle:
 
@@ -341,9 +355,9 @@ sources and attribution.
 ## Build and test
 
 Requirements: the Gradle wrapper runs directly on JDK 8-24. The library always
-targets Java 8 bytecode, including when compiled with a newer JDK. JDK 25 and
-newer are tested by running Gradle on JDK 17 and selecting the target JDK via a
-Java toolchain.
+targets Java 8 bytecode, including when compiled with a newer JDK. CI tests JDK
+8, 17, 21, 25 and 27 by running Gradle on JDK 17 and selecting the target JDK
+via a Java toolchain (which also avoids Gradle's old-JVM deprecation notice).
 
 ```sh
 ./gradlew test                 # unit, codec, error, performance, example tests

@@ -8,19 +8,15 @@
  */
 package org.dcp.examples.image;
 
+import org.dcp.examples.ExampleMetrics;
+
 /** Runs the simplified JPEG 2000-style wavelet image encoder. */
 public final class Jpeg2000Example {
 
   private Jpeg2000Example() {}
 
   public static double psnr(final int[] original, final int[] reconstructed) {
-    double error = 0.0;
-    for (int index = 0; index < original.length; index++) {
-      final double difference = original[index] - reconstructed[index];
-      error += difference * difference;
-    }
-    final double mse = error / original.length;
-    return mse == 0.0 ? Double.POSITIVE_INFINITY : 10.0 * Math.log10((255.0 * 255.0) / mse);
+    return ExampleMetrics.psnr(original, reconstructed);
   }
 
   public static void main(final String[] args) {
