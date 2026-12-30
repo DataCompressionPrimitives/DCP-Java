@@ -13,8 +13,8 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import org.dcp.entities.bit.BitStreamCodec;
 import org.dcp.entities.bit.BitStreamCodecSupport;
+import org.dcp.entities.bit.BufferingBitStreamCodec;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
 
@@ -25,7 +25,7 @@ import org.dcp.io.BitOutputStream;
  * in the payload, then greedily substitutes longest matching symbols. Byte value 255 is the literal
  * escape code.
  */
-public final class FsstCodec implements BitStreamCodec<Long> {
+public final class FsstCodec implements BufferingBitStreamCodec<Long> {
 
   private static final int MAXIMUM_SYMBOL_LENGTH = 4;
   private static final int MAXIMUM_DICTIONARY_SIZE = 255;

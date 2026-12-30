@@ -108,6 +108,69 @@ public final class WaveletTree {
     return rank(value, right) - rank(value, left);
   }
 
+  /**
+   * Counts values in {@code [lowInclusive, highInclusive]} over positions {@code [left, right)}.
+   */
+  public int rangeCount(
+      final int lowInclusive, final int highInclusive, final int left, final int right) {
+    if (lowInclusive > highInclusive) {
+      throw new IllegalArgumentException("Range low must not exceed high.");
+    }
+    validateRange(left, right);
+    if (root == null || highInclusive < 0 || lowInclusive > maxValue) return 0;
+    return countLessOrEqual(root, highInclusive, left, right)
+        - countLessOrEqual(root, lowInclusive - 1, left, right);
+  }
+
+  /** Returns the 0-based {@code k}-th smallest value over positions {@code [left, right)}. */
+  public int quantile(final int left, final int right, final int k) {
+    validateRange(left, right);
+    if (root == null || k < 0 || k >= right - left) {
+      throw new IllegalArgumentException(
+          String.format("Quantile k out of range: %d Range size: %d", k, right - left));
+    }
+    Node node = root;
+    int currentLeft = left;
+    int currentRight = right;
+    int remaining = k;
+    while (!node.isLeaf()) {
+      final int zeroLeft = node.bits.rank0(currentLeft);
+      final int zeroRight = node.bits.rank0(currentRight);
+      final int zeroCount = zeroRight - zeroLeft;
+      if (remaining < zeroCount) {
+        currentLeft = zeroLeft;
+        currentRight = zeroRight;
+        node = node.zero;
+      } else {
+        remaining -= zeroCount;
+        currentLeft = node.bits.rank1(currentLeft);
+        currentRight = node.bits.rank1(currentRight);
+        node = node.one;
+      }
+    }
+    return node.low;
+  }
+
+  private static int countLessOrEqual(
+      final Node node, final int value, final int left, final int right) {
+    if (node == null || left >= right || value < node.low) return 0;
+    if (node.high <= value) return right - left;
+    if (node.isLeaf()) return node.low <= value ? right - left : 0;
+    final int zeroLeft = node.bits.rank0(left);
+    final int zeroRight = node.bits.rank0(right);
+    final int oneLeft = node.bits.rank1(left);
+    final int oneRight = node.bits.rank1(right);
+    return countLessOrEqual(node.zero, value, zeroLeft, zeroRight)
+        + countLessOrEqual(node.one, value, oneLeft, oneRight);
+  }
+
+  private void validateRange(final int left, final int right) {
+    if (left < 0 || right < left || right > length) {
+      throw new IndexOutOfBoundsException(
+          String.format("Range out of bounds. Left: %d Right: %d Length: %d", left, right, length));
+    }
+  }
+
   private static Node build(final int[] values, final int low, final int high) {
     if (low == high) return new Node(low, high, null, null, null);
     final int middle = low + (high - low) / 2;

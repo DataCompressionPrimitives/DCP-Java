@@ -11,8 +11,8 @@ package org.dcp.entities.codes;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import org.dcp.entities.bit.BitStreamCodec;
 import org.dcp.entities.bit.BitStreamCodecSupport;
+import org.dcp.entities.bit.BufferingBitStreamCodec;
 import org.dcp.entities.primitives.UnsignedInteger;
 import org.dcp.entities.symbol.Trie;
 import org.dcp.io.BitInputStream;
@@ -24,7 +24,7 @@ import org.dcp.io.BitOutputStream;
  * <p>Fixed 12-bit codes cover literal bytes 0-255, CLEAR 256, END 257 and dictionary phrases
  * 258-4095. When the dictionary fills, the encoder emits CLEAR and both sides reset.
  */
-public final class LzwCodec implements BitStreamCodec<Long> {
+public final class LzwCodec implements BufferingBitStreamCodec<Long> {
 
   private static final int CODE_BITS = 12;
   private static final int CLEAR_CODE = 256;

@@ -16,8 +16,8 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import org.dcp.entities.bit.BitStreamCodec;
 import org.dcp.entities.bit.BitStreamCodecSupport;
+import org.dcp.entities.bit.BufferingBitStreamCodec;
 import org.dcp.entities.primitives.UnsignedInteger;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
@@ -29,7 +29,7 @@ import org.dcp.io.BitOutputStream;
  * definition record; later occurrences write a name reference. Non-identifier bytes are written as
  * literal records. Streaming hints give the input and decoded byte lengths.
  */
-public final class VariableNameCodec implements BitStreamCodec<Long> {
+public final class VariableNameCodec implements BufferingBitStreamCodec<Long> {
 
   private static final int RECORD_LITERAL = 0;
   private static final int RECORD_NAME_DEFINITION = 1;

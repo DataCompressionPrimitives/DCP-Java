@@ -189,6 +189,38 @@ public final class BitStreamCodecSupport {
     bitOutputStream.writeBytes(bytes, 0, bytes.length);
   }
 
+  public static void writeLittleEndian(
+      final BitOutputStream bitOutputStream, final long value, final int byteCount) {
+    if (bitOutputStream == null) {
+      throw new IllegalArgumentException("BitOutputStream must not be null.");
+    }
+    validateByteCount(byteCount);
+    for (int byteIter = 0; byteIter < byteCount; byteIter++) {
+      bitOutputStream.writeByte((int) ((value >>> (Constants.BITS_IN_A_BYTE * byteIter)) & 0xFF));
+    }
+  }
+
+  public static long readLittleEndian(final BitInputStream bitInputStream, final int byteCount) {
+    if (bitInputStream == null) {
+      throw new IllegalArgumentException("BitInputStream must not be null.");
+    }
+    validateByteCount(byteCount);
+    long value = 0L;
+    for (int byteIter = 0; byteIter < byteCount; byteIter++) {
+      value |= (long) (bitInputStream.readByte() & 0xFF) << (Constants.BITS_IN_A_BYTE * byteIter);
+    }
+    return value;
+  }
+
+  private static void validateByteCount(final int byteCount) {
+    if (byteCount < 0 || byteCount > Constants.BYTES_IN_A_LONG) {
+      throw new IllegalArgumentException(
+          String.format(
+              "Byte count must be in range 0-%d. Byte count: %d",
+              Constants.BYTES_IN_A_LONG, byteCount));
+    }
+  }
+
   private static void validateFixedWidth(final int width) {
     if (width < 0 || width > Constants.BITS_IN_A_LONG) {
       throw new IllegalArgumentException(

@@ -8,8 +8,8 @@
  */
 package org.dcp.entities.codes;
 
-import org.dcp.entities.bit.BitStreamCodec;
 import org.dcp.entities.bit.BitStreamCodecSupport;
+import org.dcp.entities.bit.BufferingBitStreamCodec;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
 
@@ -20,7 +20,7 @@ import org.dcp.io.BitOutputStream;
  * directly. The decoder uses a fixed 64 KiB history window and writes decoded bytes as they are
  * reconstructed.
  */
-public final class SnappyCodec implements BitStreamCodec<Long> {
+public final class SnappyCodec implements BufferingBitStreamCodec<Long> {
 
   private static final int WINDOW_SIZE = 1 << 16;
   private static final int WINDOW_MASK = WINDOW_SIZE - 1;
@@ -103,7 +103,7 @@ public final class SnappyCodec implements BitStreamCodec<Long> {
               (bitInputStream.readByte() & 0xFF) | ((long) (bitInputStream.readByte() & 0xFF) << 8);
         } else {
           length = 1 + (tag >>> 2);
-          offset = readLittleEndian(bitInputStream, 4);
+          offset = BitStreamCodecSupport.readLittleEndian(bitInputStream, 4);
         }
         if (offset < 1 || offset > outputPosition || offset > WINDOW_SIZE) {
           throw new IllegalArgumentException(
@@ -177,13 +177,5 @@ public final class SnappyCodec implements BitStreamCodec<Long> {
         throw new IllegalArgumentException("Snappy varint too long.");
       }
     }
-  }
-
-  private static long readLittleEndian(final BitInputStream input, final int byteCount) {
-    long value = 0;
-    for (int byteIter = 0; byteIter < byteCount; byteIter++) {
-      value |= (long) (input.readByte() & 0xFF) << (8 * byteIter);
-    }
-    return value;
   }
 }

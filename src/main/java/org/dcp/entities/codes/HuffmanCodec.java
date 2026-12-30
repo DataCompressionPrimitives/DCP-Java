@@ -9,8 +9,8 @@
 package org.dcp.entities.codes;
 
 import java.util.PriorityQueue;
-import org.dcp.entities.bit.BitStreamCodec;
 import org.dcp.entities.bit.BitStreamCodecSupport;
+import org.dcp.entities.bit.BufferingBitStreamCodec;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
 
@@ -20,7 +20,7 @@ import org.dcp.io.BitOutputStream;
  * <p>Encoded bytes contain a 32-bit symbol count, a serialized prefix tree, and the Huffman coded
  * symbols padded to a byte boundary.
  */
-public final class HuffmanCodec implements BitStreamCodec<Long> {
+public final class HuffmanCodec implements BufferingBitStreamCodec<Long> {
 
   public HuffmanCodec() {}
 

@@ -11,6 +11,7 @@ package org.dcp.entities.codes;
 import static org.dcp.entities.Constants.BITS_IN_A_BYTE;
 
 import org.dcp.entities.bit.BitStreamCodec;
+import org.dcp.entities.bit.BitStreamCodecSupport;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
 
@@ -39,7 +40,7 @@ public final class ZstandardCodec implements BitStreamCodec<Long> {
     bitOutputStream.writeByte(MAGIC2);
     bitOutputStream.writeByte(MAGIC3);
     bitOutputStream.writeByte(FRAME_HEADER_DESCRIPTOR);
-    writeLittleEndian(bitOutputStream, hint, FRAME_HEADER_FCS_BYTES);
+    BitStreamCodecSupport.writeLittleEndian(bitOutputStream, hint, FRAME_HEADER_FCS_BYTES);
     if (hint == 0) {
       writeBlockHeader(bitOutputStream, true, BLOCK_TYPE_RAW, 0);
       return;
@@ -116,7 +117,7 @@ public final class ZstandardCodec implements BitStreamCodec<Long> {
     }
     long expectedLength = -1;
     if (fcsBytes > 0) {
-      expectedLength = readLittleEndian(bitInputStream, fcsBytes);
+      expectedLength = BitStreamCodecSupport.readLittleEndian(bitInputStream, fcsBytes);
       if (fcsBytes == 2) {
         expectedLength += FRAME_CONTENT_SIZE_TWO_BYTE_OFFSET;
       }
@@ -226,20 +227,5 @@ public final class ZstandardCodec implements BitStreamCodec<Long> {
     output.writeByte(header & 0xFF);
     output.writeByte((header >>> 8) & 0xFF);
     output.writeByte((header >>> 16) & 0xFF);
-  }
-
-  private static void writeLittleEndian(
-      final BitOutputStream output, final long value, final int byteCount) {
-    for (int byteIter = 0; byteIter < byteCount; byteIter++) {
-      output.writeByte((int) ((value >>> (8 * byteIter)) & 0xFF));
-    }
-  }
-
-  private static long readLittleEndian(final BitInputStream input, final int byteCount) {
-    long value = 0;
-    for (int byteIter = 0; byteIter < byteCount; byteIter++) {
-      value |= (long) (input.readByte() & 0xFF) << (8 * byteIter);
-    }
-    return value;
   }
 }

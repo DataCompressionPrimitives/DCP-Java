@@ -16,8 +16,8 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import org.dcp.entities.bit.BitStreamCodec;
 import org.dcp.entities.bit.BitStreamCodecSupport;
+import org.dcp.entities.bit.BufferingBitStreamCodec;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
 
@@ -28,7 +28,7 @@ import org.dcp.io.BitOutputStream;
  * smaller token pair) until no pair repeats or a maximum merge count is reached. The merge table
  * and token stream are serialized in the header.
  */
-public final class BpeCodec implements BitStreamCodec<Long> {
+public final class BpeCodec implements BufferingBitStreamCodec<Long> {
 
   public BpeCodec() {}
 

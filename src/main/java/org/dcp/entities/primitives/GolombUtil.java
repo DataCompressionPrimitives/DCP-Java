@@ -68,6 +68,15 @@ final class GolombUtil {
     return (remainder < threshold) ? (bitCount - 1) : bitCount;
   }
 
+  static void writeGammaWithRawRemainder(
+      final BitOutputStream bitOutputStream, final long value, final int parameter) {
+    final long quotient = parameter == 63 ? 0 : value >>> parameter;
+    new EliasGammaInteger(quotient).writeTo(bitOutputStream);
+    if (parameter > 0) {
+      BitUtil.writeUnsignedLong(bitOutputStream, value, parameter);
+    }
+  }
+
   static long checkedCombine(final long quotient, final long divisor, final long remainder) {
     try {
       return Math.addExact(Math.multiplyExact(quotient, divisor), remainder);

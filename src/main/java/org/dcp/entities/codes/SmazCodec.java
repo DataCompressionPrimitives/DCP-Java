@@ -13,8 +13,8 @@ import static org.dcp.entities.Constants.BITS_IN_A_BYTE;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
-import org.dcp.entities.bit.BitStreamCodec;
 import org.dcp.entities.bit.BitStreamCodecSupport;
+import org.dcp.entities.bit.BufferingBitStreamCodec;
 import org.dcp.entities.primitives.UnsignedInteger;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
@@ -25,7 +25,7 @@ import org.dcp.io.BitOutputStream;
  * <p>Uses a small built-in dictionary of common byte substrings (codes below 254). Code 254 is
  * followed by a one-byte literal run length and the raw literal bytes.
  */
-public final class SmazCodec implements BitStreamCodec<Long> {
+public final class SmazCodec implements BufferingBitStreamCodec<Long> {
 
   public SmazCodec() {}
 

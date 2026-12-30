@@ -87,11 +87,7 @@ public class ExponentialGolombInteger implements BitStreamSerializable<Exponenti
 
   @Override
   public void writeTo(final BitOutputStream bitOutputStream) {
-    final long quotient = (parameter == 63) ? 0 : (integralValue >>> parameter);
-    new EliasGammaInteger(quotient).writeTo(bitOutputStream);
-    if (parameter > 0) {
-      BitUtil.writeUnsignedLong(bitOutputStream, integralValue, parameter);
-    }
+    GolombUtil.writeGammaWithRawRemainder(bitOutputStream, integralValue, parameter);
   }
 
   @Override

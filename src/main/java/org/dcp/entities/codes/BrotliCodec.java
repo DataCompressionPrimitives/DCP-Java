@@ -11,8 +11,8 @@ package org.dcp.entities.codes;
 import static org.dcp.entities.Constants.BITS_IN_A_BYTE;
 
 import org.dcp.entities.bit.Bit;
-import org.dcp.entities.bit.BitStreamCodec;
 import org.dcp.entities.bit.BitStreamCodecSupport;
+import org.dcp.entities.bit.BufferingBitStreamCodec;
 import org.dcp.entities.primitives.UnsignedInteger;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
@@ -23,7 +23,7 @@ import org.dcp.io.BitOutputStream;
  * <p>Tokens are a literal flag plus 8-bit byte, or a match flag plus a 12-bit backward distance
  * (1..4096) and 8-bit length minus three (3..258). The decoder keeps only a sliding window.
  */
-public final class BrotliCodec implements BitStreamCodec<Long> {
+public final class BrotliCodec implements BufferingBitStreamCodec<Long> {
 
   private static final int WINDOW_BITS = 16;
   private static final int WINDOW_SIZE = 1 << WINDOW_BITS;

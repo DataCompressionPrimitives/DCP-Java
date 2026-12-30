@@ -8,12 +8,14 @@
  */
 package org.dcp.test.entities.codes;
 
+import static org.dcp.test.TestAssertions.expectIllegal;
 import static org.junit.Assert.assertEquals;
 
 import java.util.Arrays;
 import java.util.List;
 import org.dcp.entities.bit.BitStreamCodec;
 import org.dcp.entities.bit.BitStreamCodecSupport;
+import org.dcp.entities.bit.BufferingBitStreamCodec;
 import org.dcp.entities.codes.AnsCodec;
 import org.dcp.entities.codes.BpeCodec;
 import org.dcp.entities.codes.BrotliCodec;
@@ -27,6 +29,7 @@ import org.dcp.entities.codes.LzwCodec;
 import org.dcp.entities.codes.ShannonFanoCodec;
 import org.dcp.entities.codes.SmazCodec;
 import org.dcp.entities.codes.SnappyCodec;
+import org.dcp.entities.codes.TansCodec;
 import org.dcp.entities.codes.TunstallCodec;
 import org.dcp.entities.codes.VariableNameCodec;
 import org.dcp.entities.codes.ZstandardCodec;
@@ -62,6 +65,7 @@ public class LongHintContractTest {
             new ShannonFanoCodec(),
             new SmazCodec(),
             new SnappyCodec(),
+            new TansCodec(),
             new TunstallCodec(),
             new VariableNameCodec());
     final long oversized = (long) Integer.MAX_VALUE + 1L;
@@ -71,6 +75,34 @@ public class LongHintContractTest {
             () -> codec.encodeTo(output, new ByteArrayBitInputStream(new byte[0]), oversized));
       }
     }
+  }
+
+  @Test
+  public void testBufferingMarkerMatchesDocumentedCodecs() {
+    final List<BitStreamCodec<Long>> buffering =
+        Arrays.asList(
+            new AnsCodec(),
+            new BpeCodec(),
+            new BrotliCodec(),
+            new BurrowsWheelerCodec(),
+            new CanonicalHuffmanCodec(),
+            new FsstCodec(),
+            new HuffmanCodec(),
+            new InterleavedAnsCodec(),
+            new LzCodec(),
+            new LzwCodec(),
+            new ShannonFanoCodec(),
+            new SmazCodec(),
+            new SnappyCodec(),
+            new TansCodec(),
+            new TunstallCodec(),
+            new VariableNameCodec());
+    for (final BitStreamCodec<Long> codec : buffering) {
+      org.junit.Assert.assertTrue(
+          codec.getClass().getSimpleName(), codec instanceof BufferingBitStreamCodec);
+    }
+    final BitStreamCodec<Long> streaming = new org.dcp.entities.codes.RangeCodec();
+    org.junit.Assert.assertFalse(streaming instanceof BufferingBitStreamCodec);
   }
 
   @Test
@@ -93,14 +125,5 @@ public class LongHintContractTest {
           BitStreamCodecSupport.readUnsigned(
               new ByteArrayBitInputStream(output.toByteArray()), 64));
     }
-  }
-
-  private static void expectIllegal(final Runnable action) {
-    try {
-      action.run();
-    } catch (final IllegalArgumentException expected) {
-      return;
-    }
-    throw new AssertionError("Expected IllegalArgumentException.");
   }
 }

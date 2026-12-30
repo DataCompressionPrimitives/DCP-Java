@@ -11,14 +11,14 @@ package org.dcp.entities.codes;
 import static org.dcp.entities.Constants.BITS_IN_AN_INT;
 import static org.dcp.entities.Constants.SYMBOL_COUNT;
 
-import org.dcp.entities.bit.BitStreamCodec;
 import org.dcp.entities.bit.BitStreamCodecSupport;
+import org.dcp.entities.bit.BufferingBitStreamCodec;
 import org.dcp.entities.primitives.UnsignedInteger;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
 
 /** Burrows-Wheeler Transform (regular cyclic rotations) and inverse, with binary serialization. */
-public final class BurrowsWheelerCodec implements BitStreamCodec<Long> {
+public final class BurrowsWheelerCodec implements BufferingBitStreamCodec<Long> {
 
   public BurrowsWheelerCodec() {}
 

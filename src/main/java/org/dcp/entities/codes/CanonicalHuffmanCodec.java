@@ -8,8 +8,8 @@
  */
 package org.dcp.entities.codes;
 
-import org.dcp.entities.bit.BitStreamCodec;
 import org.dcp.entities.bit.BitStreamCodecSupport;
+import org.dcp.entities.bit.BufferingBitStreamCodec;
 import org.dcp.entities.primitives.UnsignedInteger;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
@@ -20,7 +20,7 @@ import org.dcp.io.BitOutputStream;
  * <p>The payload stores only the alphabet's symbols and canonical code lengths, followed by the
  * coded bit sequence. This is a compact alternative to the tree-serialized {@link HuffmanCodec}.
  */
-public final class CanonicalHuffmanCodec implements BitStreamCodec<Long> {
+public final class CanonicalHuffmanCodec implements BufferingBitStreamCodec<Long> {
 
   public CanonicalHuffmanCodec() {}
 

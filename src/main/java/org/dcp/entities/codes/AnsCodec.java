@@ -10,8 +10,8 @@ package org.dcp.entities.codes;
 
 import java.util.ArrayList;
 import java.util.List;
-import org.dcp.entities.bit.BitStreamCodec;
 import org.dcp.entities.bit.BitStreamCodecSupport;
+import org.dcp.entities.bit.BufferingBitStreamCodec;
 import org.dcp.entities.entropy.AnsFrequencyTable;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
@@ -22,7 +22,7 @@ import org.dcp.io.BitOutputStream;
  * <p>Builds an order-0 frequency table normalized to a total of 4096, serializes the table in the
  * header, encodes symbols in reverse with an rANS state, and decodes forward.
  */
-public final class AnsCodec implements BitStreamCodec<Long> {
+public final class AnsCodec implements BufferingBitStreamCodec<Long> {
 
   public AnsCodec() {}
 

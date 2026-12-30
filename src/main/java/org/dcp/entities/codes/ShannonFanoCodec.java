@@ -10,8 +10,8 @@ package org.dcp.entities.codes;
 
 import java.util.ArrayList;
 import java.util.List;
-import org.dcp.entities.bit.BitStreamCodec;
 import org.dcp.entities.bit.BitStreamCodecSupport;
+import org.dcp.entities.bit.BufferingBitStreamCodec;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.BitOutputStream;
 
@@ -22,7 +22,7 @@ import org.dcp.io.BitOutputStream;
  * close to equal as possible. The serialized format is shared with {@link HuffmanCodec}: a 32-bit
  * symbol count, a prefix tree, and the coded symbols padded to a byte boundary.
  */
-public final class ShannonFanoCodec implements BitStreamCodec<Long> {
+public final class ShannonFanoCodec implements BufferingBitStreamCodec<Long> {
 
   public ShannonFanoCodec() {}
 

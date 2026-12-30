@@ -10,88 +10,103 @@ package org.dcp.examples;
 
 import java.io.ByteArrayOutputStream;
 import org.dcp.entities.bit.BitStreamCodec;
+import org.dcp.entities.primitives.Base128Varint;
 import org.dcp.io.BitInputStream;
 import org.dcp.io.impl.ByteArrayBitInputStream;
 import org.dcp.io.impl.ByteArrayBitOutputStream;
-import org.dcp.util.ZigZagUtil;
 
 /** Small shared in-memory adapter used by examples; format-specific examples stay byte oriented. */
 public final class ExampleStreams {
 
+  private static final int MAXIMUM_INT_VARINT_BYTES = 5;
+
   private ExampleStreams() {}
 
   public static byte[] encode(final BitStreamCodec<Long> codec, final byte[] input) {
+    return encode(codec, Long.valueOf(input.length), input);
+  }
+
+  public static <H> byte[] encode(final BitStreamCodec<H> codec, final H hint, final byte[] input) {
     try (ByteArrayBitOutputStream output = new ByteArrayBitOutputStream()) {
-      codec.encodeTo(output, new ByteArrayBitInputStream(input), (long) input.length);
+      codec.encodeTo(output, new ByteArrayBitInputStream(input), hint);
       return output.toByteArray();
     }
   }
 
   public static byte[] decode(
       final BitStreamCodec<Long> codec, final byte[] encoded, final long length) {
+    return decode(codec, Long.valueOf(length), encoded);
+  }
+
+  public static <H> byte[] decode(
+      final BitStreamCodec<H> codec, final H hint, final byte[] encoded) {
     try (ByteArrayBitOutputStream output = new ByteArrayBitOutputStream()) {
       final BitInputStream input = new ByteArrayBitInputStream(encoded);
-      codec.decodeFrom(input, output, length);
+      codec.decodeFrom(input, output, hint);
       return output.toByteArray();
     }
   }
 
   public static byte[] toVarints(final int[] values) {
-    final ByteArrayOutputStream output = new ByteArrayOutputStream();
-    for (final int value : values) {
-      int zigzag = ZigZagUtil.zigzagEncode(value);
-      while ((zigzag & ~0x7F) != 0) {
-        output.write((zigzag & 0x7F) | 0x80);
-        zigzag >>>= 7;
+    if (values == null) throw new IllegalArgumentException("Values must not be null.");
+    try (ByteArrayBitOutputStream output = new ByteArrayBitOutputStream()) {
+      for (final int value : values) {
+        Base128Varint.writeSigned(output, value);
       }
-      output.write(zigzag & 0x7F);
+      return output.toByteArray();
     }
-    return output.toByteArray();
   }
 
   public static int[] fromVarints(final byte[] data, final int count) {
+    if (data == null) throw new IllegalArgumentException("Data must not be null.");
+    if (count < 0) throw new IllegalArgumentException("Count must be non-negative.");
     final int[] values = new int[count];
-    int position = 0;
+    final ByteArrayBitInputStream input = new ByteArrayBitInputStream(data);
     for (int index = 0; index < count; index++) {
-      int zigzag = 0;
-      int shift = 0;
-      while (true) {
-        if (position >= data.length) {
-          throw new IllegalArgumentException("Truncated varint stream.");
-        }
-        final int current = data[position++] & 0xFF;
-        zigzag |= (current & 0x7F) << shift;
-        if ((current & 0x80) == 0) break;
-        shift += 7;
-        if (shift > 35) throw new IllegalArgumentException("Varint too long.");
-      }
-      values[index] = ZigZagUtil.zigzagDecode(zigzag);
+      values[index] = readIntVarint(input);
     }
     return values;
   }
 
   public static void writeVarint(final ByteArrayOutputStream output, final int value) {
-    int zigzag = ZigZagUtil.zigzagEncode(value);
-    while ((zigzag & ~0x7F) != 0) {
-      output.write((zigzag & 0x7F) | 0x80);
-      zigzag >>>= 7;
+    if (output == null) throw new IllegalArgumentException("Output must not be null.");
+    final byte[] encoded;
+    try (ByteArrayBitOutputStream encodedOutput = new ByteArrayBitOutputStream()) {
+      Base128Varint.writeSigned(encodedOutput, value);
+      encoded = encodedOutput.toByteArray();
     }
-    output.write(zigzag & 0x7F);
+    output.write(encoded, 0, encoded.length);
   }
 
   public static int readVarint(final byte[] data, final int[] position) {
-    int zigzag = 0;
-    int shift = 0;
-    while (true) {
-      if (position[0] >= data.length) {
-        throw new IllegalArgumentException("Truncated varint stream.");
-      }
-      final int current = data[position[0]++] & 0xFF;
-      zigzag |= (current & 0x7F) << shift;
-      if ((current & 0x80) == 0) break;
-      shift += 7;
-      if (shift > 35) throw new IllegalArgumentException("Varint too long.");
+    if (data == null || position == null || position.length == 0) {
+      throw new IllegalArgumentException("Data and position must not be null.");
     }
-    return ZigZagUtil.zigzagDecode(zigzag);
+    if (position[0] < 0 || position[0] >= data.length) {
+      throw new IllegalArgumentException("Truncated varint stream.");
+    }
+    final int start = position[0];
+    final ByteArrayBitInputStream input =
+        new ByteArrayBitInputStream(data, start, data.length - start);
+    final int value = readIntVarint(input);
+    position[0] = start + (int) input.metrics().bytesRead();
+    return value;
+  }
+
+  private static int readIntVarint(final ByteArrayBitInputStream input) {
+    final long beforeBytes = input.metrics().bytesRead();
+    final long decoded;
+    try {
+      decoded = Base128Varint.readSigned(input);
+    } catch (final IllegalStateException exception) {
+      throw new IllegalArgumentException("Truncated varint stream.", exception);
+    }
+    if (input.metrics().bytesRead() - beforeBytes > MAXIMUM_INT_VARINT_BYTES) {
+      throw new IllegalArgumentException("Varint too long.");
+    }
+    if (decoded < Integer.MIN_VALUE || decoded > Integer.MAX_VALUE) {
+      throw new IllegalArgumentException("Varint value is out of int range.");
+    }
+    return (int) decoded;
   }
 }
