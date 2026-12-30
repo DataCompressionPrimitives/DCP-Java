@@ -83,7 +83,7 @@ See the [implementation status table](IMPLEMENTATIONS.md) for the full list.
 
 Published artifacts use group `org.dcp`: the library artifact `dcp-java`, the
 documentation tool artifact `dcp-java-tools`, and the example artifact
-`dcp-java-examples` share the release version (`2.0.0` for the current
+`dcp-java-examples` share the release version (`3.0.0` for the current
 release). Releases are published to GitHub Packages and attached to GitHub
 Releases as `dcp-java-<version>.jar`, `dcp-java-tools-<version>.jar` and
 `dcp-java-examples-<version>.jar`, plus sources and Javadoc jars for all three.
@@ -103,7 +103,7 @@ repositories {
 }
 
 dependencies {
-    implementation("org.dcp:dcp-java:2.0.0")
+    implementation("org.dcp:dcp-java:3.0.0")
 }
 ```
 
@@ -124,7 +124,7 @@ repositories {
 }
 
 dependencies {
-    implementation("org.dcp:dcp-java:2.0.0")
+    implementation("org.dcp:dcp-java:3.0.0")
 }
 ```
 
@@ -144,7 +144,7 @@ Verified with Maven 3.9.9 against GitHub Packages. Add the GitHub Packages repos
   <dependency>
     <groupId>org.dcp</groupId>
     <artifactId>dcp-java</artifactId>
-    <version>2.0.0</version>
+    <version>3.0.0</version>
   </dependency>
 </dependencies>
 ```
@@ -184,7 +184,7 @@ Add credentials in `~/.m2/settings.xml` (use a GitHub token with
 
 ```xml
 <dependencies>
-  <dependency org="org.dcp" name="dcp-java" rev="2.0.0"/>
+  <dependency org="org.dcp" name="dcp-java" rev="3.0.0"/>
 </dependencies>
 ```
 
@@ -198,7 +198,7 @@ credentials += Credentials(
   sys.env("GITHUB_ACTOR"),
   sys.env("GITHUB_TOKEN")
 )
-libraryDependencies += "org.dcp" % "dcp-java" % "2.0.0"
+libraryDependencies += "org.dcp" % "dcp-java" % "3.0.0"
 ```
 
 ### Clojure (Leiningen / deps.edn)
@@ -209,14 +209,14 @@ Leiningen `project.clj`:
 :repositories [["github" {:url "https://maven.pkg.github.com/DataCompressionPrimitives/DCP-Java"
                           :username :env/GITHUB_ACTOR
                           :password :env/GITHUB_TOKEN}]]
-:dependencies [[org.dcp/dcp-java "2.0.0"]]
+:dependencies [[org.dcp/dcp-java "3.0.0"]]
 ```
 
 Clojure CLI `deps.edn` (uses `~/.m2/settings.xml` GitHub credentials):
 
 ```clojure
 {:mvn/repos {"github" {:url "https://maven.pkg.github.com/DataCompressionPrimitives/DCP-Java"}}
- :deps {org.dcp/dcp-java {:mvn/version "2.0.0"}}}
+ :deps {org.dcp/dcp-java {:mvn/version "3.0.0"}}}
 ```
 
 ### Groovy Grape
@@ -225,7 +225,7 @@ Clojure CLI `deps.edn` (uses `~/.m2/settings.xml` GitHub credentials):
 @Grapes([
   @GrabResolver(name = "github",
       root = "https://maven.pkg.github.com/DataCompressionPrimitives/DCP-Java"),
-  @Grab("org.dcp:dcp-java:2.0.0")
+  @Grab("org.dcp:dcp-java:3.0.0")
 ])
 ```
 
@@ -236,8 +236,8 @@ Download `dcp-java-<version>.jar` from the
 and put it on the classpath:
 
 ```sh
-javac -cp dcp-java-2.0.0.jar MyApp.java
-java -cp .:dcp-java-2.0.0.jar MyApp
+javac -cp dcp-java-3.0.0.jar MyApp.java
+java -cp .:dcp-java-3.0.0.jar MyApp
 ```
 
 On Windows use `;` instead of `:` in the classpath.
@@ -250,7 +250,7 @@ Build and install into the local Maven repository without any remote account:
 ./gradlew publishToMavenLocal
 ```
 
-Then consume `org.dcp:dcp-java:2.0.0` from `~/.m2/repository` as usual.
+Then consume `org.dcp:dcp-java:3.0.0` from `~/.m2/repository` as usual.
 
 ## Streaming model
 

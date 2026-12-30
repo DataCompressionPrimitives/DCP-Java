@@ -520,7 +520,7 @@ Coordinates:
 ```text
 groupId:    org.dcp
 artifactId: dcp-java (library), dcp-java-tools (documentation tooling), dcp-java-examples (examples)
-version:    <tag without leading v, or 2.0.0 default>
+version:    <tag without leading v, or 3.0.0 default>
 ```
 
 Artifacts:
@@ -540,7 +540,7 @@ Local check:
 
 ```sh
 ./gradlew publishToMavenLocal
-# then add ~/.m2 to repositories and depend on org.dcp:dcp-java:2.0.0
+# then add ~/.m2 to repositories and depend on org.dcp:dcp-java:3.0.0
 ```
 
 Remote checks:
