@@ -9,3 +9,4 @@ These small fixtures are used by the example tests. Please retain attribution wh
 - `videolan/90rotation.mp4`: MP4/H.264 sample from the [PhotoPrism sample video library](https://dl.photoprism.app/samples/Formats/Video/MP4/90rotation.mp4).
 - `videolan/bbb_360p.vvc`: VVC/H.266 sample from the [PhotoPrism sample video library](https://dl.photoprism.app/samples/Formats/Video/H.266-VVC/bbb_360p.vvc).
 - `openjpeg/gray.j2k`: OpenJPEG 2.5.4 reference-generated 5x3 grayscale codestream from the [Meziantou.Framework JPEG 2000 test fixtures](https://github.com/meziantou/Meziantou.Framework/tree/main/tests/Meziantou.Framework.Imaging.Tests.Shared/Helpers/Codecs).
+- `model/teapot.obj`: Utah teapot OBJ from the [common-3d-test-models](https://github.com/alecjacobson/common-3d-test-models) repository (Martin Newell); copied to `examples/src/main/resources/public/model/teapot.obj` for the mesh compression example.
